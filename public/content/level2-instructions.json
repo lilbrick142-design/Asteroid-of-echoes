@@ -1,0 +1,84 @@
+{
+  "systemTitle": "VH-02 BOTANICAL SANCTUARY",
+  "steps": {
+    "system_initialized": {
+      "header": "GREENHOUSE SYSTEM INITIALIZED",
+      "lines": [
+        "Environmental conditions are stable.",
+        "Planting sequence is ready."
+      ]
+    },
+    "seedling_collection_available": {
+      "header": "STEP 01 · SPECIMEN COLLECTION",
+      "lines": [
+        "Select and collect a seedling from the supply desk.",
+        "The Pink Rose specimen anchors the central bed."
+      ]
+    },
+    "planting_available": {
+      "header": "STEP 02 · SOIL PREPARATION",
+      "lines": [
+        "Proceed to the designated planting bed.",
+        "Place the seedling gently in the prepared soil."
+      ]
+    },
+    "watering_available": {
+      "header": "STEP 03 · HYDRATION PROTOCOL",
+      "lines": [
+        "Collect the watering vessel from the irrigation station."
+      ]
+    },
+    "watering_in_progress": {
+      "header": "STEP 04 · IRRIGATION ACTIVE",
+      "lines": [
+        "Pour water onto the seedling to initiate growth."
+      ]
+    },
+    "flower_blooming": {
+      "header": "GROWTH SEQUENCE ACTIVE",
+      "lines": [
+        "Cellular hydration optimal.",
+        "Observe the botanical bloom."
+      ]
+    },
+    "flower_interaction_available": {
+      "header": "SPECIMEN AT FULL BLOOM",
+      "lines": [
+        "Approach the blossom to inspect its core."
+      ]
+    },
+    "letter_reading": {
+      "header": "ARCHIVE RECOVERED",
+      "lines": [
+        "Take your time reading the preserved letter."
+      ]
+    },
+    "replanting_available": {
+      "header": "STEP 05 · HEAVEN'S GARDEN",
+      "lines": [
+        "Return to the pink flower in the central bed.",
+        "Carry it north into Heaven's Garden to plant it permanently."
+      ]
+    },
+    "flower_being_carried": {
+      "header": "CARRYING BLOOMED SPECIMEN",
+      "lines": [
+        "Walk north past the conservatory into Heaven's Garden.",
+        "Place the flower into the prepared sanctuary mound."
+      ]
+    },
+    "flower_replanted": {
+      "header": "SANCTUARY ROOTED",
+      "lines": [
+        "Gently water the newly replanted flower in Heaven's Garden."
+      ]
+    },
+    "level_completed": {
+      "header": "THE VERDANT HAVEN · HEAVEN'S GARDEN",
+      "lines": [
+        "The sanctuary thrives beneath the stars.",
+        "Explore freely, tend species, or rest by the observation window."
+      ]
+    }
+  }
+}

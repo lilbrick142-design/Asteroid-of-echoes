@@ -1,29 +1,36 @@
 import * as THREE from 'three';
 import { SongItem } from '../types';
-import { ExperienceFrameState, ExperienceSceneHandles, ISongExperience } from './types';
+import {
+  CameraOverrideTarget,
+  ExperienceFrameState,
+  ExperienceSceneHandles,
+  ISongExperience,
+} from './types';
 import { createSoftGlowTexture, disposeObject3DTree } from './utils/proceduralShapes';
 
-// Pre-allocated math helpers
-const _heatherFog = new THREE.Color(0x16102e);
-const _heatherAmbient = new THREE.Color(0x473870);
-const _heatherHemiSky = new THREE.Color(0xc8b6ff);
-const _heatherHemiGround = new THREE.Color(0x23193d);
-const _heatherSun = new THREE.Color(0xf0d9ff);
-const _heatherCyan = new THREE.Color(0x8ecae6);
-const _heatherPink = new THREE.Color(0xe0aaff);
-const _heatherIsland = new THREE.Color(0x31264f);
-const _heatherPath = new THREE.Color(0x846ef5);
+// Pre-allocated math helpers — deep indigo/lavender/rose twilight palette
+const _heatherFog = new THREE.Color(0x110b26);
+const _heatherAmbient = new THREE.Color(0x3a2b60);
+const _heatherHemiSky = new THREE.Color(0xb8a6f8);
+const _heatherHemiGround = new THREE.Color(0x1b1332);
+const _heatherSun = new THREE.Color(0xe6d2ff);
+const _heatherCyan = new THREE.Color(0x7ac4e6);
+const _heatherPink = new THREE.Color(0xd992e8);
+const _heatherIsland = new THREE.Color(0x281e42);
+const _heatherPath = new THREE.Color(0x785fe6);
 
-const _nebulaA = new THREE.Color(0x361f66);
-const _nebulaB = new THREE.Color(0x8ecae6);
-const _nebulaC = new THREE.Color(0xe0aaff);
+const _nebulaA = new THREE.Color(0x291752);
+const _nebulaB = new THREE.Color(0x6ec3e8);
+const _nebulaC = new THREE.Color(0xd292f4);
 
-const _starCenter = new THREE.Vector3(-1.5, 9.2, -23.0);
+const _starCenter = new THREE.Vector3(-1.0, 8.8, -19.5);
+const _camGoalPos = new THREE.Vector3();
+const _camGoalLook = new THREE.Vector3();
 
-interface EjectaParticle {
+interface EjectaFilament {
   dir: THREE.Vector3;
   speed: number;
-  orbitOffset: number;
+  phase: number;
 }
 
 export class LavenderDreamExperience implements ISongExperience {
@@ -33,62 +40,58 @@ export class LavenderDreamExperience implements ISongExperience {
   private starSystemGroup = new THREE.Group();
   private glowTexture: THREE.CanvasTexture | null = null;
 
-  // Aging Star Photosphere
-  private giantStarMesh: THREE.Mesh | null = null;
-  private giantStarUniforms: {
+  // Phase 1: Massive Aging Supergiant with turbulent iron-core instability
+  private supergiantMesh: THREE.Mesh | null = null;
+  private supergiantUniforms: {
     uTime: { value: number };
     uOpacity: { value: number };
     uInstability: { value: number };
+    uCollapse: { value: number };
   };
-  private giantCoronaSprite: THREE.Sprite | null = null;
+  private supergiantHalo: THREE.Sprite | null = null;
 
-  // Planetary Nebula Shells (Inner Ionization + Outer Bipolar Lobes + Equatorial Dust Torus)
-  private innerShellMesh: THREE.Mesh | null = null;
-  private innerShellUniforms: {
+  // Phase 2: Core-Collapse Supernova Shock Breakout
+  private breakoutFlashSprite: THREE.Sprite | null = null;
+  private forwardShockShell: THREE.Mesh | null = null;
+  private forwardShockUniforms: {
     uTime: { value: number };
     uOpacity: { value: number };
   };
 
-  private bipolarGroup = new THREE.Group();
-  private outerLobesUniforms: {
+  // Phase 3: Expanding Asymmetric Filamentary Supernova Remnant (SNR)
+  private snrFilamentShell: THREE.Mesh | null = null;
+  private snrFilamentUniforms: {
     uTime: { value: number };
     uOpacity: { value: number };
   };
-  private dustTorus: THREE.Mesh | null = null;
-  private dustTorusUniforms: {
-    uTime: { value: number };
-    uOpacity: { value: number };
-  };
+  private ejectaKnotsPoints: THREE.Points | null = null;
+  private ejectaPosArr: Float32Array | null = null;
+  private ejectaList: EjectaFilament[] = [];
 
-  // White Dwarf Remnant
-  private whiteDwarfMesh: THREE.Mesh | null = null;
-  private whiteDwarfGlow: THREE.Sprite | null = null;
+  // Central Spinning Magnetized Pulsar Remnant & Synchrotron Nebula Beams
+  private pulsarGroup = new THREE.Group();
+  private pulsarCoreMesh: THREE.Mesh | null = null;
+  private pulsarHalo: THREE.Sprite | null = null;
   private starLight: THREE.PointLight | null = null;
 
-  // Expanding Nebula Debris & Ambient Ground Dust
-  private ejectaPoints: THREE.Points | null = null;
-  private ejectaPosArr: Float32Array | null = null;
-  private ejectaParticles: EjectaParticle[] = [];
+  // Ambient twilight stardust drifting above asteroid
   private groundMistPoints: THREE.Points | null = null;
 
   constructor(song: SongItem) {
     this.song = song;
-    this.rootGroup.name = 'experience_death_of_star';
+    this.rootGroup.name = 'experience_supernova_remnant';
 
-    this.giantStarUniforms = {
+    this.supergiantUniforms = {
       uTime: { value: 0 },
       uOpacity: { value: 1 },
       uInstability: { value: 0 },
+      uCollapse: { value: 0 },
     };
-    this.innerShellUniforms = {
+    this.forwardShockUniforms = {
       uTime: { value: 0 },
       uOpacity: { value: 0 },
     };
-    this.outerLobesUniforms = {
-      uTime: { value: 0 },
-      uOpacity: { value: 0 },
-    };
-    this.dustTorusUniforms = {
+    this.snrFilamentUniforms = {
       uTime: { value: 0 },
       uOpacity: { value: 0 },
     };
@@ -101,22 +104,26 @@ export class LavenderDreamExperience implements ISongExperience {
     this.starSystemGroup.position.copy(_starCenter);
     this.rootGroup.add(this.starSystemGroup);
 
-    // 1. Aging Luminous Giant Star with Convection-Cell Plasma Shader
-    const giantGeo = new THREE.SphereGeometry(3.8, 48, 48);
+    // 1. Massive Aging Supergiant Star (convective plume turbulence before core collapse)
+    const giantGeo = new THREE.SphereGeometry(3.8, 52, 52);
     const giantMat = new THREE.ShaderMaterial({
-      uniforms: this.giantStarUniforms,
+      uniforms: this.supergiantUniforms,
       vertexShader: `
         uniform float uTime;
         uniform float uInstability;
+        uniform float uCollapse;
         varying vec3 vNormal;
         varying vec3 vLocalPos;
         varying vec3 vViewDir;
 
         void main() {
           vLocalPos = position;
-          // Pulsating convective surface waves before shedding envelope
-          float swell = sin(position.x * 1.4 + uTime * 2.1) * cos(position.y * 1.4 - uTime * 1.7) * sin(position.z * 1.4 + uTime * 1.3);
-          vec3 displaced = position + normal * (swell * (0.08 + uInstability * 0.34));
+          float waveA = sin(position.x * 1.5 + uTime * 2.4) * cos(position.y * 1.6 - uTime * 1.9);
+          float waveB = sin(position.z * 2.1 + uTime * 3.1);
+          float swell = (waveA * 0.7 + waveB * 0.3) * (0.08 + uInstability * 0.38);
+          float pinch = 1.0 - uCollapse * 0.58;
+          vec3 displaced = position * pinch + normal * (swell * pinch);
+
           vec4 worldPos = modelMatrix * vec4(displaced, 1.0);
           vNormal = normalize(normalMatrix * normal);
           vec4 mvPos = viewMatrix * worldPos;
@@ -128,6 +135,7 @@ export class LavenderDreamExperience implements ISongExperience {
         uniform float uTime;
         uniform float uOpacity;
         uniform float uInstability;
+        uniform float uCollapse;
         varying vec3 vNormal;
         varying vec3 vLocalPos;
         varying vec3 vViewDir;
@@ -163,48 +171,61 @@ export class LavenderDreamExperience implements ISongExperience {
         }
 
         void main() {
-          vec3 p = normalize(vLocalPos) * 3.1;
-          float n1 = fbm(p + vec3(uTime * 0.16, -uTime * 0.11, uTime * 0.08));
-          float n2 = fbm(p * 1.9 - vec3(uTime * 0.22, 0.4, -uTime * 0.15));
-          float cell = smoothstep(0.28, 0.78, n1 * 0.65 + n2 * 0.45);
+          vec3 p = normalize(vLocalPos) * 3.2;
+          float n1 = fbm(p + vec3(uTime * 0.18, -uTime * 0.12, uTime * 0.09));
+          float n2 = fbm(p * 2.1 - vec3(uTime * 0.25, 0.4, -uTime * 0.16));
+          float cell = smoothstep(0.24, 0.80, n1 * 0.62 + n2 * 0.48);
 
           float rim = 1.0 - clamp(dot(normalize(vNormal), normalize(vViewDir)), 0.0, 1.0);
 
-          vec3 cDeepRose  = vec3(0.58, 0.16, 0.48);
-          vec3 cHeather   = vec3(0.86, 0.56, 0.94);
-          vec3 cAmberCore = vec3(1.00, 0.80, 0.64);
-          vec3 cRimViolet = vec3(0.75, 0.65, 1.00);
+          vec3 cCoolEnvelope = vec3(0.36, 0.14, 0.46);
+          vec3 cLavenderBand = vec3(0.74, 0.46, 0.88);
+          vec3 cHotPlume     = vec3(0.95, 0.72, 0.56);
+          vec3 cCollapseBlue = vec3(0.54, 0.78, 1.00);
 
-          vec3 col = mix(cDeepRose, cHeather, cell);
-          col = mix(col, cAmberCore, smoothstep(0.56, 0.92, cell) * (0.75 + uInstability * 0.5));
-          col = mix(col, cRimViolet, pow(rim, 1.8) * 0.72);
+          vec3 col = mix(cCoolEnvelope, cLavenderBand, cell);
+          col = mix(col, cHotPlume, smoothstep(0.58, 0.92, cell) * (0.65 + uInstability * 0.45));
+          col = mix(col, cCollapseBlue, uCollapse * 0.72 + pow(rim, 2.0) * 0.48);
 
-          gl_FragColor = vec4(col * (1.05 + uInstability * 0.45), uOpacity);
+          gl_FragColor = vec4(clamp(col * (0.95 + uInstability * 0.25), 0.0, 1.05), uOpacity);
         }
       `,
       transparent: true,
       depthWrite: true,
     });
-    this.giantStarMesh = new THREE.Mesh(giantGeo, giantMat);
-    this.starSystemGroup.add(this.giantStarMesh);
+    this.supergiantMesh = new THREE.Mesh(giantGeo, giantMat);
+    this.starSystemGroup.add(this.supergiantMesh);
 
-    this.giantCoronaSprite = new THREE.Sprite(
+    this.supergiantHalo = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: this.glowTexture,
-        color: 0xe0aaff,
+        color: 0xc8a4f8,
         transparent: true,
-        opacity: 0.65,
+        opacity: 0.38,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       })
     );
-    this.giantCoronaSprite.scale.setScalar(13.5);
-    this.starSystemGroup.add(this.giantCoronaSprite);
+    this.supergiantHalo.scale.setScalar(11.0);
+    this.starSystemGroup.add(this.supergiantHalo);
 
-    // 2. Inner Ionization Shell (Cyan-Lavender O[III] Glow)
-    const innerGeo = new THREE.SphereGeometry(1, 36, 36);
-    const innerMat = new THREE.ShaderMaterial({
-      uniforms: this.innerShellUniforms,
+    // 2. Supernova Core-Collapse Shock Breakout Flash + Forward Shock Shell
+    this.breakoutFlashSprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: this.glowTexture,
+        color: 0xeaf4ff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    this.breakoutFlashSprite.scale.setScalar(2.0);
+    this.starSystemGroup.add(this.breakoutFlashSprite);
+
+    const shockGeo = new THREE.SphereGeometry(1, 36, 36);
+    const shockMat = new THREE.ShaderMaterial({
+      uniforms: this.forwardShockUniforms,
       vertexShader: `
         varying vec3 vNormal;
         varying vec3 vLocal;
@@ -224,106 +245,11 @@ export class LavenderDreamExperience implements ISongExperience {
         varying vec3 vLocal;
         varying vec3 vViewDir;
 
-        float hash(vec3 p) {
-          p = fract(p * 0.3183099 + 0.1);
-          p *= 17.0;
-          return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-        }
-
-        float noise(vec3 x) {
-          vec3 i = floor(x);
-          vec3 f = fract(x);
-          f = f * f * (3.0 - 2.0 * f);
-          return mix(
-            mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x),
-                mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
-            mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
-                mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y),
-            f.z
-          );
-        }
-
         void main() {
-          float fresnel = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewDir))), 2.2);
-          float fil = noise(normalize(vLocal) * 4.5 + vec3(uTime * 0.09, -uTime * 0.06, 0.0));
-          float fil2 = noise(normalize(vLocal) * 8.0 - vec3(0.0, uTime * 0.11, uTime * 0.05));
-          float pattern = smoothstep(0.28, 0.82, fil * 0.65 + fil2 * 0.45);
-
-          vec3 cCyan = vec3(0.48, 0.86, 0.98);
-          vec3 cLav  = vec3(0.78, 0.65, 1.00);
-          vec3 col = mix(cCyan, cLav, fil);
-
-          float alpha = (0.28 + fresnel * 0.95) * (0.42 + pattern * 0.68) * uOpacity;
-          gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.9));
-        }
-      `,
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-    });
-    this.innerShellMesh = new THREE.Mesh(innerGeo, innerMat);
-    this.starSystemGroup.add(this.innerShellMesh);
-
-    // 3. Outer Bipolar Planetary Nebula Lobes + Equatorial Dust Torus
-    this.bipolarGroup.rotation.set(0.32, 0.15, -0.45);
-    this.starSystemGroup.add(this.bipolarGroup);
-
-    const outerMat = new THREE.ShaderMaterial({
-      uniforms: this.outerLobesUniforms,
-      vertexShader: `
-        varying vec3 vNormal;
-        varying vec3 vLocal;
-        varying vec3 vViewDir;
-        void main() {
-          vLocal = position;
-          vNormal = normalize(normalMatrix * normal);
-          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-          vViewDir = normalize(-mvPos.xyz);
-          gl_Position = projectionMatrix * mvPos;
-        }
-      `,
-      fragmentShader: `
-        uniform float uTime;
-        uniform float uOpacity;
-        varying vec3 vNormal;
-        varying vec3 vLocal;
-        varying vec3 vViewDir;
-
-        float hash(vec3 p) {
-          p = fract(p * 0.3183099 + 0.1);
-          p *= 17.0;
-          return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-        }
-
-        float noise(vec3 x) {
-          vec3 i = floor(x);
-          vec3 f = fract(x);
-          f = f * f * (3.0 - 2.0 * f);
-          return mix(
-            mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x),
-                mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
-            mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
-                mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y),
-            f.z
-          );
-        }
-
-        void main() {
-          float fresnel = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewDir))), 1.75);
-          vec3 np = normalize(vLocal) * 3.8;
-          float n1 = noise(np + vec3(0.0, uTime * 0.08, uTime * 0.05));
-          float n2 = noise(np * 2.1 - vec3(uTime * 0.1, 0.2, 0.0));
-          float filaments = smoothstep(0.24, 0.85, n1 * 0.6 + n2 * 0.5);
-
-          vec3 cRose    = vec3(0.95, 0.52, 0.78);
-          vec3 cViolet  = vec3(0.62, 0.42, 0.96);
-          vec3 cTwilight= vec3(0.56, 0.76, 0.98);
-
-          vec3 col = mix(cViolet, cRose, smoothstep(0.25, 0.75, n1));
-          col = mix(col, cTwilight, smoothstep(0.55, 0.9, n2) * 0.55);
-
-          float alpha = (0.18 + fresnel * 0.82) * filaments * uOpacity;
+          float rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewDir))), 2.8);
+          float ripple = 0.65 + 0.35 * sin(vLocal.x * 8.0 + uTime * 2.0) * cos(vLocal.y * 7.0 - uTime * 1.5);
+          vec3 col = mix(vec3(0.48, 0.84, 1.0), vec3(0.86, 0.62, 1.0), ripple);
+          float alpha = (0.12 + rim * 0.92) * uOpacity;
           gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.85));
         }
       `,
@@ -332,38 +258,87 @@ export class LavenderDreamExperience implements ISongExperience {
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
     });
+    this.forwardShockShell = new THREE.Mesh(shockGeo, shockMat);
+    this.starSystemGroup.add(this.forwardShockShell);
 
-    const lobeGeo = new THREE.SphereGeometry(1, 32, 32);
-    const northLobe = new THREE.Mesh(lobeGeo, outerMat);
-    northLobe.position.y = 0.55;
-    northLobe.scale.set(0.88, 1.32, 0.88);
-    this.bipolarGroup.add(northLobe);
+    // 3. Expanding Asymmetric Filamentary Supernova Remnant (Crab/Cas A style)
+    const snrGeo = new THREE.SphereGeometry(1, 48, 48);
+    // Slightly deform geometry into believable asymmetric shock lobes
+    const snrPos = snrGeo.attributes.position;
+    for (let i = 0; i < snrPos.count; i++) {
+      const vx = snrPos.getX(i);
+      const vy = snrPos.getY(i);
+      const vz = snrPos.getZ(i);
+      const asym =
+        1.0 +
+        0.16 * Math.sin(vx * 3.1 + vy * 2.2) +
+        0.11 * Math.cos(vz * 4.2 - vx * 1.8);
+      snrPos.setXYZ(i, vx * asym, vy * asym * 0.88, vz * asym);
+    }
+    snrGeo.computeVertexNormals();
 
-    const southLobe = new THREE.Mesh(lobeGeo, outerMat);
-    southLobe.position.y = -0.55;
-    southLobe.scale.set(0.88, 1.32, 0.88);
-    this.bipolarGroup.add(southLobe);
-
-    const torusGeo = new THREE.TorusGeometry(0.95, 0.22, 16, 64);
-    torusGeo.rotateX(Math.PI / 2);
-    const torusMat = new THREE.ShaderMaterial({
-      uniforms: this.dustTorusUniforms,
+    const snrMat = new THREE.ShaderMaterial({
+      uniforms: this.snrFilamentUniforms,
       vertexShader: `
-        varying vec2 vUv;
+        varying vec3 vNormal;
+        varying vec3 vLocal;
+        varying vec3 vViewDir;
         void main() {
-          vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          vLocal = position;
+          vNormal = normalize(normalMatrix * normal);
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vViewDir = normalize(-mvPos.xyz);
+          gl_Position = projectionMatrix * mvPos;
         }
       `,
       fragmentShader: `
         uniform float uTime;
         uniform float uOpacity;
-        varying vec2 vUv;
+        varying vec3 vNormal;
+        varying vec3 vLocal;
+        varying vec3 vViewDir;
+
+        float hash(vec3 p) {
+          p = fract(p * 0.3183099 + 0.1);
+          p *= 17.0;
+          return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+        }
+
+        float noise(vec3 x) {
+          vec3 i = floor(x);
+          vec3 f = fract(x);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x),
+                mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+            mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
+                mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y),
+            f.z
+          );
+        }
+
         void main() {
-          float streaks = 0.55 + 0.45 * sin(vUv.x * 24.0 + uTime * 0.7) * cos(vUv.y * 6.0);
-          float band = smoothstep(0.0, 0.35, sin(vUv.y * 3.14159));
-          vec3 col = mix(vec3(0.55, 0.42, 0.88), vec3(0.95, 0.68, 0.86), streaks);
-          gl_FragColor = vec4(col, band * streaks * uOpacity * 0.55);
+          vec3 np = normalize(vLocal) * 5.2;
+          float n1 = noise(np + vec3(uTime * 0.05, -uTime * 0.04, 0.0));
+          float n2 = noise(np * 2.2 - vec3(uTime * 0.07, 0.3, uTime * 0.05));
+          // Ridge noise creates sharp supernova shock-filament webs
+          float ridge1 = 1.0 - abs(n1 * 2.0 - 1.0);
+          float ridge2 = 1.0 - abs(n2 * 2.0 - 1.0);
+          float web = pow(ridge1, 2.2) * 0.65 + pow(ridge2, 2.5) * 0.55;
+
+          float fresnel = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewDir))), 1.45);
+
+          vec3 cHydrogenRose = vec3(0.92, 0.44, 0.68); // H-alpha filaments
+          vec3 cOxygenCyan   = vec3(0.45, 0.82, 0.98); // O[III] outer shock knots
+          vec3 cLavender     = vec3(0.72, 0.56, 0.96); // Synchrotron nebula glow
+          vec3 cSulfurGold   = vec3(0.94, 0.74, 0.42); // Warm ejecta streaks
+
+          vec3 col = mix(cLavender, cHydrogenRose, smoothstep(0.25, 0.75, n1));
+          col = mix(col, cOxygenCyan, pow(ridge2, 2.0) * 0.6);
+          col = mix(col, cSulfurGold, smoothstep(0.72, 0.96, n1 * n2 * 2.2) * 0.55);
+
+          float alpha = clamp((0.18 + fresnel * 0.82) * web * 1.35 * uOpacity, 0.0, 0.9);
+          gl_FragColor = vec4(col, alpha);
         }
       `,
       transparent: true,
@@ -371,66 +346,39 @@ export class LavenderDreamExperience implements ISongExperience {
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
     });
-    this.dustTorus = new THREE.Mesh(torusGeo, torusMat);
-    this.bipolarGroup.add(this.dustTorus);
+    this.snrFilamentShell = new THREE.Mesh(snrGeo, snrMat);
+    this.starSystemGroup.add(this.snrFilamentShell);
 
-    // 4. Serene White Dwarf Remnant at the Heart
-    this.whiteDwarfMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.68, 28, 28),
-      new THREE.MeshBasicMaterial({
-        color: 0xeef7ff,
-        transparent: true,
-        opacity: 0,
-      })
-    );
-    this.starSystemGroup.add(this.whiteDwarfMesh);
-
-    this.whiteDwarfGlow = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: this.glowTexture,
-        color: 0xc8e4ff,
-        transparent: true,
-        opacity: 0,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      })
-    );
-    this.whiteDwarfGlow.scale.setScalar(6.2);
-    this.starSystemGroup.add(this.whiteDwarfGlow);
-
-    this.starLight = new THREE.PointLight(0xe0aaff, 3.0, 95);
-    this.starSystemGroup.add(this.starLight);
-
-    // 5. Expanding Bipolar Nebula Ejecta Particles
-    const ejectaCount = 340;
+    // 4. Expanding Ejecta Knots & Debris Filaments
+    const ejectaCount = 420;
     this.ejectaPosArr = new Float32Array(ejectaCount * 3);
     const ejectaCols = new Float32Array(ejectaCount * 3);
     const ejectaPalette = [
       new THREE.Color(0xb8c0ff),
       new THREE.Color(0xe0aaff),
-      new THREE.Color(0x8ecae6),
+      new THREE.Color(0x72efdd),
       new THREE.Color(0xffafcc),
+      new THREE.Color(0xffd166),
     ];
 
-    const axisTilt = new THREE.Euler(0.32, 0.15, -0.45);
     for (let i = 0; i < ejectaCount; i++) {
-      // Bias slightly along bipolar axis & equatorial plane
-      const theta = Math.random() * Math.PI * 2;
-      const inEquatorial = i % 3 === 0;
-      const phi = inEquatorial
-        ? Math.PI * 0.5 + (Math.random() - 0.5) * 0.35
-        : (Math.random() > 0.5 ? 0.35 : Math.PI - 0.35) + (Math.random() - 0.5) * 0.55;
+      // Cluster slightly into clumpy filament rays rather than uniform sphere
+      const clusterSeed = Math.floor(i / 14);
+      const baseTheta = (clusterSeed * 2.39996) % (Math.PI * 2);
+      const basePhi = Math.acos(1 - 2 * ((clusterSeed % 17) / 17));
+      const theta = baseTheta + (Math.random() - 0.5) * 0.36;
+      const phi = basePhi + (Math.random() - 0.5) * 0.34;
 
       const dir = new THREE.Vector3(
         Math.sin(phi) * Math.cos(theta),
         Math.cos(phi),
         Math.sin(phi) * Math.sin(theta)
-      ).applyEuler(axisTilt);
+      ).normalize();
 
-      this.ejectaParticles.push({
+      this.ejectaList.push({
         dir,
-        speed: 0.75 + Math.random() * 0.95,
-        orbitOffset: Math.random() * Math.PI * 2,
+        speed: 0.55 + Math.random() * 1.15,
+        phase: Math.random() * Math.PI * 2,
       });
 
       const c = ejectaPalette[i % ejectaPalette.length];
@@ -442,11 +390,11 @@ export class LavenderDreamExperience implements ISongExperience {
     const ejectaGeo = new THREE.BufferGeometry();
     ejectaGeo.setAttribute('position', new THREE.BufferAttribute(this.ejectaPosArr, 3));
     ejectaGeo.setAttribute('color', new THREE.BufferAttribute(ejectaCols, 3));
-    this.ejectaPoints = new THREE.Points(
+    this.ejectaKnotsPoints = new THREE.Points(
       ejectaGeo,
       new THREE.PointsMaterial({
         map: this.glowTexture,
-        size: 0.65,
+        size: 0.62,
         vertexColors: true,
         transparent: true,
         opacity: 0,
@@ -454,10 +402,53 @@ export class LavenderDreamExperience implements ISongExperience {
         depthWrite: false,
       })
     );
-    this.ejectaPoints.frustumCulled = false;
-    this.starSystemGroup.add(this.ejectaPoints);
+    this.ejectaKnotsPoints.frustumCulled = false;
+    this.starSystemGroup.add(this.ejectaKnotsPoints);
 
-    // 6. Soft Twilight Heather Dust Drifting Across the Asteroid Surface
+    // 5. Central Magnetized Spinning Pulsar Remnant & Synchrotron Cones
+    this.pulsarGroup.rotation.set(0.42, 0, -0.35);
+    this.pulsarCoreMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.45, 24, 24),
+      new THREE.MeshBasicMaterial({ color: 0xd8f0ff, transparent: true, opacity: 0 })
+    );
+    this.pulsarGroup.add(this.pulsarCoreMesh);
+
+    this.pulsarHalo = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: this.glowTexture,
+        color: 0x9bd6ff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    this.pulsarHalo.scale.setScalar(5.0);
+    this.pulsarGroup.add(this.pulsarHalo);
+
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0x9bd6ff,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const beamTop = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.55, 0.06, 6.5, 16, 1, true).translate(0, 3.25, 0),
+      beamMat
+    );
+    const beamBot = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.06, 0.55, 6.5, 16, 1, true).translate(0, -3.25, 0),
+      beamMat
+    );
+    this.pulsarGroup.add(beamTop, beamBot);
+    this.starSystemGroup.add(this.pulsarGroup);
+
+    this.starLight = new THREE.PointLight(0xd8b4fe, 2.4, 95);
+    this.starSystemGroup.add(this.starLight);
+
+    // 6. Soft Twilight Stardust Mist over Asteroid Surface
     const mistCount = Number(this.song.experienceParams.petalCount) || 160;
     const mistPos = new Float32Array(mistCount * 3);
     for (let i = 0; i < mistCount; i++) {
@@ -474,9 +465,9 @@ export class LavenderDreamExperience implements ISongExperience {
       new THREE.PointsMaterial({
         map: this.glowTexture,
         color: 0xd8b4fe,
-        size: 0.42,
+        size: 0.38,
         transparent: true,
-        opacity: 0.62,
+        opacity: 0.58,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       })
@@ -487,7 +478,7 @@ export class LavenderDreamExperience implements ISongExperience {
   }
 
   public update(frame: ExperienceFrameState, handles: ExperienceSceneHandles): void {
-    const { elapsed, songProgress, transitionAlpha } = frame;
+    const { delta, elapsed, songProgress, transitionAlpha } = frame;
     const {
       baseline,
       fog,
@@ -498,16 +489,17 @@ export class LavenderDreamExperience implements ISongExperience {
       pinkLight,
       islandMesh,
       pathMesh,
+      renderer,
       celestialSystem,
     } = handles;
 
     fog.color.copy(baseline.fogColor).lerp(_heatherFog, transitionAlpha);
     ambientLight.color.copy(baseline.ambientColor).lerp(_heatherAmbient, transitionAlpha);
-    ambientLight.intensity = THREE.MathUtils.lerp(baseline.ambientIntensity, 0.92, transitionAlpha);
+    ambientLight.intensity = THREE.MathUtils.lerp(baseline.ambientIntensity, 0.56, transitionAlpha);
     hemiLight.color.copy(baseline.hemiSkyColor).lerp(_heatherHemiSky, transitionAlpha);
     hemiLight.groundColor.copy(baseline.hemiGroundColor).lerp(_heatherHemiGround, transitionAlpha);
     sunLight.color.copy(baseline.sunColor).lerp(_heatherSun, transitionAlpha);
-    sunLight.intensity = THREE.MathUtils.lerp(baseline.sunIntensity, 1.15, transitionAlpha);
+    sunLight.intensity = THREE.MathUtils.lerp(baseline.sunIntensity, 1.05, transitionAlpha);
     cyanLight.color.copy(baseline.cyanLightColor).lerp(_heatherCyan, transitionAlpha);
     pinkLight.color.copy(baseline.pinkLightColor).lerp(_heatherPink, transitionAlpha);
 
@@ -516,103 +508,147 @@ export class LavenderDreamExperience implements ISongExperience {
     const pathMat = pathMesh.material as THREE.MeshStandardMaterial;
     pathMat.color.copy(baseline.pathColor).lerp(_heatherPath, transitionAlpha);
 
+    // Core-Collapse Supernova Scientific Timeline across songProgress (0.0 -> 1.0):
+    // 0.00 -> 0.28: Massive Supergiant builds convective & nuclear burning instability
+    // 0.28 -> 0.36: Iron core reaches Chandrasekhar limit -> Rapid Core Collapse Pinch
+    // 0.36 -> 0.48: Supernova Shock Breakout + Forward Blast Wave
+    // 0.44 -> 1.00: Expanding Asymmetric Filamentary Supernova Remnant + Central Pulsar
+    const instability = THREE.MathUtils.smoothstep(songProgress, 0.05, 0.28);
+    const collapsePinch =
+      THREE.MathUtils.smoothstep(songProgress, 0.27, 0.35) *
+      (1.0 - THREE.MathUtils.smoothstep(songProgress, 0.35, 0.41));
+    const hasExploded = songProgress >= 0.35;
+    const snAge = Math.max(0, (songProgress - 0.35) / 0.65); // 0 -> 1 after core bounce
+    const breakoutFlash = hasExploded ? Math.exp(-snAge * 7.5) : 0;
+
     celestialSystem?.blendModulation(transitionAlpha, {
-      starBrightness: 1.05,
-      nebulaOpacity: 0.64,
+      starBrightness: 1.02 + breakoutFlash * 0.20,
+      nebulaOpacity: 0.48,
       nebulaA: _nebulaA,
       nebulaB: _nebulaB,
       nebulaC: _nebulaC,
+      waveIntensity: breakoutFlash * 0.42,
     });
-
-    // Stellar Evolution Phases across songProgress (0.0 -> 1.0)
-    // Phase 1 (0 -> 0.34): Pulsation & Instability builds
-    const instability = THREE.MathUtils.smoothstep(songProgress, 0.08, 0.36);
-    // Phase 2 (0.30 -> 0.68): Shedding outer layers into planetary nebula
-    const shedStart = THREE.MathUtils.smoothstep(songProgress, 0.28, 0.44);
-    const envelopeFade = 1.0 - THREE.MathUtils.smoothstep(songProgress, 0.36, 0.62);
-    // Phase 3 (0.56 -> 1.0): White dwarf core revealed inside glowing lingering nebula
-    const whiteDwarfReveal = THREE.MathUtils.smoothstep(songProgress, 0.50, 0.72);
 
     this.starSystemGroup.scale.setScalar(Math.max(0.001, transitionAlpha));
 
-    // Giant Star Photosphere
-    if (this.giantStarMesh && this.giantCoronaSprite) {
-      const pulse = 1.0 + Math.sin(elapsed * (1.8 + instability * 3.8)) * (0.04 + instability * 0.14);
-      const expansion = 1.0 + shedStart * 0.45;
-      this.giantStarMesh.scale.setScalar(pulse * expansion);
-      this.giantStarMesh.rotation.y = elapsed * 0.12;
+    // 1. Aging Supergiant Photosphere (vanishes cleanly upon supernova breakout)
+    if (this.supergiantMesh && this.supergiantHalo) {
+      const supergiantVis = 1.0 - THREE.MathUtils.smoothstep(songProgress, 0.35, 0.40);
+      this.supergiantMesh.visible = supergiantVis > 0.01;
+      const pulse = 1.0 + Math.sin(elapsed * (2.0 + instability * 4.5)) * (0.04 + instability * 0.12);
+      this.supergiantMesh.scale.setScalar(pulse);
+      this.supergiantMesh.rotation.y = elapsed * 0.14;
 
-      this.giantStarUniforms.uTime.value = elapsed;
-      this.giantStarUniforms.uInstability.value = instability;
-      this.giantStarUniforms.uOpacity.value = envelopeFade * transitionAlpha;
-      this.giantStarMesh.visible = envelopeFade > 0.01;
+      this.supergiantUniforms.uTime.value = elapsed;
+      this.supergiantUniforms.uInstability.value = instability;
+      this.supergiantUniforms.uCollapse.value = collapsePinch;
+      this.supergiantUniforms.uOpacity.value = supergiantVis * transitionAlpha;
 
-      (this.giantCoronaSprite.material as THREE.SpriteMaterial).opacity =
-        (0.55 + instability * 0.3) * envelopeFade * transitionAlpha;
-      this.giantCoronaSprite.scale.setScalar((13.5 + instability * 4.5) * pulse);
+      (this.supergiantHalo.material as THREE.SpriteMaterial).opacity =
+        (0.58 + instability * 0.24) * supergiantVis * transitionAlpha;
+      this.supergiantHalo.scale.setScalar((11.5 + instability * 2.8) * (1 - collapsePinch * 0.45));
     }
 
-    // Expanding Planetary Nebula Shells (linger & drift gracefully after main event)
-    const expTime = Math.max(0, songProgress - 0.26) / 0.74; // 0 -> 1 after ejection begins
-    const innerScale = 3.8 + expTime * 11.5;
-    const outerScale = 4.2 + expTime * 14.5;
-
-    if (this.innerShellMesh) {
-      this.innerShellMesh.scale.setScalar(innerScale);
-      this.innerShellMesh.rotation.y = elapsed * 0.06;
-      this.innerShellUniforms.uTime.value = elapsed;
-      this.innerShellUniforms.uOpacity.value =
-        shedStart * THREE.MathUtils.lerp(0.92, 0.48, expTime) * transitionAlpha;
+    // 2. Supernova Breakout Flash & Forward Shock Shell
+    if (this.breakoutFlashSprite) {
+      (this.breakoutFlashSprite.material as THREE.SpriteMaterial).opacity =
+        breakoutFlash * 0.68 * transitionAlpha;
+      this.breakoutFlashSprite.scale.setScalar(
+        breakoutFlash > 0.02 ? 2.2 + (1 - breakoutFlash) * 10.5 : 0.01
+      );
     }
 
-    this.bipolarGroup.scale.setScalar(outerScale);
-    this.bipolarGroup.rotation.y = 0.15 + elapsed * 0.04;
-    this.outerLobesUniforms.uTime.value = elapsed;
-    this.outerLobesUniforms.uOpacity.value =
-      shedStart * THREE.MathUtils.lerp(0.88, 0.46, expTime) * transitionAlpha;
-
-    if (this.dustTorus) {
-      this.dustTorusUniforms.uTime.value = elapsed;
-      this.dustTorusUniforms.uOpacity.value =
-        shedStart * THREE.MathUtils.lerp(0.75, 0.38, expTime) * transitionAlpha;
+    if (this.forwardShockShell) {
+      this.forwardShockShell.visible = hasExploded && snAge < 0.75;
+      if (this.forwardShockShell.visible) {
+        const blastR = 1.8 + snAge * 24.0;
+        this.forwardShockShell.scale.setScalar(blastR);
+        this.forwardShockUniforms.uTime.value = elapsed;
+        this.forwardShockUniforms.uOpacity.value =
+          Math.max(0, 1.0 - snAge / 0.75) * 0.52 * transitionAlpha;
+      }
     }
 
-    // Serene White Dwarf Core
-    if (this.whiteDwarfMesh && this.whiteDwarfGlow) {
-      const wdBeat = 1.0 + Math.sin(elapsed * 2.2) * 0.08;
-      this.whiteDwarfMesh.scale.setScalar(Math.max(0.001, whiteDwarfReveal * wdBeat));
-      (this.whiteDwarfMesh.material as THREE.MeshBasicMaterial).opacity =
-        whiteDwarfReveal * transitionAlpha;
+    // 3. Expanding Asymmetric Filamentary Supernova Remnant
+    if (this.snrFilamentShell) {
+      this.snrFilamentShell.visible = hasExploded;
+      if (hasExploded) {
+        const snrR = 2.0 + Math.pow(snAge, 0.78) * 13.5;
+        this.snrFilamentShell.scale.setScalar(snrR);
+        this.snrFilamentShell.rotation.y = elapsed * 0.045;
+        this.snrFilamentUniforms.uTime.value = elapsed;
+        this.snrFilamentUniforms.uOpacity.value =
+          THREE.MathUtils.smoothstep(snAge, 0, 0.12) *
+          THREE.MathUtils.lerp(0.92, 0.64, snAge) *
+          transitionAlpha;
+      }
+    }
 
-      (this.whiteDwarfGlow.material as THREE.SpriteMaterial).opacity =
-        whiteDwarfReveal * 0.88 * transitionAlpha;
-      this.whiteDwarfGlow.scale.setScalar((5.8 + Math.sin(elapsed * 2.2) * 0.6) * whiteDwarfReveal);
+    // 4. Clumpy Expanding Ejecta Filaments
+    if (this.ejectaKnotsPoints && this.ejectaPosArr) {
+      this.ejectaKnotsPoints.visible = hasExploded;
+      if (hasExploded) {
+        const baseR = 1.8 + Math.pow(snAge, 0.75) * 15.8;
+        for (let i = 0; i < this.ejectaList.length; i++) {
+          const ep = this.ejectaList[i];
+          const r = baseR * ep.speed;
+          this.ejectaPosArr[i * 3] = ep.dir.x * r + Math.sin(elapsed * 0.4 + ep.phase) * 0.18;
+          this.ejectaPosArr[i * 3 + 1] = ep.dir.y * r;
+          this.ejectaPosArr[i * 3 + 2] = ep.dir.z * r + Math.cos(elapsed * 0.4 + ep.phase) * 0.18;
+        }
+        this.ejectaKnotsPoints.geometry.attributes.position.needsUpdate = true;
+        (this.ejectaKnotsPoints.material as THREE.PointsMaterial).opacity =
+          THREE.MathUtils.smoothstep(snAge, 0, 0.12) *
+          THREE.MathUtils.lerp(0.92, 0.56, snAge) *
+          transitionAlpha;
+      }
+    }
+
+    // 5. Spinning Central Pulsar Remnant & Synchrotron Jets
+    const pulsarReveal = hasExploded ? THREE.MathUtils.smoothstep(snAge, 0.08, 0.25) : 0;
+    this.pulsarGroup.visible = pulsarReveal > 0.01;
+    if (this.pulsarGroup.visible) {
+      this.pulsarGroup.rotation.y += delta * 7.5;
+      this.pulsarGroup.scale.setScalar(pulsarReveal);
+      if (this.pulsarCoreMesh && this.pulsarHalo) {
+        (this.pulsarCoreMesh.material as THREE.MeshBasicMaterial).opacity =
+          pulsarReveal * 0.98 * transitionAlpha;
+        (this.pulsarHalo.material as THREE.SpriteMaterial).opacity =
+          pulsarReveal * 0.78 * transitionAlpha;
+      }
+      // Beam meshes (children 2 and 3) share beamMat
+      const beamMesh = this.pulsarGroup.children[2] as THREE.Mesh | undefined;
+      if (beamMesh) {
+        (beamMesh.material as THREE.MeshBasicMaterial).opacity =
+          pulsarReveal * 0.52 * transitionAlpha;
+      }
     }
 
     if (this.starLight) {
-      this.starLight.intensity = (2.6 + shedStart * 2.2) * transitionAlpha;
-    }
-
-    // Expanding Nebula Ejecta Particles
-    if (this.ejectaPoints && this.ejectaPosArr) {
-      const driftRadius = 3.2 + expTime * 15.5;
-      for (let i = 0; i < this.ejectaParticles.length; i++) {
-        const ep = this.ejectaParticles[i];
-        const r = driftRadius * ep.speed;
-        const swirl = elapsed * 0.15 + ep.orbitOffset;
-        this.ejectaPosArr[i * 3] = ep.dir.x * r + Math.cos(swirl) * 0.35;
-        this.ejectaPosArr[i * 3 + 1] = ep.dir.y * r + Math.sin(swirl * 0.8) * 0.25;
-        this.ejectaPosArr[i * 3 + 2] = ep.dir.z * r + Math.sin(swirl) * 0.35;
-      }
-      this.ejectaPoints.geometry.attributes.position.needsUpdate = true;
-      (this.ejectaPoints.material as THREE.PointsMaterial).opacity =
-        shedStart * THREE.MathUtils.lerp(0.9, 0.45, expTime) * transitionAlpha;
+      this.starLight.intensity = (2.4 + breakoutFlash * 2.8) * transitionAlpha;
     }
 
     if (this.groundMistPoints) {
       this.groundMistPoints.rotation.y = elapsed * 0.035;
-      (this.groundMistPoints.material as THREE.PointsMaterial).opacity = 0.62 * transitionAlpha;
+      (this.groundMistPoints.material as THREE.PointsMaterial).opacity = 0.68 * transitionAlpha;
     }
+
+    renderer.toneMappingExposure = THREE.MathUtils.lerp(
+      baseline.exposure,
+      0.96 + breakoutFlash * 0.05,
+      transitionAlpha
+    );
+  }
+
+  public getCameraOverride(): CameraOverrideTarget | null {
+    _camGoalPos.set(0, 10.6, 10.2);
+    _camGoalLook.copy(_starCenter);
+    return {
+      position: _camGoalPos,
+      lookAt: _camGoalLook,
+      weight: 1.0,
+    };
   }
 
   public dispose(handles: ExperienceSceneHandles): void {
@@ -622,16 +658,17 @@ export class LavenderDreamExperience implements ISongExperience {
       this.glowTexture.dispose();
       this.glowTexture = null;
     }
-    this.giantStarMesh = null;
-    this.giantCoronaSprite = null;
-    this.innerShellMesh = null;
-    this.dustTorus = null;
-    this.whiteDwarfMesh = null;
-    this.whiteDwarfGlow = null;
-    this.starLight = null;
-    this.ejectaPoints = null;
+    this.supergiantMesh = null;
+    this.supergiantHalo = null;
+    this.breakoutFlashSprite = null;
+    this.forwardShockShell = null;
+    this.snrFilamentShell = null;
+    this.ejectaKnotsPoints = null;
     this.ejectaPosArr = null;
-    this.ejectaParticles = [];
+    this.ejectaList = [];
+    this.pulsarCoreMesh = null;
+    this.pulsarHalo = null;
+    this.starLight = null;
     this.groundMistPoints = null;
   }
 }

@@ -7,8 +7,6 @@ export interface QualityPreset {
   enableBloom: boolean;
   enableShadows: boolean;
   particleDensity: number;
-  asciiCellWidth: number;
-  asciiCellHeight: number;
 }
 
 const PRESETS: Record<VisualQualityLevel, QualityPreset> = {
@@ -19,8 +17,6 @@ const PRESETS: Record<VisualQualityLevel, QualityPreset> = {
     enableBloom: true,
     enableShadows: true,
     particleDensity: 1.0,
-    asciiCellWidth: 7,
-    asciiCellHeight: 11,
   },
   balanced: {
     level: 'balanced',
@@ -29,8 +25,6 @@ const PRESETS: Record<VisualQualityLevel, QualityPreset> = {
     enableBloom: true,
     enableShadows: true,
     particleDensity: 0.72,
-    asciiCellWidth: 9,
-    asciiCellHeight: 14,
   },
   performance: {
     level: 'performance',
@@ -39,8 +33,6 @@ const PRESETS: Record<VisualQualityLevel, QualityPreset> = {
     enableBloom: false,
     enableShadows: false,
     particleDensity: 0.45,
-    asciiCellWidth: 12,
-    asciiCellHeight: 18,
   },
 };
 

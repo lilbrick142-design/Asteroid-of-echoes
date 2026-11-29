@@ -1,3 +1,35 @@
 {
-  "memories": []
+  "memories": [
+    {
+      "filename": "1.png",
+      "caption": "Memory I",
+      "date": "Moment 01"
+    },
+    {
+      "filename": "2.png",
+      "caption": "Memory II",
+      "date": "Moment 02"
+    },
+    {
+      "filename": "3.jpeg",
+      "caption": "Memory III",
+      "date": "Moment 03",
+      "aspectRatio": 1.693
+    },
+    {
+      "filename": "4.jpeg",
+      "caption": "Memory IV",
+      "date": "Moment 04"
+    },
+    {
+      "filename": "5.jpeg",
+      "caption": "Memory V",
+      "date": "Moment 05"
+    },
+    {
+      "filename": "6.jpeg",
+      "caption": "Memory VI",
+      "date": "Moment 06"
+    }
+  ]
 }

@@ -1,21 +1,26 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   ActiveExperienceState,
   GameStage,
   PlayerControls,
   SongItem,
 } from './types';
-import { TOTAL_SONGS_COUNT } from './data/songs';
-import { GameCanvas } from './components/GameCanvas';
+import { SONGS_DATA, TOTAL_SONGS_COUNT } from './data/songs';
+import { GameCanvas, VerdantCanvasActions } from './components/GameCanvas';
 import { IntroOverlay } from './components/IntroOverlay';
 import { LevelBriefOverlay } from './components/LevelBriefOverlay';
 import { HUD } from './components/HUD';
 import { ExperienceHUD } from './components/ExperienceHUD';
+import { VerdantHavenHUD } from './components/VerdantHavenHUD';
 import { AlbumJukeboxModal } from './components/AlbumJukeboxModal';
 import { CompletionOverlay } from './components/CompletionOverlay';
 import { VictoryScreen } from './components/VictoryScreen';
 import { audioEngine } from './services/audioEngine';
 import { songExperienceManager } from './services/SongExperienceManager';
+import {
+  INITIAL_VERDANT_UI_SNAPSHOT,
+  VerdantHavenUiSnapshot,
+} from './level2/types';
 
 export default function App() {
   const [gameStage, setGameStage] = useState<GameStage>('INTRO_NARRATION');
@@ -24,6 +29,10 @@ export default function App() {
     songExperienceManager.getState()
   );
   const [isJukeboxOpen, setIsJukeboxOpen] = useState<boolean>(false);
+  const [verdantSnapshot, setVerdantSnapshot] = useState<VerdantHavenUiSnapshot>(
+    INITIAL_VERDANT_UI_SNAPSHOT
+  );
+  const verdantActionsRef = useRef<VerdantCanvasActions | null>(null);
 
   const [playerControls, setPlayerControls] = useState<PlayerControls>({
     forward: false,
@@ -40,60 +49,18 @@ export default function App() {
     });
   }, []);
 
-  // Global keyboard movement controls (WASD / Arrow keys)
+  // Reset virtual touch controls if gameplay pauses or a modal opens
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (gameStage !== 'LEVEL1_GAMEPLAY') return;
-
-      switch (e.key.toLowerCase()) {
-        case 'w':
-        case 'arrowup':
-          setPlayerControls((prev) => ({ ...prev, forward: true }));
-          break;
-        case 's':
-        case 'arrowdown':
-          setPlayerControls((prev) => ({ ...prev, backward: true }));
-          break;
-        case 'a':
-        case 'arrowleft':
-          setPlayerControls((prev) => ({ ...prev, left: true }));
-          break;
-        case 'd':
-        case 'arrowright':
-          setPlayerControls((prev) => ({ ...prev, right: true }));
-          break;
-      }
-    };
-
-    const handleKeyUp = (e: KeyboardEvent) => {
-      switch (e.key.toLowerCase()) {
-        case 'w':
-        case 'arrowup':
-          setPlayerControls((prev) => ({ ...prev, forward: false }));
-          break;
-        case 's':
-        case 'arrowdown':
-          setPlayerControls((prev) => ({ ...prev, backward: false }));
-          break;
-        case 'a':
-        case 'arrowleft':
-          setPlayerControls((prev) => ({ ...prev, left: false }));
-          break;
-        case 'd':
-        case 'arrowright':
-          setPlayerControls((prev) => ({ ...prev, right: false }));
-          break;
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('keyup', handleKeyUp);
-
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('keyup', handleKeyUp);
-    };
-  }, [gameStage]);
+    if (gameStage !== 'LEVEL1_GAMEPLAY' || isJukeboxOpen) {
+      setPlayerControls({
+        forward: false,
+        backward: false,
+        left: false,
+        right: false,
+        joystickVector: { x: 0, y: 0 },
+      });
+    }
+  }, [gameStage, isJukeboxOpen]);
 
   // Unlock audio & start ambient space pad on first valid user gesture
   useEffect(() => {
@@ -148,10 +115,28 @@ export default function App() {
     setGameStage('LEVEL1_FINISHED');
   };
 
+  const handleWalkToVerdantHaven = () => {
+    setGameStage('LEVEL1_GAMEPLAY');
+    setTimeout(() => {
+      verdantActionsRef.current?.guideToPathway();
+    }, 60);
+  };
+
+  const handleSkipToLevel2 = () => {
+    songExperienceManager.forceReset();
+    setIsJukeboxOpen(false);
+    setCollectedIds(SONGS_DATA.map((s) => s.id));
+    setGameStage('LEVEL1_GAMEPLAY');
+    setTimeout(() => {
+      verdantActionsRef.current?.skipToLevel2();
+    }, 50);
+  };
+
   const handleReplayLevel1 = () => {
     songExperienceManager.forceReset();
     setCollectedIds([]);
     setIsJukeboxOpen(false);
+    setVerdantSnapshot(INITIAL_VERDANT_UI_SNAPSHOT);
     setGameStage('LEVEL1_GAMEPLAY');
   };
 
@@ -163,6 +148,12 @@ export default function App() {
     }, 80);
   };
 
+  const locationTitle = verdantSnapshot.isInsideGreenhouse
+    ? 'The Verdant Haven · Biodome'
+    : verdantSnapshot.isOnHavenExterior
+      ? 'The Verdant Haven'
+      : 'Asteroid of Echoes';
+
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-slate-950 font-sans select-none text-slate-100">
       {/* 3D WebGL Canvas Layer */}
@@ -170,9 +161,12 @@ export default function App() {
         gameStage={gameStage}
         collectedIds={collectedIds}
         activeExperience={activeExperience}
+        isModalOpen={isJukeboxOpen}
         onCollectSong={handleCollectSong}
         onAllCollectedSequenceDone={handleAllCollectedSequenceDone}
         playerControls={playerControls}
+        onVerdantSnapshot={setVerdantSnapshot}
+        verdantActionsRef={verdantActionsRef}
       />
 
       {/* Intro Narration UI Overlay */}
@@ -185,7 +179,7 @@ export default function App() {
         <LevelBriefOverlay onDismiss={() => setGameStage('LEVEL1_GAMEPLAY')} />
       )}
 
-      {/* Main HUD during Level 1 Gameplay & Completion */}
+      {/* Main HUD during Level 1 Gameplay & Completion + Level 2 Exploration */}
       {(gameStage === 'LEVEL1_GAMEPLAY' || gameStage === 'LEVEL1_COMPLETION') && (
         <>
           <HUD
@@ -195,14 +189,34 @@ export default function App() {
             onOpenJukebox={() => setIsJukeboxOpen(true)}
             playerControls={playerControls}
             setPlayerControls={setPlayerControls}
+            locationTitle={locationTitle}
+            hideControlsGuide={verdantSnapshot.isFirstPerson}
+            onSkipToLevel2={handleSkipToLevel2}
+            showSkipToLevel2={!verdantSnapshot.isOnHavenExterior && !verdantSnapshot.isInsideGreenhouse}
           />
           <ExperienceHUD experience={activeExperience} />
+          {!isJukeboxOpen && gameStage === 'LEVEL1_GAMEPLAY' && (
+            <VerdantHavenHUD
+              snapshot={verdantSnapshot}
+              onTriggerInteract={() => verdantActionsRef.current?.interact()}
+              onSecondaryInteract={() => verdantActionsRef.current?.secondaryInteract()}
+              onPourStart={() => verdantActionsRef.current?.setPourHeld(true)}
+              onPourEnd={() => verdantActionsRef.current?.setPourHeld(false)}
+              onCloseLetter={() => verdantActionsRef.current?.closeLetter()}
+              onTurnLetterPage={(dir) => verdantActionsRef.current?.turnLetterPage(dir)}
+              onToggleJournal={() => verdantActionsRef.current?.toggleJournal()}
+              onTurnJournalPage={(dir) => verdantActionsRef.current?.turnJournalPage(dir)}
+            />
+          )}
         </>
       )}
 
       {/* Level 1 Completion Banner */}
       {gameStage === 'LEVEL1_COMPLETION' && (
-        <CompletionOverlay onContinue={handleContinueToFinished} />
+        <CompletionOverlay
+          onContinue={handleContinueToFinished}
+          onWalkToVerdantHaven={handleWalkToVerdantHaven}
+        />
       )}
 
       {/* Album Collection Modal */}
@@ -220,6 +234,7 @@ export default function App() {
         <VictoryScreen
           onReplayLevel1={handleReplayLevel1}
           onLaunchExperienceFromSummary={handleLaunchExperienceFromSummary}
+          onTravelToVerdantHaven={handleWalkToVerdantHaven}
         />
       )}
     </div>

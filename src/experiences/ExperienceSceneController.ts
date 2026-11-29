@@ -11,7 +11,7 @@ import { LavenderDreamExperience } from './LavenderDreamExperience';
 import { StarTributeExperience } from './StarTributeExperience';
 import { SolarCycleExperience } from './SolarCycleExperience';
 import { MemoryGalleryExperience } from './MemoryGalleryExperience';
-import { AsciiWorldExperience } from './AsciiWorldExperience';
+import { BeigeDanceExperience } from './BeigeDanceExperience';
 
 function createExperienceInstance(song: SongItem): ISongExperience {
   const type: ExperienceType = song.experienceType;
@@ -28,8 +28,8 @@ function createExperienceInstance(song: SongItem): ISongExperience {
       return new SolarCycleExperience(song);
     case 'MEMORY_GALLERY':
       return new MemoryGalleryExperience(song);
-    case 'ASCII_WORLD':
-      return new AsciiWorldExperience(song);
+    case 'BEIGE_DANCE':
+      return new BeigeDanceExperience(song);
   }
 }
 
@@ -57,6 +57,8 @@ export class ExperienceSceneController {
         this.activeSongId = requestedSong.id;
         this.transitionAlpha = 0;
         this.experienceElapsed = 0;
+        handles.camera.userData.expTime = 0;
+        handles.camera.userData.playerHasMovedInExp = false;
         instance.enter(handles);
       }
     }
@@ -70,6 +72,7 @@ export class ExperienceSceneController {
       if (status !== 'paused') {
         this.experienceElapsed += delta;
       }
+      handles.camera.userData.expTime = this.experienceElapsed;
 
       const songProgress =
         experienceState.durationSec > 0
@@ -168,6 +171,7 @@ export class ExperienceSceneController {
     pathMat.opacity = baseline.pathOpacity;
 
     renderer.toneMappingExposure = baseline.exposure;
+    handles.scene.environmentIntensity = baseline.environmentIntensity;
     handles.celestialSystem?.resetModulation();
   }
 

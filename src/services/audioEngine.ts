@@ -184,6 +184,10 @@ class AudioEngine {
     this.ambientGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.35);
   }
 
+  public setExternalAmbientDuck(ducked: boolean) {
+    this.setAmbientDucked(ducked);
+  }
+
   private clearHtmlAudioListeners(el: HTMLAudioElement) {
     el.onloadedmetadata = null;
     el.ondurationchange = null;

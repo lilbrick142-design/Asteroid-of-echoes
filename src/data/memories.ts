@@ -4,6 +4,7 @@ export interface MemoryManifestEntry {
   filename: string;
   caption?: string;
   date?: string;
+  aspectRatio?: number;
 }
 
 /**
@@ -92,6 +93,10 @@ export async function loadMemoryGalleryItems(
         src: `/images/memories/${cleanName}`,
         caption: entry.caption?.trim() || `Memory ${index + 1}`,
         date: entry.date?.trim() || undefined,
+        aspectRatio:
+          typeof entry.aspectRatio === 'number' && entry.aspectRatio > 0
+            ? entry.aspectRatio
+            : undefined,
         isPlaceholder: false,
       };
     });

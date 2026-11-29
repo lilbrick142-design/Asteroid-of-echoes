@@ -17,11 +17,13 @@ import { audioEngine } from '../services/audioEngine';
 interface VictoryScreenProps {
   onReplayLevel1: () => void;
   onLaunchExperienceFromSummary: (song: SongItem) => void;
+  onTravelToVerdantHaven: () => void;
 }
 
 export const VictoryScreen: React.FC<VictoryScreenProps> = ({
   onReplayLevel1,
   onLaunchExperienceFromSummary,
+  onTravelToVerdantHaven,
 }) => {
   const [selectedSong, setSelectedSong] = useState<SongItem>(SONGS_DATA[0]);
   const [playingSongId, setPlayingSongId] = useState<number | null>(null);
@@ -60,7 +62,7 @@ export const VictoryScreen: React.FC<VictoryScreenProps> = ({
           </h1>
 
           <p className="text-slate-300 text-sm md:text-base max-w-xl mx-auto leading-relaxed">
-            All {TOTAL_SONGS_COUNT} drifting musical memories have been cataloged inside Astronomer Vanshikha's collection container. The stone route toward the Moon is open.
+            All {TOTAL_SONGS_COUNT} drifting musical memories have been cataloged inside Astronomer Vanshikha's collection container. The celestial staircase toward The Verdant Haven is open.
           </p>
         </div>
 
@@ -168,24 +170,30 @@ export const VictoryScreen: React.FC<VictoryScreenProps> = ({
 
         {/* Next Phase & Replay Actions */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="bg-slate-900/75 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between">
+          <div className="bg-slate-900/75 border border-emerald-500/35 rounded-2xl p-6 flex flex-col justify-between items-start">
             <div className="space-y-2">
-              <div className="flex items-center gap-2 text-amber-300 text-xs font-medium">
+              <div className="flex items-center gap-2 text-emerald-300 text-xs font-medium">
                 <Compass className="w-4 h-4" />
-                <span>Next Station Phase</span>
+                <span>Next Destination Unlocked</span>
               </div>
               <h3 className="text-lg font-semibold text-slate-100">
-                Level 2: The Crystal Citadel
+                Level 2: The Verdant Haven
               </h3>
               <p className="text-xs text-slate-400 leading-relaxed">
-                The floating stone bridge leads into deep space toward the lunar crystal core.
+                Cross the glowing celestial staircase into deep space toward an inflatable botanical research outpost.
               </p>
             </div>
 
-            <div className="mt-4 flex items-center gap-2 text-cyan-300 text-xs font-medium">
-              <span>Bridge Route Established</span>
+            <button
+              onClick={() => {
+                handleStopSong();
+                onTravelToVerdantHaven();
+              }}
+              className="mt-4 px-5 py-2.5 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-semibold text-xs rounded-lg flex items-center gap-2 transition-colors"
+            >
+              <span>Travel to The Verdant Haven</span>
               <ArrowRight className="w-4 h-4" />
-            </div>
+            </button>
           </div>
 
           <div className="bg-slate-900/75 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between items-start">

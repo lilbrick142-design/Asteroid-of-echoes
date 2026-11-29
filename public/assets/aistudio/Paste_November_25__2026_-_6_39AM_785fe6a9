@@ -1,0 +1,1242 @@
+# MOON OPERATION — LEVEL 2 EXPANSION & CINEMATIC STORY EXPERIENCE
+## THE VERDANT HAVEN — Complete Implementation Addendum
+
+You are working on an existing game called **MOON OPERATION**. This is an expansion of the existing project, not a request to rebuild the game.
+
+Your task is to inspect the entire existing codebase, understand its architecture, identify the existing level progression system, and implement the following features while preserving all existing functionality.
+
+This prompt explicitly distinguishes **LEVEL 1** from **LEVEL 2**. Do not confuse their environments, mechanics, camera systems, progression, or assets.
+
+---
+
+# 1. CRITICAL LEVEL IDENTIFICATION — READ BEFORE CODING
+
+The game has two separate levels with different purposes.
+
+## LEVEL 1 — ASTEROID OF ECHOES
+
+This is the existing music album collection level.
+
+It already contains:
+- The original asteroid environment.
+- Existing terrain, locations, objects and decorations.
+- The existing music album collection system.
+- Ten album covers associated with their respective songs.
+- Existing collection counters and completion logic.
+- Existing movement, interactions, camera and progression systems.
+
+**LEVEL 1 MUST REMAIN FUNCTIONALLY UNCHANGED.**
+
+Do not:
+- Redesign or replace the original asteroid.
+- Change album locations or album-song associations.
+- Modify the album collection logic.
+- Reset or replace collection counters.
+- Change the existing music system.
+- Change the existing player controls or camera.
+- Remove, rename or break existing objects, components or state dependencies.
+- Introduce a second album collection system.
+
+Only introduce the new completion-triggered transition described below.
+
+## LEVEL 2 — THE VERDANT HAVEN
+
+This is an entirely separate second asteroid.
+
+It contains:
+- A space-based botanical research station.
+- Multiple interconnected inflatable research domes.
+- A large central greenhouse.
+- A panoramic observation window.
+- Multiple seedlings and planting activities.
+- Greenhouse maintenance interactions.
+- A living garden that gradually develops.
+- A small maintenance robot.
+- A botanical journal.
+- A cinematic letter-reading experience.
+- Randomized, emotionally meaningful memory flashbacks.
+- A beautiful final garden where the player replants the flowering plant.
+
+**All new greenhouse, memory, letter, gardening and maintenance features belong exclusively to LEVEL 2.**
+
+Do not place these features in Level 1.
+
+### Camera and player identity
+
+Preserve Level 1's existing camera and movement system.
+
+Once the player transitions into Level 2, the experience must be first-person. The player should only see her hands wearing detailed botanical research gloves when interacting with objects.
+
+Do not show:
+- A full-body avatar.
+- A third-person character.
+- A visible face.
+- Legs or a conventional player model.
+
+The gloved hands must be visible during object interactions, planting, watering, letter handling, flower handling and replanting.
+
+Use the existing project architecture wherever possible. Do not introduce a completely separate movement system if the existing one can be adapted safely.
+
+---
+
+# 2. LEVEL 1 COMPLETION — ALBUM ANIMATION AND TRANSITION
+
+When the existing album collection system confirms that all ten albums have been collected:
+
+1. Trigger the completion animation exactly once.
+2. Bring all ten collected album covers into a circular formation around the player.
+3. Arrange the covers in a visually balanced three-dimensional orbit.
+4. Have the covers rotate smoothly around the player, with subtle individual rotation and depth variation.
+5. Maintain the animation for approximately five seconds.
+6. Gradually dissolve the album covers into small particles.
+7. Let the particles drift away and disappear.
+8. Allow the surrounding environment to become visually calmer.
+9. Reveal the separate second asteroid in the distance.
+10. Construct a celestial staircase or bridge connecting the two asteroids.
+
+The bridge must be actual 3D geometry with collision and walkable surfaces, not a flat visual effect.
+
+The player should physically travel along the pathway to the new asteroid.
+
+The transition should feel like entering a completely new chapter of the game.
+
+Do not change the existing album collection system to accomplish this. Connect the transition to the actual existing completion state.
+
+---
+
+# 3. LEVEL 2 EXTERIOR — THE VERDANT HAVEN
+
+Create a visually impressive, separate asteroid with a botanical research station.
+
+The exterior should contain:
+- Irregular asteroid terrain.
+- Rock formations and craters.
+- Dust and subtle environmental particles.
+- Distant celestial bodies.
+- A large planet or moon visible from suitable angles.
+- Directional sunlight and deep space shadows.
+- A research station made of interconnected inflatable white domes.
+
+The station should look like a believable space research facility, not a collection of plain white spheres.
+
+## Dome architecture
+
+Create multiple distinct interconnected modules.
+
+Each dome should have:
+- Reinforced exterior ribs.
+- Fabric or composite material surfaces.
+- Structural seams and tension supports.
+- Metal connecting rings.
+- Pressure seals.
+- External pipes and ventilation systems.
+- Observation panels.
+- Solar panels and scientific equipment.
+- Exterior lighting.
+- Physical entrances and airlocks.
+
+Each module must have its own purpose.
+
+Some connecting domes should lead towards future levels that will be developed later.
+
+Build their physical entrances, doors and corridor connections now, but keep future destinations locked and inactive.
+
+Every door must be a real interactive 3D object with:
+- A physical frame.
+- Proper thickness and material.
+- Hinges or sliding mechanisms.
+- Pressure seals.
+- A control panel.
+- Status indicators.
+- Opening and closing animations.
+- Appropriate audio.
+- Collision and a walkable threshold.
+
+Do not make these doors decorative images or floating UI buttons.
+
+---
+
+# 4. CENTRAL GREENHOUSE — A DREAMLIKE LIVING ENVIRONMENT
+
+The central greenhouse is the emotional and interactive heart of Level 2.
+
+The player should feel as if she has entered a quiet, protected world surrounded by plants, soft lighting and the vastness of space.
+
+The greenhouse should look like a real botanical research environment, but with an almost dreamlike atmosphere.
+
+## Architecture and environment
+
+Include:
+- A large transparent curved dome.
+- Structural support ribs.
+- Warm grow lights.
+- Raised planting beds.
+- Soil and growing trays.
+- Irrigation pipes.
+- Water storage tanks.
+- Temperature and humidity monitors.
+- Research workstations.
+- Plant labels.
+- Gardening tools.
+- Cabinets and storage.
+- Ventilation systems.
+- Small control panels.
+- Water droplets and subtle condensation.
+- Natural reflections on the transparent dome.
+
+Use layered lighting, soft shadows, realistic materials and restrained volumetric light.
+
+The environment should feel peaceful, intimate and slightly nostalgic.
+
+Avoid making everything glow. The dreamlike appearance should come from composition, lighting, atmosphere, reflections and subtle visual effects.
+
+## A. BOTANICAL JOURNAL
+
+Introduce an interactive botanical research journal.
+
+This should feel like an actual research notebook belonging to the station.
+
+The player can:
+- Inspect plants.
+- Discover their names and characteristics.
+- Record which seedlings have been planted.
+- View which plants have matured.
+- Track greenhouse maintenance.
+- Discover small notes about the plants.
+- Revisit previously recorded discoveries.
+
+The journal should contain:
+- Plant illustrations.
+- Botanical names.
+- Small descriptive entries.
+- Planting records.
+- Growth stages.
+- Observation notes.
+- A visual record of the garden.
+
+As the player discovers or plants new species, the journal gradually fills in.
+
+Make the journal feel physical and personal rather than like a generic game menu. It could be opened as a physical notebook in the player's gloved hands, with pages that turn and handwritten annotations.
+
+Do not make journal completion mandatory for the main story.
+
+---
+
+# 5. B. LIVING GREENHOUSE — ENVIRONMENTAL SYSTEMS
+
+The greenhouse should feel alive, not like a static decorative room.
+
+Introduce subtle environmental systems that make the player feel responsible for maintaining a real living habitat.
+
+## Environmental conditions
+
+Include systems for:
+- Temperature.
+- Humidity.
+- Soil moisture.
+- Irrigation.
+- Grow-light intensity.
+- Ventilation.
+- Water availability.
+
+These systems should have understandable visual feedback.
+
+For example:
+- A temperature monitor changes when the greenhouse becomes too warm.
+- Humidity indicators respond to ventilation.
+- Soil becomes visibly darker after watering.
+- Grow lights illuminate the beds.
+- Ventilation fans activate with subtle mechanical sounds.
+- Condensation gradually forms and clears on parts of the dome.
+- Leaves and flowers react subtly to changes in the environment.
+
+The player should be able to perform simple maintenance tasks.
+
+Examples:
+- Activate ventilation.
+- Refill a water container.
+- Inspect a plant.
+- Check soil moisture.
+- Adjust a grow-light control.
+- Inspect a greenhouse monitor.
+
+Do not turn this into a stressful survival simulation.
+
+There should be no punishing timers, aggressive failure states or constant maintenance demands.
+
+The purpose is to create a relaxing sense of care and responsibility.
+
+The main story must remain completable without requiring every optional maintenance activity.
+
+---
+
+# 6. C. SMALL MAINTENANCE ROBOT
+
+Introduce a small maintenance robot inside the greenhouse.
+
+It should feel like a quiet companion rather than a talking cartoon character.
+
+## Appearance
+
+Design a compact, functional botanical maintenance robot with:
+- A small rounded mechanical body.
+- Subtle white and muted metallic materials.
+- Small mechanical arms.
+- A sensor or camera module.
+- Soft indicator lights.
+- Small wheels or a compact movement mechanism.
+- Visible mechanical joints.
+
+Its design should match the research station.
+
+Avoid oversized eyes, exaggerated expressions, childish proportions or a cartoon appearance.
+
+## Behaviour
+
+The robot can:
+- Move slowly between planting beds.
+- Inspect leaves and soil.
+- Carry small gardening supplies.
+- Occasionally water designated plants.
+- Respond to greenhouse maintenance conditions.
+- Move towards a workstation when a maintenance task is needed.
+- Turn towards the player when approached.
+- Perform subtle idle animations.
+
+It may occasionally display a short message on its small screen.
+
+Examples:
+- "Humidity levels stable."
+- "New growth detected."
+- "Water reservoir needs attention."
+- "Greenhouse conditions optimal."
+
+It should not constantly interrupt the player.
+
+The robot can also assist in the final garden area, making small maintenance movements around the plants.
+
+It is optional for the player to interact with it. It should never block the main story progression.
+
+---
+
+# 7. D. PANORAMIC OBSERVATION WINDOW — MAJOR CINEMATIC FEATURE
+
+Create an enormous panoramic observation window within the greenhouse or an adjoining observation section.
+
+This is one of the most visually important locations in Level 2.
+
+The player should be able to walk towards it and experience the feeling of standing inside a protected garden while looking out into an enormous, quiet universe.
+
+## Window architecture
+
+Create:
+- A wide curved transparent observation surface.
+- Structural framing integrated into the dome.
+- Reinforced support sections.
+- Subtle glass or transparent polymer reflections.
+- Small structural details and pressure seals.
+- A comfortable observation area with a bench or resting platform.
+- A few plants positioned near the window.
+
+The window should provide a broad view of:
+- The planet or moon.
+- Distant asteroids.
+- Stars.
+- The surrounding space environment.
+- The original asteroid, if the spatial layout allows it.
+
+The view should feel deep and expansive.
+
+## Cinematic behaviour
+
+When the player approaches the observation area:
+- Let the player naturally discover the view.
+- Allow the camera to settle gently.
+- Use a slow cinematic camera easing effect if the player chooses to observe.
+- Let the lighting from space softly illuminate the nearby plants.
+- Show subtle reflections on the glass.
+- Allow the planet and distant celestial objects to move extremely slowly, if appropriate.
+
+The player should be able to stand and observe without being forced into a long cutscene.
+
+Include an optional resting interaction near the window.
+
+If the player chooses to rest:
+- Gently lower or settle the viewpoint.
+- Introduce a quiet ambient musical passage.
+- Allow a few seconds of peaceful observation.
+- Return control naturally when the player moves or interacts.
+
+This area should also become important during the memory sequences.
+
+When a memory is triggered, the panoramic window can become part of the cinematic composition, connecting the vastness of space with the player's personal memories.
+
+---
+
+# 8. E. LIVING FLOWER INTERACTIONS
+
+Make the plants feel like living objects rather than static 3D models.
+
+Different plant species should have distinct silhouettes, leaf structures, stems, flowers and growth animations.
+
+Include several seedling varieties:
+- A pink flowering plant.
+- A delicate ivory or white flower.
+- A lavender or purple flower.
+- A peach or golden flower.
+- A leafy ornamental plant.
+
+Each type should have its own mature appearance.
+
+## Interactive plant behaviour
+
+The player should be able to:
+- Inspect a plant closely.
+- Touch leaves.
+- Gently touch petals.
+- Observe small reactions.
+- Rotate a plant container where appropriate.
+- Check soil moisture.
+- Read the plant's label.
+- Record discoveries in the botanical journal.
+
+Interactions should be subtle and natural.
+
+Examples:
+- A leaf bends slightly when touched.
+- Petals move gently.
+- A small water droplet falls from a leaf.
+- A flower responds to a soft breeze.
+- The plant's stem and leaves move subtly with environmental airflow.
+
+Do not make every interaction produce an exaggerated animation.
+
+---
+
+# 9. MULTIPLE SEEDLINGS AND PLANTING SYSTEM
+
+The player must be able to plant multiple different seedlings throughout the greenhouse.
+
+Create a proper interaction system.
+
+The player should be able to:
+1. Approach a seedling workstation.
+2. Inspect the available seedlings.
+3. Select a seedling.
+4. Pick it up using visible gloved hands.
+5. Carry it to a designated planting bed.
+6. Position it in the soil.
+7. Plant it.
+8. Collect a watering tool.
+9. Water it.
+10. Observe its growth.
+
+Each seedling should have:
+- Its own 3D model.
+- Distinct leaves and stem.
+- A unique mature form.
+- A growth sequence.
+- Appropriate interaction sounds.
+- A label and journal entry.
+
+Use physically believable animations and object interactions.
+
+## Growth animation
+
+For the main flower:
+- Soil shifts as the plant is positioned.
+- The stem emerges and grows.
+- Leaves unfold individually.
+- A bud forms.
+- Petals gradually open.
+- The flower reaches full bloom.
+- Small pollen particles may appear.
+
+Use staged animations rather than instantly replacing a seedling model with a mature flower.
+
+Watering should produce an actual visible water stream with droplets, splashes and soil darkening.
+
+Do not use a glowing beam or an artificial energy effect.
+
+Allow the player to water using a deliberate interaction, with the ability to stop pouring.
+
+Persist planting progress when the player leaves and re-enters the greenhouse.
+
+---
+
+# 10. CINEMATIC STORY CONCEPT — THE GREENHOUSE AS A MEMORY
+
+This is the most important narrative direction for Level 2.
+
+The greenhouse should not feel like a normal research facility throughout the experience.
+
+It should gradually feel like a place connected to the player's memories.
+
+The player is working on the greenhouse, planting flowers, checking equipment, maintaining the plants and slowly bringing the environment back to life.
+
+During these activities, she experiences random, brief flashes of memories.
+
+The memories are associated with her boyfriend: things he said, moments they shared, small gestures, promises, conversations and emotional details.
+
+The player should not be given the entire story immediately.
+
+Instead, the story should be revealed through fragments.
+
+The player should gradually understand why this greenhouse, these flowers and this letter are emotionally significant.
+
+## Memory design principles
+
+The memories should feel:
+- Dreamlike.
+- Intimate.
+- Warm.
+- Nostalgic.
+- Slightly melancholic.
+- Beautiful rather than frightening.
+
+They should feel like genuine recollections, not supernatural horror effects.
+
+Do not introduce ghosts, monsters, frightening imagery or aggressive visual glitches.
+
+The memories should feel like fleeting emotional associations.
+
+## Random memory triggers
+
+Memories may trigger while the player:
+- Picks up a seedling.
+- Plants a flower.
+- Waters a plant.
+- Touches a petal.
+- Inspects a plant.
+- Activates greenhouse equipment.
+- Walks towards the panoramic observation window.
+- Observes the garden quietly.
+
+Do not trigger memories constantly.
+
+Space them out naturally.
+
+Use a weighted event system so the memories feel unpredictable but do not interrupt essential gameplay.
+
+A memory must not interrupt:
+- A critical interaction.
+- An object being carried.
+- The planting animation.
+- A door interaction.
+- The letter-reading sequence.
+- Another active cinematic.
+
+Do not repeat the same memory excessively.
+
+Maintain a memory history so the system can choose from appropriate unused or less recently used memories.
+
+## Visual language of memories
+
+When a memory begins:
+1. Introduce a subtle audio cue.
+2. Slightly soften the environmental ambience.
+3. Let the lighting shift gently.
+4. Introduce a brief change in depth of field.
+5. Allow the camera to linger on the object or location that triggered the memory.
+6. Present a short memory fragment.
+7. Gradually return to the present.
+
+Use carefully composed cinematic effects:
+- Soft focus transitions.
+- Warm light leaks.
+- Gentle film grain, if appropriate.
+- Very subtle chromatic or lens effects.
+- Faint overlapping silhouettes or environmental details.
+- Slow dissolves.
+- Dreamlike sound transitions.
+
+Avoid excessive blur, strong glitch effects, rapid flashing or disorienting camera movement.
+
+## Memory presentation
+
+Some memories can be purely visual.
+
+Others can contain a short spoken sentence, an intimate voice fragment or a short written recollection.
+
+The memories should be authored as individual story fragments that can be changed later.
+
+Keep their content separate from the core gameplay code.
+
+Use a structured content file or data structure so new memories can be added without rewriting the main interaction system.
+
+The boyfriend's words should sound personal and natural, not like generic romantic quotations.
+
+The memories should feel connected to the actual letter that is eventually revealed.
+
+Do not invent a complete relationship backstory that contradicts the letter or other authored story content.
+
+The player should discover the meaning gradually.
+
+---
+
+# 11. THE LETTER — THE EMOTIONAL CENTREPIECE
+
+The main flower is connected to a physical letter.
+
+When the main flower has fully bloomed and the player interacts with it:
+
+1. The environment gradually becomes quieter.
+2. The flower receives a soft, focused light.
+3. Individual petals detach and drift naturally.
+4. The petals move with varied trajectories.
+5. The centre of the flower reveals a folded physical letter.
+6. The letter slowly rises.
+7. It rotates gently in the air.
+8. The player's gloved hands move towards it.
+9. The hands receive it.
+10. The letter is physically unfolded.
+
+The letter must be a real 3D object.
+
+It must not be a generic UI modal or a flat image.
+
+Give it:
+- Paper thickness.
+- Realistic paper texture.
+- Slight imperfections.
+- Fold lines.
+- Natural edges.
+- Subtle bending.
+- Realistic lighting and shadows.
+
+The letter should feel like an object that has been carefully preserved.
+
+## Letter-reading sequence — make it extremely cinematic
+
+This sequence must receive special attention.
+
+The player should feel as though time has slowed down.
+
+Do not simply show the letter on screen and display text.
+
+The opening and reading experience should be a carefully directed cinematic event.
+
+### Phase 1 — The environment settles
+
+As the letter is revealed:
+- The greenhouse ambience gradually softens.
+- Background environmental sounds become quieter.
+- The music transitions into a more intimate musical passage.
+- The camera slowly settles on the letter.
+- The player's gloved hands hold it carefully.
+
+### Phase 2 — The spotlight
+
+Introduce a beautiful, controlled spotlight that illuminates only the letter and the player's hands.
+
+The spotlight should:
+- Follow the letter's position.
+- Be focused and directional.
+- Have soft, realistic edges.
+- Illuminate the paper texture.
+- Produce believable shadows.
+- Leave the surrounding greenhouse relatively dim.
+
+Do not turn the entire dome black.
+
+The dome should remain faintly visible in the background, with a few carefully placed light sources and distant plants barely visible.
+
+The effect should make the letter feel like the only important object in the universe at that moment.
+
+The spotlight should not look like a flat circular UI overlay.
+
+Use actual lighting and carefully controlled post-processing where supported.
+
+### Phase 3 — Physical unfolding
+
+The hands should unfold the letter slowly.
+
+Create individual physical fold animations.
+
+The player should see:
+- Fingers gripping the paper.
+- The first fold opening.
+- The paper flexing.
+- The next fold unfolding.
+- The letter gradually revealing its full surface.
+
+The animation should feel delicate and deliberate.
+
+Do not make the paper instantly snap open.
+
+Allow the unfolding to take several seconds.
+
+### Phase 4 — Reading
+
+Once the letter is fully open:
+- The player can read at her own pace.
+- The paper remains physically held in the gloved hands.
+- The spotlight remains focused on the paper.
+- The background remains dreamlike and softly illuminated.
+- The music continues quietly.
+- The player is not forced to close the letter.
+- There is no countdown.
+
+The letter text must be loaded from:
+
+`public/content/level2-letter.txt`
+
+Use Vite-compatible runtime loading from:
+
+`/content/level2-letter.txt`
+
+Preserve line breaks and paragraph spacing.
+
+Support short and long text, sensible wrapping and overflow handling.
+
+The user must be able to replace the poem by editing this text file without changing source code.
+
+Do not silently substitute a hardcoded poem if the file is missing. Provide a graceful fallback and a useful development warning.
+
+### Phase 5 — Closing the letter
+
+When the player chooses to close the letter:
+
+1. The gloved hands slowly move towards the paper.
+2. The player folds the first section.
+3. The paper bends and creases naturally.
+4. The next section folds over.
+5. The final fold is completed.
+6. The hands hold the folded letter for a brief moment.
+7. The player gently lowers it.
+8. The spotlight slowly fades.
+9. The greenhouse gradually returns to its normal lighting.
+10. The ambient music becomes more prominent again.
+
+Make the closing sequence as carefully animated as the opening.
+
+The letter should not instantly disappear.
+
+The emotional atmosphere must remain for a few moments after the player finishes reading.
+
+---
+
+# 12. MEMORY FLASHBACKS DURING THE LETTER
+
+The letter-reading scene should contain the strongest and most emotional memories.
+
+As the player reads specific lines, selected lines can trigger visual memory sequences.
+
+These should feel like random flashes of memories, but they must be contextually connected to what the player is reading.
+
+Do not display a random unrelated cinematic every few seconds.
+
+Use authored memory fragments with optional links to specific letter passages or emotional themes.
+
+## Cinematic memory transitions
+
+When a memory is triggered during reading:
+
+1. Keep the letter and the player's hands as the visual anchor.
+2. Let the spotlight gently soften.
+3. The surrounding dome begins to dissolve into a memory-like environment.
+4. A short visual recollection appears.
+5. Use a gentle dissolve or overlapping image transition.
+6. Let the memory exist briefly.
+7. Return to the letter without losing the player's reading position.
+
+Possible memories include:
+- A small moment when her boyfriend gave her a flower.
+- A conversation about growing something together.
+- A quiet moment looking at the stars.
+- A promise he made.
+- A shared joke.
+- A small affectionate gesture.
+- A moment when he encouraged her to keep going.
+- A recollection of something he said about the future.
+
+These are illustrative themes, not fixed dialogue. Keep the actual memories editable and consistent with the authored letter.
+
+Some memories may show a location, an object or a pair of hands rather than clearly showing a person.
+
+The memory sequences should not suddenly turn the game into a different playable level.
+
+They are short, carefully composed emotional interruptions.
+
+Use a mixture of:
+- Very brief flashes.
+- Slightly longer visual recollections.
+- Occasional spoken memory fragments.
+- Silent visual memories.
+
+The player should gradually feel that the letter is bringing back things she had forgotten or pushed aside.
+
+**Important:** Do not make the letter-reading sequence feel rushed. It should be one of the longest and most memorable cinematic moments in the game.
+
+---
+
+# 13. THE FINAL GARDEN — REPLANTING THE FLOWER
+
+After the player finishes reading the letter, introduce a new objective.
+
+The player must take the flowering plant and replant it somewhere else inside the greenhouse.
+
+This is not an ordinary planting bed.
+
+It is a special area that becomes the final garden of Level 2.
+
+Call this area **HEAVEN'S GARDEN**.
+
+The purpose of this sequence is symbolic.
+
+The player has brought the greenhouse back to life, remembered the person who gave her the letter, and now chooses to give the flower a permanent place in a beautiful garden.
+
+The flower that revealed the letter must become part of this final garden.
+
+## Garden design
+
+Create an exceptionally beautiful garden inside a dedicated section of the greenhouse.
+
+It should feel like a small paradise hidden inside a space station.
+
+Include:
+- Curved garden pathways.
+- Soft natural ground materials.
+- Multiple planting beds.
+- Different flowering species.
+- Pink, ivory, lavender, peach and golden flowers.
+- Small ornamental plants.
+- Moss-like ground cover where appropriate.
+- Delicate climbing plants.
+- Subtle water features if they fit the environment.
+- Small warm garden lights.
+- Beautiful reflections.
+- Carefully composed clusters of flowers.
+- A few quiet resting spots.
+- The panoramic view of space visible from the garden.
+
+The garden should feel organic rather than perfectly symmetrical.
+
+Use varied plant heights, natural spacing, distinct silhouettes and layered composition.
+
+Do not simply duplicate the same flower model repeatedly.
+
+## Replanting interaction
+
+After the letter sequence:
+
+1. The player returns to the flowering plant.
+2. She approaches and interacts with it.
+3. Her gloved hands carefully grip the plant and its container or root-support structure.
+4. She lifts it from its original position.
+5. Show believable handling and movement.
+6. She carries the plant to Heaven's Garden.
+7. The player chooses a designated planting position.
+8. She prepares the soil.
+9. She places the flowering plant into its new position.
+10. She adjusts the surrounding soil.
+11. She gently waters the plant.
+12. The plant settles into the garden.
+
+This must be a real interactive sequence, not a cutscene that merely teleports the plant.
+
+The same flowering plant that revealed the letter must be moved.
+
+Do not spawn a duplicate flower while leaving the original behind.
+
+The original plant should be removed from its previous bed and placed in the final garden.
+
+## Final cinematic
+
+After the plant is replanted:
+- Let the camera gently settle.
+- Allow the player's hands to withdraw naturally.
+- The plant moves slightly as the water settles.
+- The garden lighting gradually becomes warmer.
+- Other plants and flowers become visible in the composition.
+- The panoramic window reveals the surrounding universe.
+- The greenhouse ambience becomes peaceful and full.
+- The music reaches a gentle emotional resolution.
+
+Let the player remain in the garden and explore.
+
+Do not immediately force the player into another level.
+
+The final garden should remain accessible as a permanent part of the greenhouse.
+
+---
+
+# 14. GREENHOUSE MAINTENANCE AND THE FINAL GARDEN
+
+The player should continue to be able to care for the plants after completing the main story.
+
+Allow:
+- Watering plants.
+- Inspecting flowers.
+- Replanting additional seedlings.
+- Recording plants in the botanical journal.
+- Interacting with the maintenance robot.
+- Observing the garden.
+- Visiting the panoramic window.
+
+The main flower should remain permanently planted in Heaven's Garden.
+
+Preserve the state of the final garden when the player exits and re-enters Level 2.
+
+The player should be able to revisit this location and see the results of her work.
+
+---
+
+# 15. AUDIO AND MUSIC DIRECTION
+
+Audio is essential to the cinematic quality of Level 2.
+
+## Main greenhouse ambience
+
+Use:
+- Soft piano.
+- Gentle ambient pads.
+- Subtle atmospheric textures.
+- Very restrained melodic elements.
+- Gentle environmental sound.
+- Quiet ventilation.
+- Occasional equipment sounds.
+- Water and leaf movement.
+
+The music should feel intimate, peaceful and slightly emotional.
+
+Avoid:
+- Dramatic orchestral music.
+- Heavy percussion.
+- Loud cinematic impacts.
+- Constant music changes.
+- Excessive sound effects.
+
+## Letter music
+
+Create a separate musical state for the letter-reading sequence.
+
+The music should become:
+- Softer.
+- More intimate.
+- More emotionally expressive.
+- Less rhythmically busy.
+
+During memory flashes, blend subtle audio fragments into the soundtrack.
+
+For example:
+- A distant voice.
+- A soft laugh.
+- A faint environmental sound associated with a recollection.
+- A gentle musical motif.
+
+Do not make the memories sound like horror effects.
+
+## Replanting and final garden
+
+When the player enters Heaven's Garden, allow the music to transition towards a gentle emotional resolution.
+
+The music should feel like a conclusion to this chapter rather than an abrupt victory fanfare.
+
+Use separate audio states for:
+- Exterior asteroid.
+- Greenhouse ambience.
+- Maintenance interactions.
+- Memory transitions.
+- Letter reading.
+- Letter closing.
+- Heaven's Garden.
+
+Respect browser autoplay restrictions and provide sensible audio initialization through player interaction.
+
+Prevent duplicated audio playback and clean up audio resources when leaving a level.
+
+---
+
+# 16. IMPLEMENTATION AND STATE MANAGEMENT
+
+Use the existing architecture and state management patterns.
+
+Do not create unnecessary duplicate systems.
+
+Suggested Level 2 progression states:
+
+- `locked`
+- `pathway_activating`
+- `pathway_available`
+- `traveling_to_haven`
+- `haven_arrived`
+- `greenhouse_entered`
+- `system_initialized`
+- `seedling_collection_available`
+- `seedling_collected`
+- `planting_available`
+- `seedling_planted`
+- `watering_available`
+- `watering_in_progress`
+- `watering_completed`
+- `flower_blooming`
+- `flower_bloomed`
+- `letter_revealing`
+- `letter_opening`
+- `letter_reading`
+- `letter_memory_flash`
+- `letter_closing`
+- `replanting_available`
+- `flower_being_carried`
+- `heavens_garden_entered`
+- `flower_replanted`
+- `level_completed`
+
+Adapt these to the existing project rather than creating a completely separate progression framework.
+
+## Important safeguards
+
+- Do not allow watering before planting.
+- Do not allow the letter to appear before the main flower blooms.
+- Do not allow the letter reveal animation to trigger repeatedly.
+- Do not allow the flower to be duplicated during replanting.
+- Do not allow multiple memory sequences to overlap.
+- Do not interrupt active physical interactions with random memories.
+- Do not allow the player to lose the letter-reading position.
+- Do not allow the player to lose planted seedlings when leaving the greenhouse.
+- Do not force the player to complete optional maintenance activities.
+- Do not allow future-level doors to open into missing or unfinished content.
+- Do not break Level 1 progression or album collection.
+
+---
+
+# 17. ASSET QUALITY AND CINEMATIC PRESENTATION
+
+The rendered 3D models must be substantially more detailed and believable than basic primitive geometry.
+
+Pay particular attention to:
+- Inflatable domes.
+- Dome connectors.
+- Doors and airlocks.
+- Greenhouse equipment.
+- Seedlings.
+- Mature flowers.
+- The maintenance robot.
+- The panoramic window.
+- The physical letter.
+- Heaven's Garden.
+
+Use appropriate PBR materials and detailed geometry.
+
+The visual style should combine:
+- Believable space-station engineering.
+- Dreamlike botanical environments.
+- Cinematic lighting.
+- Soft emotional atmosphere.
+- High-quality first-person interactions.
+
+Use:
+- Detailed meshes.
+- Appropriate normal and roughness maps.
+- Realistic material variation.
+- Natural shadows.
+- Contact shadows.
+- Controlled reflections.
+- Subtle ambient occlusion.
+- Carefully composed depth of field.
+- High-quality animation.
+
+Avoid:
+- Primitive-looking domes.
+- Repeated identical flower models.
+- Flat paper.
+- Floating UI pretending to be physical objects.
+- Overexposed white materials.
+- Excessive bloom.
+- Neon effects.
+- Cartoon-like objects.
+- Random unrelated assets.
+
+Use coherent art direction throughout the entire level.
+
+---
+
+# 18. PERFORMANCE AND TECHNICAL REQUIREMENTS
+
+The game must remain playable in a browser.
+
+Optimize:
+- Geometry.
+- Textures.
+- Instancing.
+- Transparency.
+- Particles.
+- Lighting.
+- Shadow rendering.
+- Animation updates.
+- React rerenders.
+- Event listeners.
+- Audio resources.
+- Memory cleanup.
+
+Use delta-time-based animations where appropriate.
+
+Avoid unnecessary re-rendering of the entire scene.
+
+Pause or reduce expensive updates when the relevant level or area is inactive.
+
+Dispose of unused resources properly.
+
+Do not degrade Level 1 performance.
+
+Use existing dependencies where possible. Do not install unnecessary libraries or replace the existing rendering engine.
+
+---
+
+# 19. RESEARCH AND ASSET DISCOVERY
+
+Before creating the new environment, research relevant references.
+
+Look at:
+- NASA and ESA habitat concepts.
+- Inflatable space habitat structures.
+- Space greenhouse research.
+- Botanical research laboratories.
+- Greenhouse architecture.
+- Real plant morphology.
+- Botanical photography.
+- First-person exploration games.
+- Cinematic environmental storytelling.
+- Physical paper and hand interaction references.
+
+Explore appropriate asset libraries and repositories, including:
+- Poly Haven.
+- ambientCG.
+- Sketchfab.
+- Three.js examples.
+- Relevant GitHub repositories.
+- Suitable CC0 asset libraries.
+
+Check asset licenses before integrating anything.
+
+Do not simply download unrelated assets and combine them. Maintain a coherent visual style.
+
+---
+
+# 20. REQUIRED IMPLEMENTATION ORDER
+
+Work in this order to reduce the risk of breaking existing functionality.
+
+### Phase 1 — Codebase inspection
+- Inspect the existing project structure.
+- Identify the current Level 1 scene.
+- Identify the album collection completion state.
+- Identify the current Crystal Citadel implementation and progression references.
+- Identify existing camera and player controls.
+- Identify shared interaction, audio and persistence systems.
+- Determine which components can safely be reused.
+
+### Phase 2 — Level separation and progression
+- Preserve Level 1.
+- Implement the album orbit animation.
+- Implement the five-second duration.
+- Implement the album dissolution.
+- Reveal the second asteroid.
+- Construct the walkable celestial pathway.
+- Connect the new destination to Level 2.
+
+### Phase 3 — Level 2 architecture
+- Replace the visible Crystal Citadel identity with The Verdant Haven.
+- Create the asteroid exterior.
+- Build the modular inflatable research station.
+- Build the physical doors and connectors.
+- Keep future destinations locked.
+
+### Phase 4 — Greenhouse
+- Build the main greenhouse.
+- Add the botanical workstation.
+- Add planting beds.
+- Add environmental monitoring.
+- Add the panoramic observation window.
+- Implement first-person interactions and gloved hands.
+
+### Phase 5 — Living systems
+- Implement multiple seedlings.
+- Implement planting and watering.
+- Implement growth and bloom animations.
+- Add the botanical journal.
+- Add the living greenhouse systems.
+- Add the maintenance robot.
+- Add interactive flower behaviour.
+
+### Phase 6 — Emotional storytelling
+- Implement the memory fragment system.
+- Implement contextual random memory triggers.
+- Add editable memory content.
+- Implement the physical flower-letter reveal.
+- Implement the spotlight.
+- Implement physical letter opening and closing.
+- Implement the cinematic reading sequence.
+- Implement memory flashes during reading.
+
+### Phase 7 — Heaven's Garden
+- Create the final garden.
+- Implement physical flower pickup.
+- Implement carrying and replanting.
+- Ensure the same flower is transferred.
+- Add the final cinematic and musical resolution.
+- Preserve the completed garden.
+
+### Phase 8 — Testing
+Test:
+- Level 1 album collection.
+- Album orbit timing.
+- Album dissolution.
+- Pathway collision and traversal.
+- Level 2 loading.
+- First-person camera and gloved hands.
+- Door interactions.
+- Multiple seedling interactions.
+- Plant growth.
+- Greenhouse maintenance.
+- Memory trigger behaviour.
+- Letter reveal.
+- Letter opening and closing.
+- Long and short letter text.
+- Letter memory transitions.
+- Replanting.
+- Heaven's Garden persistence.
+- Audio transitions.
+- Browser performance.
+
+---
+
+# 21. STRICT DEVELOPMENT INSTRUCTIONS FOR GOOGLE AI STUDIO
+
+Before changing any files, inspect the existing codebase.
+
+Do not assume that the existing project matches a generic starter template.
+
+Do not rebuild the entire application.
+
+Do not replace working systems merely because a new implementation seems easier.
+
+Preserve:
+- Existing Level 1 assets.
+- Existing album data.
+- Existing song associations.
+- Existing collection logic.
+- Existing player controls.
+- Existing project dependencies.
+- Existing working functionality.
+
+When you encounter an existing implementation, extend it safely.
+
+When replacing the visible name Crystal Citadel, distinguish between user-facing text and internal identifiers. Preserve internal IDs if changing them would break saved progress or references.
+
+Do not leave placeholder objects for major requested features.
+
+Do not claim a feature is complete unless it has actually been implemented and tested.
+
+If a feature is too large to implement safely in one pass, divide it into the phases above and complete them incrementally.
+
+After each phase:
+1. Check the changed files.
+2. Run the project.
+3. Check for errors.
+4. Test the new behaviour.
+5. Verify that Level 1 still works.
+6. Continue only after the current phase is stable.
+
+**The final result should feel like two distinct chapters of one carefully designed experience: Level 1 is about discovering music, while Level 2 is about caring for a living garden, remembering someone important, and giving something meaningful a permanent place to grow.**

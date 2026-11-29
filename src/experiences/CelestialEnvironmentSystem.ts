@@ -25,19 +25,19 @@ interface SkyComet {
   cooldown: number;
 }
 
-const MAX_STARS = 2600;
+const MAX_STARS = 4200;
 
-const _baseNebulaA = new THREE.Color(0x3a1c71);
-const _baseNebulaB = new THREE.Color(0x4cc9f0);
-const _baseNebulaC = new THREE.Color(0xf72585);
+const _baseNebulaA = new THREE.Color(0x3b1578);
+const _baseNebulaB = new THREE.Color(0x38b6d8);
+const _baseNebulaC = new THREE.Color(0xe83a8c);
 const _tmpColorA = new THREE.Color();
 const _tmpColorB = new THREE.Color();
 const _tmpColorC = new THREE.Color();
 
 const _cometColorPalette = [
-  new THREE.Color(0xa2d2ff),
-  new THREE.Color(0xffd166),
-  new THREE.Color(0xe0c3fc),
+  new THREE.Color(0xa2e8ff),
+  new THREE.Color(0xffe17d),
+  new THREE.Color(0xf4b6ff),
 ];
 
 export class CelestialEnvironmentSystem {
@@ -83,11 +83,12 @@ export class CelestialEnvironmentSystem {
     const speeds = new Float32Array(MAX_STARS);
 
     const spectralColors = [
-      new THREE.Color(0xcad8ff), // O/B blue-white
-      new THREE.Color(0xf8f9fa), // A white
-      new THREE.Color(0xfff1d0), // F/G warm champagne
-      new THREE.Color(0xffd6a5), // K soft amber
-      new THREE.Color(0xe5d4ff), // Soft lavender starlight
+      new THREE.Color(0x9ec5ff), // Sapphire blue-white
+      new THREE.Color(0xffffff), // Pure pearl
+      new THREE.Color(0xffe8a3), // Champagne gold
+      new THREE.Color(0xffc2df), // Dreamy rose-pink
+      new THREE.Color(0xe4c1ff), // Soft lavender
+      new THREE.Color(0x8ef6ff), // Luminous cyan diamond
     ];
 
     for (let i = 0; i < MAX_STARS; i++) {
@@ -102,7 +103,7 @@ export class CelestialEnvironmentSystem {
         phi = Math.acos(2 * Math.random() - 1);
       }
 
-      const r = 135 + Math.random() * 115;
+      const r = 132 + Math.random() * 118;
       let x = r * Math.sin(phi) * Math.cos(theta);
       let y = r * Math.cos(phi);
       let z = r * Math.sin(phi) * Math.sin(theta);
@@ -124,9 +125,9 @@ export class CelestialEnvironmentSystem {
       colors[i * 3 + 2] = c.b;
 
       const sizeRoll = Math.random();
-      sizes[i] = sizeRoll > 0.94 ? 4.4 + Math.random() * 2.2 : 1.3 + sizeRoll * 2.3;
+      sizes[i] = sizeRoll > 0.91 ? 5.2 + Math.random() * 2.8 : 1.7 + sizeRoll * 2.8;
       phases[i] = Math.random() * Math.PI * 2;
-      speeds[i] = 0.8 + Math.random() * 2.2;
+      speeds[i] = 0.9 + Math.random() * 2.4;
     }
 
     this.starGeo = new THREE.BufferGeometry();
@@ -135,11 +136,11 @@ export class CelestialEnvironmentSystem {
     this.starGeo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
     this.starGeo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
     this.starGeo.setAttribute('aSpeed', new THREE.BufferAttribute(speeds, 1));
-    this.starGeo.setDrawRange(0, isSoftwareGl ? 1100 : MAX_STARS);
+    this.starGeo.setDrawRange(0, isSoftwareGl ? 1600 : MAX_STARS);
 
     this.starUniforms = {
       uTime: { value: 0 },
-      uBrightness: { value: 1.0 },
+      uBrightness: { value: 1.08 },
       uWaveIntensity: { value: 0.0 },
       uWaveFreq: { value: 9.0 },
       uPixelRatio: { value: isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2) },
@@ -163,11 +164,11 @@ export class CelestialEnvironmentSystem {
           vColor = aColor;
           float angle = atan(position.z, position.x);
           float ripple = sin(angle * 2.0 - uTime * uWaveFreq + length(position.xz) * 0.03) * uWaveIntensity;
-          float twinkle = 0.65 + 0.35 * sin(uTime * aSpeed + aPhase);
-          vTwinkle = twinkle + ripple * 0.4;
+          float twinkle = 0.72 + 0.28 * sin(uTime * aSpeed + aPhase);
+          vTwinkle = twinkle + ripple * 0.42;
 
           vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = clamp(aSize * uPixelRatio * (260.0 / max(1.0, -mvPos.z)) * (0.85 + twinkle * 0.25), 1.0, 18.0);
+          gl_PointSize = clamp(aSize * uPixelRatio * (265.0 / max(1.0, -mvPos.z)) * (0.86 + twinkle * 0.24), 1.2, 19.0);
           gl_Position = projectionMatrix * mvPos;
         }
       `,
@@ -182,9 +183,10 @@ export class CelestialEnvironmentSystem {
           if (r > 0.5) discard;
 
           float core = smoothstep(0.5, 0.04, r);
-          float spike = exp(-abs(d.x) * 14.0) * exp(-abs(d.y) * 5.0) + exp(-abs(d.y) * 14.0) * exp(-abs(d.x) * 5.0);
-          float alpha = clamp((core * 0.85 + spike * 0.25) * vTwinkle * uBrightness, 0.0, 1.0);
-          gl_FragColor = vec4(vColor * (1.05 + spike * 0.35), alpha);
+          float halo = exp(-r * 6.5);
+          float spike = exp(-abs(d.x) * 13.5) * exp(-abs(d.y) * 4.8) + exp(-abs(d.y) * 13.5) * exp(-abs(d.x) * 4.8);
+          float alpha = clamp((core * 0.84 + halo * 0.18 + spike * 0.28) * vTwinkle * uBrightness, 0.0, 1.0);
+          gl_FragColor = vec4(vColor * (1.05 + spike * 0.32), alpha);
         }
       `,
       transparent: true,
@@ -196,10 +198,10 @@ export class CelestialEnvironmentSystem {
     this.starField.frustumCulled = false;
     this.rootGroup.add(this.starField);
 
-    // 2. Layered Drifting FBM Cosmic Nebula Curtains
+    // 2. Dual-Layer Drifting FBM Cosmic Nebula Curtains (Sculpted Wisps & Dark Dust Lanes)
     this.nebulaUniforms = {
       uTime: { value: 0 },
-      uOpacity: { value: 0.44 },
+      uOpacity: { value: 0.46 },
       uColorA: { value: _baseNebulaA.clone() },
       uColorB: { value: _baseNebulaB.clone() },
       uColorC: { value: _baseNebulaC.clone() },
@@ -253,18 +255,21 @@ export class CelestialEnvironmentSystem {
         }
 
         void main() {
-          vec3 q = vDir * 2.4 + vec3(uTime * 0.014, -uTime * 0.009, uTime * 0.011);
+          vec3 q = vDir * 2.5 + vec3(uTime * 0.014, -uTime * 0.009, uTime * 0.011);
           float n1 = fbm(q);
-          float n2 = fbm(q * 1.65 - vec3(uTime * 0.018, 0.5, -uTime * 0.01));
+          float n2 = fbm(q * 1.75 - vec3(uTime * 0.018, 0.5, -uTime * 0.01));
+          float dust = fbm(q * 3.0 + vec3(1.2, 0.8, -0.5));
 
-          // Concentrate tendrils around sweeping celestial arcs
-          float bandMask = smoothstep(-0.35, 0.55, 1.0 - abs(vDir.y * 1.25 - vDir.x * 0.35));
-          float wisps = smoothstep(0.36, 0.78, n1 * 0.62 + n2 * 0.48) * bandMask;
+          // Sculpted wispy nebula ribbons carved by rich dark dust lanes
+          float bandMask = smoothstep(-0.34, 0.58, 1.0 - abs(vDir.y * 1.25 - vDir.x * 0.34));
+          float wisps = smoothstep(0.32, 0.78, n1 * 0.64 + n2 * 0.46) * bandMask;
+          float dustLane = smoothstep(0.24, 0.72, 1.0 - dust);
 
-          vec3 col = mix(uColorA, uColorB, smoothstep(0.3, 0.75, n2));
-          col = mix(col, uColorC, smoothstep(0.45, 0.85, n1 * n2 * 1.8));
+          vec3 col = mix(uColorA, uColorB, smoothstep(0.28, 0.74, n2));
+          col = mix(col, uColorC, smoothstep(0.45, 0.88, n1 * n2 * 1.9));
+          col *= (0.48 + 0.52 * dustLane);
 
-          float alpha = wisps * uOpacity;
+          float alpha = wisps * dustLane * uOpacity;
           if (alpha < 0.004) discard;
           gl_FragColor = vec4(col, alpha);
         }
@@ -275,9 +280,16 @@ export class CelestialEnvironmentSystem {
       blending: THREE.AdditiveBlending,
     });
 
-    const domeOuter = new THREE.Mesh(new THREE.SphereGeometry(210, 32, 24), nebulaShader);
+    const domeOuter = new THREE.Mesh(new THREE.SphereGeometry(210, 36, 28), nebulaShader);
     this.nebulaDomes.push(domeOuter);
     this.rootGroup.add(domeOuter);
+
+    const innerNebulaShader = nebulaShader.clone();
+    innerNebulaShader.uniforms = this.nebulaUniforms;
+    const domeInner = new THREE.Mesh(new THREE.SphereGeometry(185, 36, 28), innerNebulaShader);
+    domeInner.rotation.set(0.45, 1.2, 0.25);
+    this.nebulaDomes.push(domeInner);
+    this.rootGroup.add(domeInner);
 
     // 3. Slowly Rotating Distant Astronomical Constellations
     const constellationSets: number[][][] = [
@@ -325,9 +337,9 @@ export class CelestialEnvironmentSystem {
     this.constellationLines = new THREE.LineSegments(
       lineGeo,
       new THREE.LineBasicMaterial({
-        color: 0xa2d2ff,
+        color: 0xaad8ff,
         transparent: true,
-        opacity: 0.24,
+        opacity: 0.32,
         depthWrite: false,
       })
     );
@@ -338,10 +350,10 @@ export class CelestialEnvironmentSystem {
       nodeGeo,
       new THREE.PointsMaterial({
         map: this.glowTexture,
-        color: 0xe0e1ff,
-        size: 3.4,
+        color: 0xeae4ff,
+        size: 4.0,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.82,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       })
@@ -352,9 +364,9 @@ export class CelestialEnvironmentSystem {
     this.rootGroup.add(this.constellationPivot);
 
     // 4. Pool of Passing Comets & Shooting Stars
-    const tailGeo = new THREE.ConeGeometry(0.32, 9.5, 6);
+    const tailGeo = new THREE.ConeGeometry(0.38, 12.0, 8);
     tailGeo.rotateX(-Math.PI / 2);
-    tailGeo.translate(0, 0, -4.75);
+    tailGeo.translate(0, 0, -6.0);
 
     for (let i = 0; i < 3; i++) {
       const group = new THREE.Group();
@@ -370,7 +382,7 @@ export class CelestialEnvironmentSystem {
           depthWrite: false,
         })
       );
-      head.scale.set(2.8, 2.8, 1);
+      head.scale.set(3.4, 3.4, 1);
 
       const tail = new THREE.Mesh(
         tailGeo,
@@ -422,8 +434,8 @@ export class CelestialEnvironmentSystem {
   }
 
   public applyQualityPreset(preset: QualityPreset, isSoftwareGl: boolean) {
-    const baseMax = isSoftwareGl ? 1100 : MAX_STARS;
-    const count = Math.max(400, Math.floor(baseMax * preset.particleDensity));
+    const baseMax = isSoftwareGl ? 1600 : MAX_STARS;
+    const count = Math.max(500, Math.floor(baseMax * preset.particleDensity));
     this.starGeo.setDrawRange(0, count);
     this.starUniforms.uPixelRatio.value = isSoftwareGl
       ? 1
@@ -451,23 +463,23 @@ export class CelestialEnvironmentSystem {
     }
     if (mod.constellationOpacity !== undefined) {
       (this.constellationLines.material as THREE.LineBasicMaterial).opacity =
-        0.24 * mod.constellationOpacity;
+        0.32 * mod.constellationOpacity;
       (this.constellationStars.material as THREE.PointsMaterial).opacity =
-        0.72 * mod.constellationOpacity;
+        0.82 * mod.constellationOpacity;
     }
   }
 
   public resetModulation() {
-    this.starUniforms.uBrightness.value = 1.0;
+    this.starUniforms.uBrightness.value = 1.08;
     this.starUniforms.uWaveIntensity.value = 0.0;
     this.starUniforms.uWaveFreq.value = 9.0;
-    this.nebulaUniforms.uOpacity.value = 0.44;
+    this.nebulaUniforms.uOpacity.value = 0.46;
     this.nebulaUniforms.uColorA.value.copy(_baseNebulaA);
     this.nebulaUniforms.uColorB.value.copy(_baseNebulaB);
     this.nebulaUniforms.uColorC.value.copy(_baseNebulaC);
     this.cometFreqMultiplier = 1.0;
-    (this.constellationLines.material as THREE.LineBasicMaterial).opacity = 0.24;
-    (this.constellationStars.material as THREE.PointsMaterial).opacity = 0.72;
+    (this.constellationLines.material as THREE.LineBasicMaterial).opacity = 0.32;
+    (this.constellationStars.material as THREE.PointsMaterial).opacity = 0.82;
   }
 
   public blendModulation(
@@ -483,10 +495,10 @@ export class CelestialEnvironmentSystem {
     }
   ) {
     if (target.starBrightness !== undefined) {
-      this.starUniforms.uBrightness.value = THREE.MathUtils.lerp(1.0, target.starBrightness, alpha);
+      this.starUniforms.uBrightness.value = THREE.MathUtils.lerp(1.08, target.starBrightness, alpha);
     }
     if (target.nebulaOpacity !== undefined) {
-      this.nebulaUniforms.uOpacity.value = THREE.MathUtils.lerp(0.44, target.nebulaOpacity, alpha);
+      this.nebulaUniforms.uOpacity.value = THREE.MathUtils.lerp(0.46, target.nebulaOpacity, alpha);
     }
     if (target.nebulaA) {
       _tmpColorA.copy(_baseNebulaA).lerp(target.nebulaA, alpha);
@@ -505,8 +517,8 @@ export class CelestialEnvironmentSystem {
     }
     if (target.constellationOpacity !== undefined) {
       const cAlpha = THREE.MathUtils.lerp(1.0, target.constellationOpacity, alpha);
-      (this.constellationLines.material as THREE.LineBasicMaterial).opacity = 0.24 * cAlpha;
-      (this.constellationStars.material as THREE.PointsMaterial).opacity = 0.72 * cAlpha;
+      (this.constellationLines.material as THREE.LineBasicMaterial).opacity = 0.32 * cAlpha;
+      (this.constellationStars.material as THREE.PointsMaterial).opacity = 0.82 * cAlpha;
     }
   }
 
@@ -515,6 +527,9 @@ export class CelestialEnvironmentSystem {
     this.nebulaUniforms.uTime.value = elapsed;
 
     this.starField.rotation.y = elapsed * 0.0025;
+    if (this.nebulaDomes[1]) {
+      this.nebulaDomes[1].rotation.y = -elapsed * 0.004;
+    }
     this.constellationPivot.rotation.y = elapsed * 0.0045;
 
     for (let i = 0; i < this.comets.length; i++) {

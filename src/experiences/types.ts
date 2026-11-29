@@ -26,6 +26,7 @@ export interface SceneBaselineState {
   pathOpacity: number;
   skyColor: THREE.Color;
   exposure: number;
+  environmentIntensity: number;
 }
 
 export interface ExperienceSceneHandles {

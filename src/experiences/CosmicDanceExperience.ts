@@ -21,6 +21,8 @@ const _nebC = new THREE.Color(0xf4a261);
 const _barycenter = new THREE.Vector3(0, 6.4, -10.5);
 const _starPosA = new THREE.Vector3();
 const _starPosB = new THREE.Vector3();
+const _camGoalPos = new THREE.Vector3();
+const _camGoalLook = new THREE.Vector3();
 
 interface NeutronStarRig {
   root: THREE.Group;
@@ -143,9 +145,9 @@ export class CosmicDanceExperience implements ISongExperience {
           float crustCracks = 0.5 + 0.5 * sin(vLocal.x * 11.0 + uTime * 3.0) * cos(vLocal.z * 11.0 - uTime * 2.4);
           float fresnel = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewDir))), 2.0);
 
-          vec3 col = mix(uBaseColor, uHotColor, clamp(polarCap * 0.95 + crustCracks * 0.25 + uHeat * 0.4, 0.0, 1.0));
-          col += uHotColor * fresnel * 0.65;
-          gl_FragColor = vec4(col * (1.25 + polarCap * 0.9 + uHeat * 0.7), 1.0);
+          vec3 col = mix(uBaseColor, uHotColor, clamp(polarCap * 0.85 + crustCracks * 0.25 + uHeat * 0.35, 0.0, 1.0));
+          col += uHotColor * fresnel * 0.42;
+          gl_FragColor = vec4(clamp(col * (0.92 + polarCap * 0.45 + uHeat * 0.32), 0.0, 1.15), 1.0);
         }
       `,
     });
@@ -170,7 +172,7 @@ export class CosmicDanceExperience implements ISongExperience {
     const jetMat = new THREE.ShaderMaterial({
       uniforms: {
         uColor: { value: new THREE.Color(hotHex) },
-        uOpacity: { value: 0.75 },
+        uOpacity: { value: 0.95 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -185,7 +187,7 @@ export class CosmicDanceExperience implements ISongExperience {
         varying vec2 vUv;
         void main() {
           float fade = pow(clamp(1.0 - vUv.y, 0.0, 1.0), 1.6);
-          gl_FragColor = vec4(uColor * 1.4, fade * uOpacity * 0.65);
+          gl_FragColor = vec4(uColor * 1.55, fade * uOpacity * 0.78);
         }
       `,
       transparent: true,
@@ -204,20 +206,50 @@ export class CosmicDanceExperience implements ISongExperience {
     const jetBottom = new THREE.Mesh(jetGeoBot, jetMat);
     spinGroup.add(jetBottom);
 
-    // Subtle dipolar magnetic field arcs
-    const arcGeo = new THREE.TorusGeometry(radius * 1.85, 0.022, 6, 36);
-    const arcMat = new THREE.MeshBasicMaterial({
+    // True 3D dipolar magnetic flux tube loops connecting North pole to South pole (r = R * sin^2(theta))
+    const dipoleMat = new THREE.MeshBasicMaterial({
       color: baseHex,
       transparent: true,
-      opacity: 0.32,
+      opacity: 0.62,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
-    const arc1 = new THREE.Mesh(arcGeo, arcMat);
-    arc1.position.x = radius * 0.9;
-    const arc2 = new THREE.Mesh(arcGeo, arcMat);
-    arc2.position.x = -radius * 0.9;
-    spinGroup.add(arc1, arc2);
+    const loopCount = 4;
+    const maxR = radius * 2.45;
+    for (let l = 0; l < loopCount; l++) {
+      const phi = (l / loopCount) * Math.PI * 2;
+      const pts: THREE.Vector3[] = [];
+      const segs = 22;
+      for (let s = 0; s <= segs; s++) {
+        // theta from near north pole (0.28) to south pole (PI - 0.28)
+        const theta = THREE.MathUtils.lerp(0.28, Math.PI - 0.28, s / segs);
+        const r = Math.max(radius * 0.96, maxR * Math.pow(Math.sin(theta), 2));
+        pts.push(
+          new THREE.Vector3(
+            r * Math.sin(theta) * Math.cos(phi),
+            r * Math.cos(theta),
+            r * Math.sin(theta) * Math.sin(phi)
+          )
+        );
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      const tubeGeo = new THREE.TubeGeometry(curve, 24, 0.018, 5, false);
+      spinGroup.add(new THREE.Mesh(tubeGeo, dipoleMat));
+    }
+
+    // Equatorial warped plasma accretion disk ring
+    const diskGeo = new THREE.RingGeometry(radius * 1.25, radius * 2.7, 36);
+    diskGeo.rotateX(-Math.PI / 2);
+    const diskMat = new THREE.MeshBasicMaterial({
+      color: hotHex,
+      transparent: true,
+      opacity: 0.36,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const diskMesh = new THREE.Mesh(diskGeo, diskMat);
+    spinGroup.add(diskMesh);
 
     return {
       root,
@@ -449,20 +481,20 @@ export class CosmicDanceExperience implements ISongExperience {
     // 5. Merged Central Hypermassive Magnetar Remnant
     const remnant = new THREE.Group();
     const remCore = new THREE.Mesh(
-      new THREE.SphereGeometry(0.88, 28, 28),
-      new THREE.MeshBasicMaterial({ color: 0xf4f8ff, transparent: true, opacity: 0 })
+      new THREE.SphereGeometry(0.84, 28, 28),
+      new THREE.MeshBasicMaterial({ color: 0xdfefff, transparent: true, opacity: 0 })
     );
     const remHalo = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: this.glowTexture,
-        color: 0xb8dcff,
+        color: 0x9ac8ff,
         transparent: true,
         opacity: 0,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       })
     );
-    remHalo.scale.setScalar(7.5);
+    remHalo.scale.setScalar(5.0);
     remnant.add(remCore, remHalo);
     this.remnantGroup = remnant;
     this.systemGroup.add(remnant);
@@ -488,11 +520,11 @@ export class CosmicDanceExperience implements ISongExperience {
 
     fog.color.copy(baseline.fogColor).lerp(_mergerFog, transitionAlpha);
     ambientLight.color.copy(baseline.ambientColor).lerp(_mergerAmbient, transitionAlpha);
-    ambientLight.intensity = THREE.MathUtils.lerp(baseline.ambientIntensity, 0.85, transitionAlpha);
+    ambientLight.intensity = THREE.MathUtils.lerp(baseline.ambientIntensity, 0.52, transitionAlpha);
     hemiLight.color.copy(baseline.hemiSkyColor).lerp(_mergerHemiSky, transitionAlpha);
     hemiLight.groundColor.copy(baseline.hemiGroundColor).lerp(_mergerHemiGround, transitionAlpha);
     sunLight.color.copy(baseline.sunColor).lerp(_mergerSun, transitionAlpha);
-    sunLight.intensity = THREE.MathUtils.lerp(baseline.sunIntensity, 1.05, transitionAlpha);
+    sunLight.intensity = THREE.MathUtils.lerp(baseline.sunIntensity, 0.95, transitionAlpha);
     cyanLight.color.copy(baseline.cyanLightColor).lerp(_mergerCyan, transitionAlpha);
     pinkLight.color.copy(baseline.pinkLightColor).lerp(_mergerPink, transitionAlpha);
 
@@ -580,42 +612,42 @@ export class CosmicDanceExperience implements ISongExperience {
     this.gwUniforms.uOpacity.value = transitionAlpha;
 
     celestialSystem?.blendModulation(transitionAlpha, {
-      starBrightness: 1.05 + (isMerged ? Math.max(0, 1 - mergerAge * 2) * 0.5 : 0),
-      nebulaOpacity: 0.62,
+      starBrightness: 1.06 + (isMerged ? Math.max(0, 1 - mergerAge * 2) * 0.25 : 0),
+      nebulaOpacity: 0.48,
       nebulaA: _nebA,
       nebulaB: _nebB,
       nebulaC: _nebC,
-      waveIntensity: gwEnvelope * 0.65,
+      waveIntensity: gwEnvelope * 0.55,
     });
 
-    // 3. Merger Flash, Shock Shell, Gold-Crimson Kilonova Ejecta & Central Remnant
-    const flashEnv = isMerged ? Math.exp(-mergerAge * 7.5) : 0;
+    // 3. Merger Flash, Shock Shell, Gold-Crimson Kilonova Ejecta & Central Remnant (anti-washout HDR calibrated)
+    const flashEnv = isMerged ? Math.exp(-mergerAge * 8.5) : 0;
     if (this.kilonovaFlashSprite) {
       const fMat = this.kilonovaFlashSprite.material as THREE.SpriteMaterial;
-      fMat.opacity = flashEnv * transitionAlpha;
-      this.kilonovaFlashSprite.scale.setScalar((2.0 + (1 - flashEnv) * 18.0) * (flashEnv > 0.02 ? 1 : 0.01));
+      fMat.opacity = flashEnv * 0.76 * transitionAlpha;
+      this.kilonovaFlashSprite.scale.setScalar((1.8 + (1 - flashEnv) * 9.5) * (flashEnv > 0.02 ? 1 : 0.01));
     }
 
     if (this.kilonovaShockShell) {
       this.kilonovaShockShell.visible = isMerged && mergerAge < 0.7;
       if (this.kilonovaShockShell.visible) {
-        const sScale = 1.0 + mergerAge * 28.0;
+        const sScale = 1.0 + mergerAge * 24.0;
         this.kilonovaShockShell.scale.setScalar(sScale);
         (this.kilonovaShockShell.material as THREE.MeshBasicMaterial).opacity =
-          Math.max(0, 1 - mergerAge / 0.7) * 0.45 * transitionAlpha;
+          Math.max(0, 1 - mergerAge / 0.7) * 0.32 * transitionAlpha;
       }
     }
 
     if (this.kilonovaTorus) {
       this.kilonovaTorus.visible = isMerged;
       if (isMerged) {
-        const torusExpand = 1.4 + mergerAge * 11.5;
+        const torusExpand = 1.4 + mergerAge * 10.5;
         this.kilonovaTorus.scale.setScalar(torusExpand);
         this.kilonovaTorus.rotation.y = elapsed * 0.35;
         this.kilonovaTorusUniforms.uTime.value = elapsed;
         this.kilonovaTorusUniforms.uOpacity.value =
           THREE.MathUtils.smoothstep(mergerAge, 0, 0.14) *
-          THREE.MathUtils.lerp(0.95, 0.42, mergerAge) *
+          THREE.MathUtils.lerp(0.76, 0.34, mergerAge) *
           transitionAlpha;
       }
     }
@@ -625,14 +657,14 @@ export class CosmicDanceExperience implements ISongExperience {
       if (isMerged) {
         for (let i = 0; i < this.ejectaGrains.length; i++) {
           const g = this.ejectaGrains[i];
-          const dist = 0.6 + mergerAge * 16.5 * g.speed;
+          const dist = 0.6 + mergerAge * 15.5 * g.speed;
           this.kilonovaEjectaPos[i * 3] = g.dir.x * dist;
           this.kilonovaEjectaPos[i * 3 + 1] = g.dir.y * dist;
           this.kilonovaEjectaPos[i * 3 + 2] = g.dir.z * dist;
         }
         this.kilonovaEjectaPoints.geometry.attributes.position.needsUpdate = true;
         (this.kilonovaEjectaPoints.material as THREE.PointsMaterial).opacity =
-          THREE.MathUtils.lerp(0.95, 0.48, mergerAge) * transitionAlpha;
+          THREE.MathUtils.lerp(0.84, 0.44, mergerAge) * transitionAlpha;
       }
     }
 
@@ -640,24 +672,34 @@ export class CosmicDanceExperience implements ISongExperience {
       const remAppear = isMerged ? THREE.MathUtils.smoothstep(mergerAge, 0.08, 0.28) : 0;
       this.remnantGroup.visible = remAppear > 0.01;
       if (this.remnantGroup.visible) {
-        const pulse = 1.0 + Math.sin(elapsed * 4.2) * 0.12;
+        const pulse = 1.0 + Math.sin(elapsed * 4.2) * 0.1;
         this.remnantGroup.scale.setScalar(pulse * remAppear);
         const remCore = this.remnantGroup.children[0] as THREE.Mesh;
         const remHalo = this.remnantGroup.children[1] as THREE.Sprite;
-        (remCore.material as THREE.MeshBasicMaterial).opacity = remAppear * transitionAlpha;
-        (remHalo.material as THREE.SpriteMaterial).opacity = remAppear * 0.88 * transitionAlpha;
+        (remCore.material as THREE.MeshBasicMaterial).opacity = remAppear * 0.92 * transitionAlpha;
+        (remHalo.material as THREE.SpriteMaterial).opacity = remAppear * 0.56 * transitionAlpha;
       }
     }
 
     if (this.pairGlowLight) {
-      this.pairGlowLight.intensity = (2.8 + inspiralT * 2.2 + flashEnv * 6.5) * transitionAlpha;
+      this.pairGlowLight.intensity = (2.8 + inspiralT * 1.6 + flashEnv * 2.4) * transitionAlpha;
     }
 
     renderer.toneMappingExposure = THREE.MathUtils.lerp(
       baseline.exposure,
-      1.08 + flashEnv * 0.36,
+      0.96 + flashEnv * 0.06,
       transitionAlpha
     );
+  }
+
+  public getCameraOverride(): { position: THREE.Vector3; lookAt: THREE.Vector3; weight: number } {
+    _camGoalPos.set(0, 12.6, 11.2);
+    _camGoalLook.copy(_barycenter);
+    return {
+      position: _camGoalPos,
+      lookAt: _camGoalLook,
+      weight: 1.0,
+    };
   }
 
   public dispose(handles: ExperienceSceneHandles): void {

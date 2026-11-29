@@ -1,0 +1,930 @@
+# ASTEROID OF ECHOES — MASTER 3D WORLD ENHANCEMENT PROMPT
+
+You are working on my existing project, **Asteroid of Echoes**.
+
+Your task is to transform the existing experience into a visually extraordinary, immersive, fully 3D cosmic adventure. This is an enhancement and refinement of an existing project, NOT a request to rebuild it from scratch.
+
+I want a substantial improvement in visual quality, environmental detail, realism, animations, lighting, camera behaviour, player movement, and the individual song experiences.
+
+The result should feel like an interactive cinematic universe, not a generic browser game, a collection of glowing objects, or an AI-generated template.
+
+---
+
+# 1. NON-NEGOTIABLE DEVELOPMENT RULES
+
+1. Preserve the existing project architecture, working gameplay, song progression, interactions, assets, and components wherever possible.
+2. Do not replace the entire application with a new implementation.
+3. Do not remove existing features simply because they are difficult to modify.
+4. Do not break the existing level progression, player controls, interaction system, audio functionality, or completion mechanics.
+5. Do not introduce duplicate components, unnecessary dependencies, or parallel systems that conflict with existing implementations.
+6. Reuse existing components and extend them when appropriate.
+7. Maintain the current React, TypeScript, Three.js, and Vite environment unless a genuine technical reason requires a change.
+8. Keep the game entirely 3D. No 2D illustrations as substitutes for actual 3D environments.
+9. Remove the ASCII rendering concept completely. I do not want ASCII art, ASCII shaders, ASCII overlays, or anything resembling terminal-based rendering.
+10. Do not sacrifice gameplay stability for visual effects.
+11. Avoid unnecessary rewrites of working systems.
+12. Make changes in manageable stages and verify that the application still runs after each significant implementation stage.
+
+Before changing a system, understand how it currently works and how other components depend on it.
+
+If a feature already exists, improve its implementation rather than creating another version of it.
+
+# 2. OVERALL VISUAL DIRECTION
+
+The world should feel like a beautiful, mysterious, surreal cosmic environment.
+
+Think of:
+- High-end cinematic space visualisation.
+- Scientific astronomical simulations.
+- Atmospheric science-fiction environments.
+- Dreamlike celestial landscapes.
+- Carefully designed 3D art installations.
+- Interactive environments with meaningful visual storytelling.
+
+The visual identity should combine scientific inspiration with an emotional, dreamy atmosphere.
+
+## Colour and lighting direction
+
+The current environment feels excessively bright and overexposed in places.
+
+I do not want the solution to simply increase brightness, bloom, glow, or saturation.
+
+Instead, improve the actual visual definition of the environment.
+
+Implement:
+
+- Deep navy, midnight blue, indigo, violet, and carefully selected pink and gold accents.
+- Richer blacks and darker environmental backgrounds.
+- Stronger separation between foreground, midground, and background.
+- More detailed surface materials.
+- Controlled emissive lighting.
+- Natural-looking light falloff.
+- Better shadow definition.
+- Atmospheric depth.
+- Subtle volumetric effects where performance allows.
+- More detailed particle systems.
+- Better reflections and material roughness.
+- Greater contrast between luminous objects and their surroundings.
+
+Bright objects must retain visible surface details.
+
+For example, a glowing star should still show surface structures, turbulence, colour variations, and dimensionality. It should not become a featureless white sphere.
+
+## Bloom and post-processing
+
+Review the current post-processing implementation.
+
+Tune:
+- Bloom threshold.
+- Bloom intensity.
+- Exposure.
+- Tone mapping.
+- Ambient occlusion.
+- Depth of field.
+- Colour grading.
+- Vignette, if appropriate.
+- Anti-aliasing.
+
+Use bloom selectively.
+
+Not every object needs to glow.
+
+Do not apply a heavy bloom layer across the entire scene. This destroys detail and makes the environment look flat.
+
+Use lighting to create atmosphere rather than relying on post-processing to create the entire visual effect.
+
+# 3. SCIENTIFICALLY INSPIRED 3D VISUAL SIMULATIONS
+
+I want the astronomical events to look inspired by actual scientific observations and simulations.
+
+Use online research to understand the appearance and behaviour of:
+
+- Star formation.
+- Stellar nurseries.
+- Nebulae.
+- Neutron stars.
+- Neutron-star mergers.
+- Supernovae.
+- Stellar remnants.
+- Comets.
+- Planetary systems.
+- Celestial dust.
+- Cosmic magnetic fields.
+
+Useful scientific reference sources include:
+
+- NASA.
+- ESA.
+- ESO.
+- Hubble Space Telescope.
+- James Webb Space Telescope.
+- LIGO and Virgo.
+- Scientific astronomy visualisations and research publications.
+
+Look for actual astronomical images, simulation videos, and scientific visualisations.
+
+Do not simply place these images into the game.
+
+Study their structures, colour distributions, shapes, movement, and physical characteristics, then recreate the visual ideas as real-time 3D scenes.
+
+Where useful, investigate:
+- Three.js shader examples.
+- Open-source WebGL simulations.
+- GitHub repositories containing procedural nebulae, particle systems, volumetric effects, celestial bodies, and 3D animation techniques.
+- Poly Haven.
+- ambientCG.
+- Sketchfab.
+- Other legitimate 3D asset libraries.
+
+You may use external models, textures, HDRIs, and materials when they genuinely improve the environment.
+
+Check asset licences before using them. Do not use copyrighted assets without permission. Preserve attribution where required.
+
+Prefer procedural generation for effects that need to animate dynamically.
+
+The final result should not look like a collection of unrelated downloaded assets. Everything must belong to one cohesive world.
+
+# 4. INDIVIDUAL SONG EXPERIENCES
+
+Each song should have its own distinctive 3D environment and visual storytelling.
+
+The environments must feel intentionally designed around the emotional identity of the song.
+
+Do not make all seven experiences look like variations of the same particle effect.
+
+## EXPERIENCE 1 — MY LOVE MINE ALL MINE
+**Artist: Mitski**
+
+Concept: A celestial garden floating in space.
+
+Create an immersive 3D garden filled with beautiful celestial flowers.
+
+### Main elements
+
+- Detailed 3D roses.
+- Different varieties of blooming flowers.
+- Floating petals.
+- Small glowing plants.
+- Delicate stems and leaves.
+- A dreamy celestial landscape.
+- Floating particles resembling pollen.
+- Shooting stars and wishing comets.
+- Subtle atmospheric fog.
+- Distant planets and stars.
+
+### Animation
+
+Flowers should bloom gradually.
+
+Petals should move gently as if affected by a soft cosmic breeze.
+
+Some flowers can slowly open when the player approaches them.
+
+Wishing comets should travel across the environment with beautiful trails.
+
+Some comets may leave temporary glowing particles behind.
+
+### Visual direction
+
+Use rich pink, violet, lavender, blue, and restrained golden lighting.
+
+Flowers should have detailed geometry and believable materials.
+
+Do not make them look like flat decorative icons or simple low-poly shapes.
+
+The garden should feel peaceful, magical, emotional, and alive.
+
+The player should be able to explore the garden and appreciate its details from different angles.
+
+---
+
+## EXPERIENCE 2 — LADY
+**Artist: Avenoir**
+
+Concept: Two neutron stars orbiting each other before merging.
+
+This should be one of the most visually impressive scientific simulations in the game.
+
+### Main simulation
+
+Create two extremely dense neutron stars.
+
+They should:
+- Orbit around a shared centre of mass.
+- Gradually lose orbital separation.
+- Accelerate as they approach each other.
+- Produce increasingly dramatic visual effects.
+- Eventually collide and merge into one remnant.
+
+### Visual details
+
+Use:
+- Highly detailed spherical stellar surfaces.
+- Intense but controlled emissive lighting.
+- Distorted accretion material.
+- Glowing plasma.
+- Magnetic-field-inspired structures.
+- Gravitational-wave-inspired visual ripples.
+- Particle trails.
+- Distorted surrounding dust.
+- A luminous merger event.
+
+The stars should not simply be two glowing balls.
+
+Give them a distinct physical appearance and a visible sense of extreme density and energy.
+
+### Animation sequence
+
+1. Two stars begin in a relatively wide orbit.
+2. They slowly circle each other.
+3. Their orbital radius decreases.
+4. Their orbital speed increases.
+5. Their surrounding plasma and particle structures become more energetic.
+6. They approach extremely closely.
+7. A dramatic merger occurs.
+8. A bright but controlled burst of energy expands outward.
+9. A single remnant remains.
+
+The sequence should be smooth and cinematic.
+
+Do not make the collision instantaneous.
+
+Make the entire process feel like an unfolding astronomical event.
+
+---
+
+## EXPERIENCE 3 — HEATHER
+**Artist: Conan Gray**
+
+Concept: The death of a star.
+
+Create a visually detailed stellar-death experience.
+
+Choose a scientifically coherent stellar-evolution scenario.
+
+For a massive star, use a core-collapse supernova and its expanding remnant.
+
+Do not combine unrelated astronomical events into an inaccurate simulation.
+
+### Visual elements
+
+- A large, detailed star.
+- Visible surface turbulence.
+- Changing surface colours.
+- Plasma structures.
+- Expanding outer layers.
+- Shockwave-inspired effects.
+- Ejected stellar material.
+- Expanding clouds of gas and dust.
+- A luminous supernova remnant.
+- Fine particles and distant stars.
+
+### Animation sequence
+
+1. The star initially appears stable.
+2. Its surface becomes increasingly turbulent.
+3. The star begins changing in appearance.
+4. A dramatic stellar explosion occurs.
+5. Layers of material expand outward.
+6. The explosion develops into a complex nebula-like remnant.
+7. The environment settles into a beautiful expanding cloud of stellar material.
+
+The explosion should feel powerful but visually controlled.
+
+Avoid a simple white flash followed by a generic particle explosion.
+
+I want layered, dimensional, detailed 3D effects.
+
+---
+
+## EXPERIENCE 4 — BEST PART
+**Artist: Daniel Caesar**
+
+Concept: Star birth and the formation of something beautiful.
+
+This experience should preserve its existing visual identity and composition as much as possible.
+
+Do not unnecessarily redesign it.
+
+### Critical text correction
+
+The following two phrases must be visible as actual 3D text in the environment:
+
+**I LOVE YOU**
+
+**YOU ARE THE BEST PART**
+
+They must:
+- Be readable.
+- Have correct spelling.
+- Be correctly positioned.
+- Be visible from the intended camera angle.
+- Have sufficient contrast against the environment.
+- Exist as actual 3D text objects or appropriately implemented 3D text geometry.
+
+Do not create them as flat UI overlays.
+
+Do not allow them to disappear behind other objects.
+
+Verify their visibility during gameplay, not just in the editor.
+
+### Star birth simulation
+
+Improve the existing star-birth effects.
+
+Create a beautiful stellar nursery.
+
+Include:
+- A large cloud of interstellar gas.
+- Dust formations.
+- Rotating material around a central forming star.
+- Dense glowing regions.
+- Gradually developing light sources.
+- Small particles gathering toward the centre.
+- A brightening newborn star.
+- Expanding atmospheric illumination.
+
+The effect should communicate creation, warmth, and emotional connection.
+
+### Camera
+
+Frame the text and the star-birth environment together.
+
+The camera should not point away from the important visual elements.
+
+Preserve the original composition wherever it works.
+
+---
+
+## EXPERIENCE 5 — MIDNIGHT SUN
+**Artist: Zara Larsson**
+
+Concept: A large celestial sun rising and setting.
+
+Create an expansive cosmic environment dominated by a beautiful sun.
+
+### Main elements
+
+- A large, detailed sun.
+- Dynamic environmental lighting.
+- A distant horizon or celestial landscape.
+- Atmospheric scattering.
+- Subtle clouds or cosmic haze.
+- Stars that become more or less visible as lighting changes.
+- Reflections on nearby objects.
+- A gradual change in environmental colour.
+
+### Animation
+
+Implement a continuous or carefully staged sunrise and sunset cycle.
+
+The sun should:
+- Rise gradually.
+- Change its position smoothly.
+- Illuminate the environment.
+- Alter the surrounding atmospheric colours.
+- Eventually move toward sunset.
+- Create a beautiful transition into a darker environment.
+
+The environment must respond to the sun.
+
+Do not animate only the sun mesh while leaving the lighting unchanged.
+
+Use appropriate light sources and controlled colour transitions.
+
+Avoid overexposure. The sun must have visible surface detail.
+
+---
+
+## EXPERIENCE 6 — COME OVER AND LOVE ME
+
+Concept: A collection of photographs floating in space.
+
+Preserve the existing photo-frame concept and its interactions.
+
+### Photo frames
+
+Create beautiful 3D frames that float in the environment.
+
+Include:
+- Real image textures.
+- Correct image aspect ratios.
+- Detailed frame geometry.
+- Appropriate materials.
+- Subtle lighting.
+- Natural floating movement.
+- Gentle rotation.
+- Soft depth and shadows.
+
+The photos must not be stretched or distorted.
+
+### Critical interaction correction
+
+Currently, when the player clicks a frame, the interaction zooms in but also opens a separate preview.
+
+I do NOT want a separate preview or modal.
+
+When a player selects a photo:
+
+1. The camera should smoothly approach the selected frame.
+2. The actual 3D photo frame should become larger in the player's view.
+3. The player should be able to inspect the photograph closely.
+4. The photograph must remain part of the 3D environment.
+5. No separate preview window should open.
+6. No unnecessary UI overlay should cover the image.
+
+Provide a clear way to return to normal exploration.
+
+The close-up should feel like physically approaching the photograph in space.
+
+Keep the interaction smooth and reliable.
+
+---
+
+## EXPERIENCE 7 — BEIGE
+**Artist: Yoke Lore**
+
+Concept: Two ethereal humanoid figures dancing together in a cosmic environment.
+
+Completely remove the ASCII concept.
+
+I do not want ASCII art, terminal visuals, character-based rendering, or a replacement that resembles the previous ASCII idea.
+
+Instead, create two beautiful 3D humanoid figures.
+
+### Main characters
+
+Create two distinct human-like 3D figures.
+
+They should:
+- Have elegant silhouettes.
+- Have believable human proportions.
+- Be visually distinct from one another.
+- Have smooth and expressive movement.
+- Feel ethereal rather than robotic.
+- Be integrated naturally into the environment.
+
+Use stylised but detailed 3D character models.
+
+They do not need hyper-realistic faces, but their bodies, poses, and movement must look intentional and polished.
+
+### Dancing animation
+
+The two figures should dance together.
+
+Their movement should include:
+- Gentle steps.
+- Turning.
+- Rotating around one another.
+- Coordinated arm movements.
+- Natural changes in posture.
+- Smooth transitions between dance poses.
+- Occasional moments of stillness.
+- Movement that feels connected rather than independent.
+
+They should appear to be dancing with each other, not simply playing two unrelated animations.
+
+Use skeletal animation, animation clips, procedural rigging, or another suitable 3D animation technique.
+
+Avoid rigid, mechanical movement.
+
+### Environment
+
+Create a dreamy cosmic stage.
+
+Include:
+- Floating celestial particles.
+- Soft nebula formations.
+- Distant stars.
+- Subtle light trails.
+- A beautiful floor or floating platform.
+- Atmospheric lighting.
+- Carefully controlled pink, violet, blue, and gold accents.
+
+The environment should enhance the dance without distracting from the two figures.
+
+The figures should remain clearly visible.
+
+Their silhouettes must not disappear into the background.
+
+### Camera
+
+The camera should frame both dancers together.
+
+Allow the player to appreciate their movements from different angles.
+
+The camera can slowly orbit around the pair during the cinematic sequence.
+
+---
+
+# 5. CINEMATIC CAMERA SYSTEM
+
+One of the biggest problems in the current experience is camera framing.
+
+The player cannot always see the most important parts of the simulations.
+
+I want the camera system to understand what is happening in the environment.
+
+### When a song is collected
+
+When the player activates or collects a song:
+
+1. Identify the main visual subject of that song.
+2. Gradually transition the camera toward the appropriate viewing position.
+3. Rotate the camera to face the simulation.
+4. Frame the most important visual elements.
+5. Maintain a comfortable distance.
+6. Avoid clipping through objects.
+7. Avoid placing the main subject outside the camera view.
+
+The camera transition should feel cinematic and intentional.
+
+Do not teleport the camera.
+
+Use smooth interpolation with appropriate easing.
+
+### Camera controls
+
+During a cinematic song experience, allow the player to use WASD to look around and rotate the camera.
+
+The controls should be intuitive.
+
+Define clear input modes so the camera and player movement do not conflict.
+
+Recommended behaviour:
+
+- Normal exploration mode: WASD controls player movement.
+- Cinematic inspection mode: WASD controls camera look/rotation.
+- Interaction mode: controls behave according to the active interaction.
+- Returning from cinematic mode restores normal exploration controls.
+
+Do not let a keypress unintentionally control both systems.
+
+The camera should never become stuck in a rotation state.
+
+The player must always have a reliable way to return to normal movement.
+
+### Camera quality
+
+Improve:
+- Camera smoothing.
+- Framing.
+- Follow distance.
+- Rotation limits.
+- Collision avoidance.
+- Transition timing.
+- Target tracking.
+- Cinematic focus.
+- Camera responsiveness.
+
+Do not make the camera excessively slow or floaty.
+
+It should feel smooth without becoming frustrating.
+
+---
+
+# 6. PLAYER MOVEMENT AND INPUT SYSTEM
+
+The player movement must feel responsive and predictable.
+
+I want traditional, direct movement.
+
+The current movement should be checked for sluggishness, inconsistent directions, delayed stopping, and input conflicts.
+
+### Required movement behaviour
+
+- WASD movement in normal exploration.
+- Reliable forward movement.
+- Reliable backward movement.
+- Reliable left and right movement.
+- Smooth but responsive acceleration, if used.
+- Immediate stopping when keys are released, unless a deliberate movement mechanic requires otherwise.
+- Normalised diagonal movement.
+- Delta-time-based movement.
+- Consistent movement speed.
+- Stable collision behaviour.
+- No accidental movement after opening an interaction.
+- No stuck keys.
+- No sudden camera jumps.
+
+### Technical implementation
+
+Review:
+- Keyboard event listeners.
+- Keydown and keyup handling.
+- Focus and blur behaviour.
+- Input cleanup.
+- Movement calculations.
+- Physics or collision logic.
+- Camera-relative movement.
+- Delta-time calculations.
+- Interaction state management.
+
+Ensure listeners are properly removed when components unmount.
+
+Avoid duplicate keyboard listeners.
+
+Avoid state updates that cause unnecessary render loops.
+
+The movement should remain consistent at different frame rates.
+
+Test all four directions and diagonal combinations.
+
+---
+
+# 7. ENVIRONMENTAL DETAIL AND WORLD DESIGN
+
+The world should feel like a real place that can be explored.
+
+Improve the surrounding asteroid and cosmic environment.
+
+Add detail where it improves the experience.
+
+Potential improvements:
+
+- Detailed asteroid surfaces.
+- Rock formations.
+- Floating debris.
+- Craters.
+- Crystalline structures.
+- Distant celestial objects.
+- Layered nebulae.
+- Atmospheric dust.
+- Small environmental animations.
+- Subtle environmental sound cues, where supported.
+- More variation in object scale.
+- More intentional spatial composition.
+
+Do not fill every empty space with particles.
+
+Empty space is important in cosmic environments.
+
+Use visual hierarchy.
+
+The player should be able to distinguish:
+- Important interactive objects.
+- Decorative objects.
+- Main simulation subjects.
+- Distant environmental scenery.
+
+Use depth and composition to make the world feel expansive.
+
+---
+
+# 8. 3D MATERIALS, SHADERS AND LIGHTING
+
+Review the existing materials and shaders before adding new ones.
+
+Improve the appearance of:
+- Celestial bodies.
+- Nebulae.
+- Asteroid surfaces.
+- Flowers.
+- Glass.
+- Metal.
+- Photo frames.
+- Character models.
+- Particle systems.
+
+Use appropriate roughness, metalness, emissive intensity, transparency, and normal detail.
+
+Where useful, create procedural shaders for:
+- Stellar surfaces.
+- Nebula clouds.
+- Cosmic dust.
+- Atmospheric scattering.
+- Plasma.
+- Energy trails.
+- Celestial particles.
+
+Shaders should be visually detailed but technically efficient.
+
+Avoid unnecessary shader complexity.
+
+Do not create effects that look impressive only from one camera angle.
+
+All major simulations should look good from multiple viewpoints.
+
+---
+
+# 9. ASSET SOURCING AND RESEARCH
+
+Do not limit yourself to the existing assets if better resources are available.
+
+Research appropriate resources and techniques.
+
+Possible sources:
+
+- NASA and ESA scientific imagery.
+- ESO astronomical visualisations.
+- LIGO and Virgo scientific material.
+- Poly Haven.
+- ambientCG.
+- Sketchfab.
+- Three.js examples.
+- GitHub repositories containing useful WebGL and procedural 3D implementations.
+
+Use external assets only when:
+- They improve the actual experience.
+- Their licences permit the intended use.
+- They can be integrated cleanly.
+- They do not introduce unnecessary performance problems.
+
+For every external asset, maintain appropriate attribution and licence information.
+
+Do not add assets just to increase the number of objects in the scene.
+
+Quality matters more than quantity.
+
+---
+
+# 10. PERFORMANCE AND TECHNICAL STABILITY
+
+The game must remain smooth and responsive.
+
+Do not create beautiful environments that make the browser unusable.
+
+Review:
+- Geometry complexity.
+- Texture resolution.
+- Draw calls.
+- Shader complexity.
+- Particle counts.
+- Animation updates.
+- Memory usage.
+- Resource disposal.
+- Event listeners.
+- Component lifecycle.
+- Rendering performance.
+
+Use instancing where appropriate.
+
+Use level-of-detail techniques when useful.
+
+Reuse materials and geometries when possible.
+
+Avoid recreating expensive objects on every frame.
+
+Use efficient particle systems.
+
+Dispose of unused textures, materials, geometries, and render targets correctly.
+
+Make sure animations and simulation loops do not continue unnecessarily when their environments are inactive.
+
+Maintain reasonable performance on typical desktop hardware.
+
+If a visual effect is too expensive, implement a more efficient approximation without sacrificing its visual identity.
+
+---
+
+# 11. BUG FIXING AND REGRESSION TESTING
+
+Do not assume that a feature works just because it renders.
+
+Test the actual gameplay.
+
+Check:
+
+- Player movement in all directions.
+- Diagonal movement.
+- Camera transitions.
+- Camera look controls.
+- Song collection.
+- Song progression.
+- Song interactions.
+- Photo-frame close-up and return.
+- Text visibility in Best Part.
+- Neutron-star orbital motion.
+- Neutron-star merger.
+- Stellar-death sequence.
+- Star-birth sequence.
+- Sunrise and sunset.
+- Flower animations.
+- Dancing character animations.
+- Existing completion mechanics.
+- Existing audio behaviour.
+- Browser resizing.
+- Component mounting and unmounting.
+
+Look for:
+- Console errors.
+- Missing textures.
+- Broken imports.
+- TypeScript errors.
+- Memory leaks.
+- Undefined references.
+- Incorrect animation states.
+- Z-fighting.
+- Camera clipping.
+- Broken event listeners.
+- Unintended UI overlays.
+- Objects disappearing at certain camera angles.
+
+Do not introduce regressions in existing working features.
+
+---
+
+# 12. IMPLEMENTATION PRIORITIES
+
+Implement the work in the following order.
+
+### Phase 1 — Stability
+
+- Understand and preserve the existing architecture.
+- Remove the ASCII implementation and its unnecessary dependencies.
+- Fix existing errors and broken interactions.
+- Improve player movement.
+- Resolve camera-control conflicts.
+
+### Phase 2 — Visual foundation
+
+- Correct overexposure.
+- Improve lighting.
+- Improve material quality.
+- Improve post-processing.
+- Improve the asteroid and surrounding environment.
+
+### Phase 3 — Song experiences
+
+Implement and refine all seven experiences:
+
+1. My Love Mine All Mine — celestial garden.
+2. Lady — neutron-star merger.
+3. Heather — stellar death.
+4. Best Part — star birth and visible 3D text.
+5. Midnight Sun — dynamic sunrise and sunset.
+6. Come Over and Love Me — interactive 3D photo frames without a separate preview.
+7. Beige — two ethereal humanoid figures dancing together.
+
+### Phase 4 — Camera and cinematic presentation
+
+- Improve camera framing.
+- Add song-specific camera transitions.
+- Add cinematic inspection controls.
+- Ensure the camera always presents the important simulation details.
+
+### Phase 5 — Optimisation and testing
+
+- Optimise performance.
+- Test all interactions.
+- Fix regressions.
+- Verify the final experience.
+
+---
+
+# 13. QUALITY EXPECTATIONS
+
+I do not want superficial changes.
+
+Adding more glow, more particles, more colours, or more objects is not sufficient.
+
+I want meaningful improvements in:
+
+- Geometry.
+- Materials.
+- Lighting.
+- Animation.
+- Environmental storytelling.
+- Scientific visual accuracy.
+- Camera composition.
+- Interactivity.
+- Depth.
+- Atmosphere.
+- Responsiveness.
+- Performance.
+
+Each song environment should feel like a carefully crafted 3D art experience.
+
+The scientific simulations should have convincing movement and dimensionality.
+
+The player should be able to see and appreciate the simulations without struggling with the camera.
+
+The entire world should feel cohesive while each song remains visually unique.
+
+---
+
+# 14. FINAL DELIVERY REQUIREMENTS
+
+When implementation is complete:
+
+1. Ensure the project builds successfully.
+2. Resolve all TypeScript errors.
+3. Resolve all broken imports.
+4. Verify that the application starts.
+5. Test all seven song experiences.
+6. Test player movement and camera controls.
+7. Test the photo-frame interaction.
+8. Verify that the Best Part text is visible.
+9. Verify that Beige contains two dancing 3D figures and no ASCII rendering.
+10. Verify that the visual improvements do not cause excessive overexposure.
+11. Verify that performance remains acceptable.
+12. Provide a clear summary of the files modified.
+13. Explain the major improvements made.
+14. Identify any features that remain incomplete.
+15. Do not claim a feature is complete unless it has actually been implemented and tested.
+
+**Most importantly: preserve the existing game and elevate it.**
+
+I want Asteroid of Echoes to feel like stepping into seven different emotional interpretations of the universe. The player should not simply walk around and collect songs. They should discover beautiful, living cosmic experiences that feel immersive, intentional, and memorable.
+
+Prioritise visual craftsmanship, smooth gameplay, scientific inspiration, and emotional storytelling over unnecessary complexity.

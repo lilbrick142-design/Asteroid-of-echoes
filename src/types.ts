@@ -15,7 +15,7 @@ export type ExperienceType =
   | 'STAR_TRIBUTE'
   | 'SOLAR_CYCLE'
   | 'MEMORY_GALLERY'
-  | 'ASCII_WORLD';
+  | 'BEIGE_DANCE';
 
 export interface MemoryPhotoItem {
   id: string;

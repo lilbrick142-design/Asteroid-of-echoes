@@ -99,14 +99,21 @@ export class TextureGenerator {
       ctx.lineWidth = 2.5;
       ctx.strokeRect(180, 142, 152, 152);
     } else {
-      // Beige — Pastel ASCII Grid Motif
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
-      ctx.font = 'bold 28px monospace';
-      ctx.textAlign = 'center';
-      const rows = ['* + : . : + *', '+ # @ & @ # +', '= * % @ % * =', '- : + # + : -'];
-      rows.forEach((row, rIdx) => {
-        ctx.fillText(row, 256, 155 + rIdx * 42);
-      });
+      // Beige — Two Dancing Silhouettes & Flowing Ribbons
+      ctx.strokeStyle = 'rgba(255, 240, 220, 0.85)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(234, 210, 48, 86, -0.22, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(205, 180, 219, 0.88)';
+      ctx.beginPath();
+      ctx.ellipse(278, 210, 48, 86, 0.22, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#fff5e4';
+      ctx.beginPath();
+      ctx.arc(224, 138, 12, 0, Math.PI * 2);
+      ctx.arc(288, 146, 12, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)';
@@ -144,17 +151,17 @@ export class TextureGenerator {
     const ctx = canvas.getContext('2d')!;
 
     const bgGrad = ctx.createLinearGradient(0, 0, 1024, 1024);
-    bgGrad.addColorStop(0, '#0d0722');
-    bgGrad.addColorStop(0.5, '#150a33');
-    bgGrad.addColorStop(1, '#080314');
+    bgGrad.addColorStop(0, '#050412');
+    bgGrad.addColorStop(0.5, '#0b0822');
+    bgGrad.addColorStop(1, '#03020c');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, 1024, 1024);
 
     const nebulaGradients = [
-      { x: 300, y: 300, r: 480, color1: 'rgba(181, 23, 158, 0.25)', color2: 'rgba(114, 9, 183, 0.0)' },
-      { x: 800, y: 650, r: 550, color1: 'rgba(76, 201, 240, 0.22)', color2: 'rgba(58, 12, 163, 0.0)' },
-      { x: 200, y: 800, r: 420, color1: 'rgba(247, 37, 133, 0.2)', color2: 'rgba(112, 0, 255, 0.0)' },
-      { x: 700, y: 250, r: 380, color1: 'rgba(255, 209, 102, 0.16)', color2: 'rgba(0, 0, 0, 0)' },
+      { x: 300, y: 300, r: 480, color1: 'rgba(130, 32, 140, 0.16)', color2: 'rgba(60, 14, 110, 0.0)' },
+      { x: 800, y: 650, r: 550, color1: 'rgba(56, 152, 212, 0.15)', color2: 'rgba(24, 18, 88, 0.0)' },
+      { x: 200, y: 800, r: 420, color1: 'rgba(212, 54, 122, 0.14)', color2: 'rgba(68, 12, 148, 0.0)' },
+      { x: 700, y: 250, r: 380, color1: 'rgba(235, 182, 92, 0.10)', color2: 'rgba(0, 0, 0, 0)' },
     ];
 
     nebulaGradients.forEach((n) => {

@@ -1,0 +1,1159 @@
+# LEVEL 2 — THE VERDANT HAVEN
+## A new asteroid, a celestial passage, and an immersive botanical experience
+
+You are modifying an existing fully 3D browser game.
+
+Your task is to implement the next major level of the game: **The Verdant Haven**.
+
+This level must be integrated into the existing game as a new explorable destination, unlocked after the player has collected all music albums in Level 1.
+
+This is NOT a replacement for Level 1.
+
+This is NOT a modification of the existing album collection system.
+
+This is NOT a greenhouse that suddenly appears inside the existing asteroid.
+
+It is an entirely separate asteroid, with its own environment, architecture, exploration sequence, interactions, atmosphere, audio, and narrative experience.
+
+The player must physically travel from the original asteroid to this new destination.
+
+The experience should feel like discovering an entirely new world.
+
+---
+
+# 1. FIRST — UNDERSTAND THE EXISTING GAME
+
+Before making changes, inspect the existing codebase.
+
+Understand:
+
+- How Level 1 is constructed.
+- How the existing asteroid environment works.
+- How the player moves.
+- How the third-person camera works.
+- How music albums are represented.
+- How album collection is tracked.
+- How collection completion is detected.
+- How the game currently unlocks subsequent areas.
+- How the existing progression and completion systems work.
+- How the current level named `Crystal Citadel` is implemented.
+- How transitions between game areas are handled.
+- How the existing audio engine works.
+- How player interactions and controls are managed.
+
+The current project refers to the next area as **Crystal Citadel**.
+
+We are changing the concept and identity of this destination.
+
+Replace the Crystal Citadel identity with:
+
+**THE VERDANT HAVEN**
+
+This is the new name of the second asteroid and its destination.
+
+Search the codebase for all relevant Crystal Citadel references, including:
+
+- Level names.
+- UI labels.
+- Environment descriptions.
+- Level-loading logic.
+- Scene identifiers.
+- Progression text.
+- Audio or narrative references.
+- Asset names where relevant.
+
+Update the relevant Level 2 references consistently.
+
+Do not perform careless global replacements that could break unrelated functionality.
+
+If `Crystal Citadel` is referenced by internal technical identifiers, preserve compatibility where necessary and migrate those identifiers safely. The visible destination and its narrative identity must become The Verdant Haven.
+
+**Important:** Do not redesign, remove, or replace Level 1 while doing this.
+
+---
+
+# 2. NON-NEGOTIABLE RULE — PRESERVE LEVEL 1 ALBUM COLLECTION
+
+The existing music album collection is an essential part of the game.
+
+It must remain exactly as it currently works.
+
+Do not modify:
+
+- Existing album collection mechanics.
+- Album locations.
+- Album models.
+- Song associations.
+- Album interaction logic.
+- Existing song progression.
+- Existing audio playback.
+- Album collection counters.
+- Existing collection animations.
+- The order in which albums are collected.
+- Existing album completion behaviour.
+- Any existing level-one objectives.
+
+Do not replace the album collection with flower collection.
+
+Do not use the new greenhouse planting system as a substitute for album collection.
+
+Do not reset the album collection when Level 2 is introduced.
+
+Do not make the player collect additional albums in The Verdant Haven.
+
+The entire existing album collection experience must remain functional.
+
+### Level unlocking condition
+
+The Verdant Haven becomes accessible ONLY when the existing Level 1 album collection system reports that every required album has been collected.
+
+Use the actual completion state already implemented in the project.
+
+Do not create a second, independent album counter.
+
+Do not hardcode a separate album count if the game already provides the required collection state.
+
+Do not unlock the pathway prematurely.
+
+Do not unlock the pathway merely because the player has entered Level 1 or interacted with an album.
+
+The new destination must depend on genuine completion of the existing collection objective.
+
+---
+
+# 3. THE TRANSITION — DISCOVERING THE SECOND ASTEROID
+
+This is the beginning of the new level.
+
+The player has collected every music album in Level 1.
+
+A new event occurs in the existing asteroid environment.
+
+A distant celestial structure becomes visible.
+
+A path begins to materialize, extending from the original asteroid towards a second asteroid.
+
+This path is the player's physical route to The Verdant Haven.
+
+The transition should feel extraordinary and memorable.
+
+It must not be a conventional loading screen or an abrupt teleportation.
+
+## The celestial staircase / pathway
+
+Create a beautiful, physically explorable pathway connecting the two asteroids.
+
+Visual inspiration:
+
+- A staircase suspended in space.
+- Floating architectural platforms.
+- A sequence of luminous stepping stones.
+- A celestial bridge.
+- A gradually forming path of energy and solid geometry.
+- An elegant passage leading towards a distant world.
+
+The pathway should feel like an intentional structure connecting two separate celestial environments.
+
+### Activation sequence
+
+When all albums are collected:
+
+1. Detect the completed album collection state.
+2. Trigger the pathway-unlocking event.
+3. Introduce a subtle environmental audio change.
+4. Draw the player's attention towards the distant destination.
+5. Make the new asteroid visible.
+6. Animate the first sections of the celestial pathway into existence.
+7. Continue forming the pathway until the complete route is visible.
+8. Illuminate the path gradually.
+9. Make the route physically accessible.
+10. Display a restrained discovery message identifying the destination as **THE VERDANT HAVEN**.
+
+The animation should feel cinematic and magical without becoming excessively bright.
+
+Use carefully controlled particles, light trails, geometric formation, and environmental illumination.
+
+Avoid an overexposed white explosion.
+
+### The pathway must be real 3D geometry
+
+This is critical.
+
+Do not create a flat image of a staircase.
+
+Do not use a 2D overlay to represent the path.
+
+Do not create a visual bridge that the player cannot walk on.
+
+The pathway must consist of actual 3D geometry with:
+
+- Physical platforms or steps.
+- Correct collision.
+- Appropriate spacing.
+- Walkable surfaces.
+- Clear direction.
+- Subtle illumination.
+- Visible depth.
+- A believable connection to both asteroids.
+
+The player must be able to walk along it using the existing third-person movement system.
+
+The route must not cause the player to fall through geometry, become stuck, or walk off invisible edges unexpectedly.
+
+### Camera and movement
+
+Preserve the existing third-person camera while the player approaches and travels along the pathway.
+
+The camera should smoothly reveal the second asteroid as the player advances.
+
+Use a carefully framed cinematic moment to establish the scale of the destination.
+
+Do not take away player control for an unnecessarily long cutscene.
+
+The player should feel responsible for physically discovering this new location.
+
+---
+
+# 4. THE SECOND ASTEROID — THE VERDANT HAVEN
+
+The player reaches an entirely new asteroid.
+
+This asteroid is the home of a futuristic botanical research station.
+
+The environment is dramatically different from the original asteroid.
+
+The first asteroid is associated with music album discovery.
+
+The second asteroid is associated with life, growth, planting, flowers, and an intimate emotional message.
+
+The player should immediately understand that they have arrived somewhere new.
+
+## Exterior environment
+
+Create a separate asteroid with:
+
+- Irregular rocky terrain.
+- Craters.
+- Rock formations.
+- Fine surface dust.
+- Uneven ground.
+- Small scattered stones.
+- Distant asteroid formations.
+- A star-filled sky.
+- A distant planet or celestial body.
+- Natural directional sunlight.
+- Deep space shadows.
+
+The asteroid must have a distinct environment and silhouette.
+
+Do not reuse the first asteroid's terrain without modification.
+
+### The botanical research station
+
+The asteroid contains a futuristic habitat complex made from interconnected modular and inflatable white domes.
+
+The architecture is inspired by plausible Martian and lunar research habitats.
+
+It should look like a functioning scientific outpost built to sustain plant life in an otherwise hostile environment.
+
+Include:
+
+- Large inflatable white domes.
+- Smaller connecting habitat modules.
+- Reinforced structural rings.
+- Modular cylindrical corridors.
+- Airlock entrances.
+- Transparent observation panels.
+- External pipes.
+- Ventilation equipment.
+- Solar panels.
+- Communication antennas.
+- Environmental monitoring instruments.
+- Small external lights.
+- Structural support frames.
+- Identification labels and warning markings.
+
+The structures should have believable engineering.
+
+Do not make the domes look like ordinary balloons.
+
+Show seams, fabric tension, reinforced joints, pressure-support structures, attachment points, material variation, and mechanical connections.
+
+### Visual storytelling
+
+From outside, the player should see warm light coming from the greenhouse.
+
+The habitat should look like a protected pocket of life in a barren environment.
+
+The contrast between the rocky exterior and the green interior is important.
+
+The player should naturally feel encouraged to approach and enter the habitat.
+
+---
+
+# 5. ENTERING THE GREENHOUSE — THIRD PERSON TO FIRST PERSON
+
+The player initially explores the exterior of The Verdant Haven in third person.
+
+They discover the greenhouse dome and approach its entrance.
+
+This is where the camera transition happens.
+
+Do not switch to first person immediately after arriving on the second asteroid.
+
+Let the player explore the exterior first.
+
+Let them see the modular habitat, connecting corridors, external machinery, and greenhouse dome.
+
+### Entrance interaction
+
+When the player approaches the greenhouse entrance:
+
+1. Display a subtle interaction prompt.
+2. The player activates the entrance.
+3. The airlock or entrance mechanism opens.
+4. The player moves through the entrance.
+5. The camera gradually approaches the character.
+6. The camera transitions smoothly into first-person perspective.
+7. The player is now inside the greenhouse.
+
+The camera transition must be smooth and cinematic.
+
+Do not abruptly change the camera position.
+
+### First-person controls
+
+Inside the greenhouse:
+
+- WASD: move.
+- Mouse: look around.
+- E or the existing interaction key: interact.
+- Escape: leave an interaction or return where appropriate.
+
+Use the existing control conventions wherever possible.
+
+The player must be able to move freely around the greenhouse.
+
+Use a believable human eye height and natural field of view.
+
+Prevent clipping through objects and walls.
+
+The first-person system must not interfere with the existing third-person movement system.
+
+When the player leaves the greenhouse or returns to the appropriate game state, restore the correct camera and controls.
+
+---
+
+# 6. GREENHOUSE ENVIRONMENT — THE MAIN EXPERIENCE
+
+The greenhouse is the central environment of The Verdant Haven.
+
+It is a scientific botanical facility designed to sustain plant life on an asteroid.
+
+However, it should feel peaceful, warm, intimate, and beautiful.
+
+The greenhouse is not a generic garden.
+
+It should feel like a functioning research environment that has gradually become a sanctuary.
+
+## Architecture
+
+Create a large enclosed greenhouse with a detailed curved dome structure.
+
+Include:
+
+- Transparent dome panels.
+- Reinforced structural ribs.
+- White modular interior walls.
+- Mechanical supports.
+- Grow-light fixtures.
+- Ventilation ducts.
+- Cable channels.
+- Environmental sensors.
+- Irrigation systems.
+- Water storage units.
+- Temperature displays.
+- Humidity displays.
+- Botanical monitoring screens.
+- Storage cabinets.
+- Research equipment.
+- Raised planting beds.
+- Individual plant containers.
+- Workstations.
+- Maintenance tools.
+
+The space must have a clear layout.
+
+Every object should have a practical reason for existing.
+
+Do not fill the environment randomly.
+
+## Botanical life
+
+The greenhouse should contain a wide variety of detailed plants.
+
+Include:
+
+- Young seedlings.
+- Mature flowers.
+- Leafy green plants.
+- Herb-like plants.
+- Climbing plants.
+- Small shrubs.
+- Plants in controlled containers.
+- Different flower varieties.
+
+Plants must have real 3D geometry.
+
+Avoid flat cards and repeated generic meshes.
+
+Create natural variations in:
+
+- Leaf shapes.
+- Stem thickness.
+- Flower shapes.
+- Petal arrangements.
+- Plant height.
+- Colour.
+- Density.
+- Growth patterns.
+
+Introduce subtle movement:
+
+- Leaves responding to gentle airflow.
+- Stems moving naturally.
+- Flowers swaying.
+- Occasional drifting pollen.
+- Water droplets on selected leaves.
+
+## Atmosphere
+
+Include:
+
+- Very subtle humidity haze.
+- Fine airborne particles.
+- Occasional pollen particles.
+- Small condensation droplets.
+- Soft light rays.
+- Gentle reflections.
+- Subtle environmental motion.
+
+Keep the environment visually sharp.
+
+Do not hide details behind excessive fog or bloom.
+
+---
+
+# 7. THE GREENHOUSE MACHINE — GUIDED INTERACTIVE EXPERIENCE
+
+The greenhouse has an automated management system.
+
+It guides the player through the planting process.
+
+The machine should feel like a real scientific system.
+
+It should not be represented as a floating fantasy character.
+
+### Physical workstation
+
+Create a detailed control station with:
+
+- A physical control screen.
+- Environmental status indicators.
+- Small mechanical buttons.
+- Seedling storage.
+- Watering equipment.
+- Planting instructions.
+- A progress indicator.
+- Botanical identification labels.
+- A dispensing mechanism where appropriate.
+
+### Instructions
+
+The system should guide the player step by step.
+
+Example instructions:
+
+**GREENHOUSE SYSTEM INITIALIZED**
+
+"Environmental conditions are stable."
+
+"Planting sequence is ready."
+
+"Please collect one seedling from the supply station."
+
+"Proceed to the designated planting bed."
+
+"Place the seedling in the prepared soil."
+
+"Water the seedling to initiate the growth sequence."
+
+These are placeholders.
+
+The instructions should be editable independently from the main code wherever practical.
+
+Display instructions at the appropriate time.
+
+Do not overwhelm the screen with every instruction at once.
+
+Give the player time to read and perform each action.
+
+The machine should acknowledge successful actions using subtle screen updates, indicator lights, and sounds.
+
+---
+
+# 8. THE PLANTING SEQUENCE
+
+The main activity of this level is planting a seedling and watching it bloom.
+
+This must be a proper interactive sequence.
+
+Do not reduce the entire activity to one button press.
+
+## Stage A — Collect a seedling
+
+Create a detailed supply desk containing:
+
+- Seedling trays.
+- Small plant containers.
+- Visible young plants.
+- Soil or growth medium.
+- Botanical identification labels.
+- A designated seedling for the player.
+
+The machine instructs the player to collect one seedling.
+
+When the player interacts:
+
+1. Highlight the selected seedling subtly.
+2. Play a small handling sound.
+3. Animate the seedling being collected.
+4. Represent the seedling as carried or held.
+5. Make the player able to move towards the planting bed.
+
+If the existing first-person hand system supports it, create a believable hand-held seedling model.
+
+Do not create an awkward floating object.
+
+## Stage B — Plant the seedling
+
+Create a detailed planting bed.
+
+Include:
+
+- Raised planting container.
+- Realistic soil geometry.
+- Natural soil variation.
+- Slightly uneven surface.
+- Small soil particles.
+- A designated planting position.
+
+When the player interacts:
+
+1. Open or displace the soil slightly.
+2. Position the seedling.
+3. Place it into the soil.
+4. Animate the soil settling around its base.
+5. Leave the seedling standing upright.
+
+The action must feel physical and believable.
+
+## Stage C — Collect the watering equipment
+
+Create a realistic watering station.
+
+It can contain a compact watering canister, watering vessel, or futuristic controlled irrigation tool.
+
+The player must collect or activate it.
+
+The equipment should be visually detailed and physically plausible.
+
+## Stage D — Pour water
+
+This is an important visual and audio interaction.
+
+The player should be able to pour water onto the planted seedling.
+
+Create:
+
+- Visible water stream.
+- Individual droplets.
+- Natural gravity.
+- Small splashes.
+- Water contacting soil.
+- Slight soil darkening.
+- Moisture appearing around the plant.
+- Subtle reflections.
+
+The water should look like actual water, not a glowing beam.
+
+The interaction should be controllable.
+
+Water should begin pouring when the player performs the action and stop when the player releases it or the appropriate watering amount is reached.
+
+Do not make the player wait unnecessarily.
+
+---
+
+# 9. THE FLOWER BLOOM
+
+After watering is completed, the seedling undergoes a beautiful transformation.
+
+This is the central visual moment of the greenhouse experience.
+
+The plant should not instantly change from a seedling model to a flower.
+
+Create a multi-stage animation:
+
+1. Soil shifts subtly.
+2. Seedling moves.
+3. Stem grows upward.
+4. Leaves unfold.
+5. Flower bud forms.
+6. Bud expands.
+7. Individual petals open in sequence.
+8. Flower reaches full bloom.
+9. Delicate particles or pollen drift around it.
+
+The flower should have detailed 3D geometry.
+
+Every petal should have individual shape, thickness, and placement.
+
+Use natural curves, subtle surface variation, and realistic shading.
+
+### Visual appearance
+
+The flower should feel rare and beautiful.
+
+Use a restrained palette:
+
+- Soft pink.
+- Warm ivory.
+- Muted lavender.
+- Pale peach.
+- Natural green.
+- Subtle gold.
+
+Avoid excessive neon and glowing effects.
+
+The flower should be the visual focus without washing out the surrounding environment.
+
+---
+
+# 10. THE LETTER REVEAL
+
+After the flower blooms, the player can interact with it.
+
+This triggers the emotional finale of the level.
+
+### Sequence
+
+1. The flower reacts gently.
+2. Its stem rises.
+3. The flower lifts above the planting bed.
+4. Individual petals detach.
+5. Petals fall away naturally.
+6. Some petals drift through the air.
+7. The centre of the flower becomes visible.
+8. A small folded letter is revealed inside.
+9. The letter rises into view.
+10. The letter slowly unfolds.
+
+This must be a carefully animated 3D sequence.
+
+The letter must physically exist in the world.
+
+It should have:
+
+- Paper thickness.
+- Slightly irregular edges.
+- Natural folds.
+- Subtle creases.
+- Surface texture.
+- Believable movement.
+- Carefully controlled lighting.
+
+Do not create a flat UI card.
+
+Do not replace the physical letter with a generic modal.
+
+### Camera
+
+When the player interacts with the flower:
+
+- Smoothly move the camera closer.
+- Frame the flower and letter.
+- Allow the player to inspect the reveal.
+- Maintain a sense of physical space.
+- Avoid abrupt camera cuts.
+
+The player should feel like they are discovering a hidden object.
+
+### Poem typography
+
+The poem must be clearly readable on the unfolded letter.
+
+Use elegant, legible typography that resembles a handwritten letter.
+
+Do not use a decorative font that makes the words difficult to read.
+
+Render the text as part of the 3D letter presentation, with proper perspective and contrast.
+
+---
+
+# 11. EDITABLE POEM — DO NOT HARDCODE
+
+I will change the poem later.
+
+Create a separate plain-text file:
+
+`public/content/level2-letter.txt`
+
+The game must load the poem from this file at runtime.
+
+Example placeholder:
+
+```text
+I wanted to leave something growing here.
+
+Something small enough to begin again,
+and beautiful enough to make this place feel alive.
+
+[Replace this sample with the actual poem.]
+```
+
+This is placeholder content only.
+
+### Technical requirements
+
+- Load `/content/level2-letter.txt` when the level is initialized.
+- Read it as plain text.
+- Preserve line breaks.
+- Preserve paragraph spacing.
+- Support different poem lengths.
+- Wrap text correctly.
+- Prevent overflow.
+- Keep the poem readable.
+- Handle missing files gracefully.
+- Do not silently replace missing text with a hardcoded poem.
+
+### Editing requirement
+
+I must be able to open `public/content/level2-letter.txt`, replace its contents with a different poem, save the file, and run the game.
+
+The next game load must display the new poem.
+
+No changes to the React or TypeScript code should be necessary.
+
+Include this file in the final project.
+
+---
+
+# 12. AUDIO — A PEACEFUL BOTANICAL SANCTUARY
+
+The audio experience must be carefully designed.
+
+### Background music
+
+Play a calm, relaxing ambient soundtrack inside The Verdant Haven.
+
+It should feel:
+
+- Peaceful.
+- Warm.
+- Intimate.
+- Dreamlike.
+- Slightly emotional.
+- Spacious.
+- Relaxing.
+
+Use subtle ambient pads, gentle piano or delicate melodic elements, and soft environmental textures.
+
+Avoid dramatic orchestral music or distracting percussion.
+
+The music should be quiet enough that interaction sounds remain clear.
+
+Fade music in and out smoothly.
+
+Respect the existing audio engine and existing Level 1 music progression.
+
+Do not replace or interfere with the album music system.
+
+### Environmental audio
+
+Include:
+
+- Gentle ventilation.
+- Soft mechanical humming.
+- Occasional equipment clicks.
+- Subtle air circulation.
+- Faint water movement.
+- Quiet greenhouse ambience.
+
+### Dedicated interaction sounds
+
+Every major action should have a suitable sound:
+
+| Action | Sound |
+|---|---|
+| Pathway forming | Soft celestial resonance |
+| Walking onto pathway | Subtle footstep variation |
+| Reaching the new asteroid | Gentle arrival ambience |
+| Opening airlock | Mechanical door sound |
+| Greenhouse system starting | Quiet electronic startup |
+| Instruction appearing | Subtle confirmation tone |
+| Collecting seedling | Container handling |
+| Planting | Soil movement |
+| Collecting watering tool | Mechanical handling |
+| Pouring water | Natural water-pouring sound |
+| Water contacting soil | Gentle splashing |
+| Flower blooming | Delicate organic unfolding |
+| Petals falling | Soft rustling |
+| Letter rising | Light paper movement |
+| Letter unfolding | Paper unfolding |
+| Completing the experience | Gentle musical resolution |
+
+Use spatial audio where appropriate.
+
+Prevent duplicate audio playback and clean up audio resources when leaving the level.
+
+Respect browser autoplay restrictions.
+
+---
+
+# 13. LEVEL PROGRESSION AND STATE MANAGEMENT
+
+Implement the new destination using the existing progression architecture.
+
+Suggested states:
+
+- `locked`
+- `pathway_activating`
+- `pathway_available`
+- `traveling_to_haven`
+- `haven_arrived`
+- `greenhouse_entered`
+- `system_initialized`
+- `seedling_collection_available`
+- `seedling_collected`
+- `planting_available`
+- `seedling_planted`
+- `watering_available`
+- `watering_in_progress`
+- `watering_completed`
+- `flower_blooming`
+- `flower_bloomed`
+- `flower_interaction_available`
+- `letter_revealing`
+- `letter_open`
+- `level_completed`
+
+Adapt these to the existing state-management architecture.
+
+Do not introduce unnecessary frameworks.
+
+### Progression rules
+
+- The destination remains locked until all Level 1 albums are collected.
+- The existing album collection system remains unchanged.
+- The pathway activates only after genuine collection completion.
+- The pathway remains accessible after unlocking.
+- The player can physically travel to the second asteroid.
+- The greenhouse can only be entered through its intended entrance.
+- The player cannot water before planting.
+- The player cannot reveal the letter before the flower blooms.
+- The flower does not reset after completion.
+- The letter reveal does not repeatedly restart due to accidental clicks.
+- The player can leave and re-enter the greenhouse without breaking the level state.
+
+If the game already has persistence for progression, integrate with it.
+
+Do not invent a separate progression database or duplicate state unnecessarily.
+
+---
+
+# 14. GRAPHICAL QUALITY
+
+The Verdant Haven must be visually distinct from the existing asteroid.
+
+It should be a significant visual upgrade.
+
+Use:
+
+- Detailed 3D geometry.
+- Physically based materials.
+- High-quality textures.
+- Natural surface variation.
+- Realistic shadows.
+- Controlled reflections.
+- Carefully designed lighting.
+- Detailed botanical models.
+- Subtle atmospheric effects.
+- Natural animation.
+- Cinematic camera framing.
+
+### Materials
+
+Use believable materials for:
+
+- Inflatable habitat fabric.
+- Reinforced white composite panels.
+- Brushed metal.
+- Rubber seals.
+- Glass and transparent polymer.
+- Soil.
+- Leaves.
+- Flower petals.
+- Water.
+- Paper.
+
+Every surface should respond appropriately to lighting.
+
+Do not make everything equally shiny.
+
+### Lighting
+
+Use:
+
+- Soft warm grow lights.
+- Directional sunlight.
+- Cool exterior space illumination.
+- Gentle reflected light.
+- Realistic contact shadows.
+- Controlled highlights.
+- Subtle ambient occlusion.
+
+Avoid:
+
+- Overexposed white surfaces.
+- Excessive bloom.
+- Washed-out colours.
+- Unnecessary neon.
+- Excessive fog.
+- Particle overload.
+
+The environment should be detailed and readable.
+
+---
+
+# 15. ASSET AND REFERENCE RESEARCH
+
+Use references from:
+
+- NASA and ESA habitat concepts.
+- Inflatable lunar and Martian habitats.
+- Space greenhouse research.
+- Real botanical laboratories.
+- Hydroponic systems.
+- Greenhouse irrigation equipment.
+- Botanical photography.
+- Realistic flower models and animation.
+- High-quality first-person exploration environments.
+
+Look for appropriate licensed assets and techniques from:
+
+- Poly Haven.
+- ambientCG.
+- Sketchfab.
+- Three.js examples.
+- Open-source GitHub repositories.
+- CC0 texture and model libraries.
+
+Check licences before using external assets.
+
+Recreate the environment cohesively.
+
+Do not simply combine unrelated downloaded models.
+
+---
+
+# 16. PERFORMANCE AND TECHNICAL REQUIREMENTS
+
+The game must remain a performant browser experience.
+
+- Use efficient geometry.
+- Use instancing where appropriate.
+- Optimize repeated plant assets.
+- Use sensible texture resolutions.
+- Optimize transparent materials.
+- Limit particles.
+- Use delta-time-based animations.
+- Avoid expensive per-frame calculations.
+- Clean up listeners and animation loops.
+- Dispose of unused geometries, materials, and textures.
+- Prevent memory leaks.
+- Prevent duplicate audio instances.
+- Avoid unnecessary React re-renders.
+- Keep the existing game architecture intact.
+
+The new asteroid must not make Level 1 slower or unstable.
+
+If the existing scene architecture supports separate loading or unloading, use it to avoid keeping unnecessary Level 2 assets active while the player is exploring Level 1.
+
+---
+
+# 17. TESTING AND ACCEPTANCE CRITERIA
+
+Do not consider the implementation complete merely because the new environment renders.
+
+Test the full sequence.
+
+### Level 1 preservation
+
+- All existing albums remain in their original locations.
+- All albums remain collectible.
+- Existing interactions still work.
+- Existing music behaviour is unchanged.
+- Existing completion logic still works.
+- No collection progress is lost.
+- The album counter is not duplicated or replaced.
+
+### Unlocking
+
+- The new path does not appear before all albums are collected.
+- The path activates when the actual album completion condition is met.
+- The pathway forms correctly.
+- The player can walk across it.
+- The player reaches the separate second asteroid.
+- The second asteroid is not simply a reskinned part of Level 1.
+
+### The Verdant Haven
+
+- Exterior geometry renders correctly.
+- Habitat domes are visible and detailed.
+- The greenhouse is accessible.
+- First-person transition works.
+- Movement and camera controls are responsive.
+- No collision or clipping issues occur.
+
+### Planting
+
+- Seedling collection works.
+- Planting works.
+- Watering works.
+- Water animation works.
+- Flower bloom animation completes.
+- The flower remains in the world.
+
+### Letter
+
+- Flower interaction works.
+- Petals detach and fall.
+- The physical letter appears.
+- The letter unfolds.
+- The poem is readable.
+- Text comes from `public/content/level2-letter.txt`.
+- Replacing the text file changes the poem after reload.
+- Long and short poems display correctly.
+
+### Audio
+
+- The greenhouse ambience plays.
+- The music is calm and balanced.
+- Every interaction has the appropriate sound.
+- No sounds play repeatedly by accident.
+- Audio stops or transitions appropriately when leaving.
+
+---
+
+# 18. IMPLEMENTATION ORDER
+
+Implement the level in this order.
+
+**Phase 1 — Existing progression inspection**
+- Understand album collection completion.
+- Identify the current Crystal Citadel implementation.
+- Identify the correct integration point.
+- Preserve Level 1.
+
+**Phase 2 — Unlock event**
+- Connect pathway activation to genuine album completion.
+- Test the locked and unlocked states.
+
+**Phase 3 — Celestial pathway**
+- Build the physical 3D staircase or bridge.
+- Implement its formation animation.
+- Add collision and player traversal.
+- Reveal the second asteroid.
+
+**Phase 4 — The Verdant Haven exterior**
+- Build the new asteroid.
+- Build the modular research station.
+- Create the greenhouse entrance.
+
+**Phase 5 — Greenhouse interior**
+- Build the dome interior.
+- Add detailed botanical assets.
+- Add workstation, machinery, and environmental lighting.
+
+**Phase 6 — Camera and controls**
+- Preserve third-person exploration outside.
+- Implement first-person transition at greenhouse entry.
+- Test movement and interaction.
+
+**Phase 7 — Guided planting sequence**
+- Greenhouse system.
+- Seedling collection.
+- Planting.
+- Watering.
+
+**Phase 8 — Bloom and letter reveal**
+- Detailed flower animation.
+- Petal fall.
+- Physical letter.
+- Editable poem file.
+
+**Phase 9 — Audio**
+- Ambient music.
+- Environmental sound.
+- Interaction effects.
+
+**Phase 10 — Regression testing**
+- Test Level 1.
+- Test album completion.
+- Test pathway unlock.
+- Test complete Level 2.
+- Test return and re-entry.
+- Test performance.
+
+Do not skip regression testing.
+
+---
+
+# FINAL CREATIVE VISION
+
+The player begins on the original asteroid, where they have spent time discovering and collecting music albums.
+
+Once every album has been collected, something new appears.
+
+A celestial staircase forms across the darkness of space.
+
+The player walks towards it.
+
+At the other end lies a separate asteroid: The Verdant Haven.
+
+A small research station stands on its rocky surface, protected by interconnected white inflatable domes.
+
+The player explores the exterior, approaches the greenhouse, and enters.
+
+The perspective changes from third person to first person.
+
+Inside, the world becomes quiet.
+
+A machine calmly guides the player through the process of planting a seedling.
+
+The player collects it, places it into the soil, and pours water.
+
+A flower blooms.
+
+The player interacts with it.
+
+The flower rises, its petals slowly fall away, and a small folded letter appears inside.
+
+The letter unfolds, revealing a heartfelt poem that can be edited independently through a text file.
+
+The emotional contrast is the point:
+
+The player has travelled through space collecting music, and now they have arrived somewhere they can create life.
+
+**Build The Verdant Haven as a completely new, physically explorable asteroid and a fully playable immersive experience. Preserve the entire existing Level 1 album collection system exactly as it is.**

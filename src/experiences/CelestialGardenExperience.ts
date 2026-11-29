@@ -21,16 +21,18 @@ const _tmpQuat = new THREE.Quaternion();
 const _tmpEuler = new THREE.Euler();
 const _tmpScale = new THREE.Vector3();
 
-const _warmFog = new THREE.Color(0x210d28);
+const _warmFog = new THREE.Color(0x140822);
 const _warmSun = new THREE.Color(0xffd7a8);
-const _warmAmbient = new THREE.Color(0x572644);
-const _warmHemiSky = new THREE.Color(0xffb5c2);
-const _warmHemiGround = new THREE.Color(0x3a1c2e);
-const _warmCyan = new THREE.Color(0xa2d2ff);
-const _warmPink = new THREE.Color(0xffb703);
-const _gardenIsland = new THREE.Color(0x4c2b3f);
-const _gardenEmissive = new THREE.Color(0x2d1024);
-const _gardenPath = new THREE.Color(0xd94e75);
+const _warmAmbient = new THREE.Color(0x3a1c36);
+const _warmHemiSky = new THREE.Color(0xf4a8bc);
+const _warmHemiGround = new THREE.Color(0x201022);
+const _warmCyan = new THREE.Color(0x8ecae6);
+const _warmPink = new THREE.Color(0xf2a65a);
+const _gardenIsland = new THREE.Color(0x3f243a);
+const _gardenEmissive = new THREE.Color(0x1f0b1c);
+const _gardenPath = new THREE.Color(0xc9426a);
+const _camGoalPos = new THREE.Vector3();
+const _camGoalLook = new THREE.Vector3();
 
 interface GroundRoseEntry {
   rig: AnimatedRoseRig;
@@ -164,9 +166,9 @@ export class CelestialGardenExperience implements ISongExperience {
     starFlowerGeo.scale(1.2, 0.6, 1.2);
     const starFlowerMat = new THREE.MeshStandardMaterial({
       color: 0xffe5ec,
-      emissive: 0xffb5c2,
-      emissiveIntensity: 1.3,
-      roughness: 0.3,
+      emissive: 0xe08ea4,
+      emissiveIntensity: 0.48,
+      roughness: 0.36,
     });
     const glowInstanced = new THREE.InstancedMesh(starFlowerGeo, starFlowerMat, glowBlossomCount);
     glowInstanced.frustumCulled = false;
@@ -427,11 +429,11 @@ export class CelestialGardenExperience implements ISongExperience {
       );
       this.rootGroup.add(headGroup);
 
-      const trailCount = 36;
+      const trailCount = 54;
       const trailPositions = new Float32Array(trailCount * 3);
       const trailColors = new Float32Array(trailCount * 3);
       for (let t = 0; t < trailCount; t++) {
-        const fade = Math.pow(1 - t / trailCount, 1.3);
+        const fade = Math.pow(1 - t / trailCount, 1.4);
         trailColors[t * 3] = 1.0 * fade;
         trailColors[t * 3 + 1] = (0.76 + 0.22 * fade) * fade;
         trailColors[t * 3 + 2] = (0.65 + 0.3 * fade) * fade;
@@ -514,23 +516,23 @@ export class CelestialGardenExperience implements ISongExperience {
       playerPosRef,
     } = handles;
 
-    // Warm golden, rose-pink & celestial blue lighting
+    // Rich pink/violet/lavender/blue + restrained warm golden lighting without overexposure
     fog.color.copy(baseline.fogColor).lerp(_warmFog, transitionAlpha);
     ambientLight.color.copy(baseline.ambientColor).lerp(_warmAmbient, transitionAlpha);
-    ambientLight.intensity = THREE.MathUtils.lerp(baseline.ambientIntensity, 1.38, transitionAlpha);
+    ambientLight.intensity = THREE.MathUtils.lerp(baseline.ambientIntensity, 0.58, transitionAlpha);
     hemiLight.color.copy(baseline.hemiSkyColor).lerp(_warmHemiSky, transitionAlpha);
     hemiLight.groundColor.copy(baseline.hemiGroundColor).lerp(_warmHemiGround, transitionAlpha);
-    hemiLight.intensity = THREE.MathUtils.lerp(baseline.hemiIntensity, 1.2, transitionAlpha);
+    hemiLight.intensity = THREE.MathUtils.lerp(baseline.hemiIntensity, 0.65, transitionAlpha);
 
     sunLight.color.copy(baseline.sunColor).lerp(_warmSun, transitionAlpha);
-    sunLight.intensity = THREE.MathUtils.lerp(baseline.sunIntensity, 1.9, transitionAlpha);
+    sunLight.intensity = THREE.MathUtils.lerp(baseline.sunIntensity, 1.35, transitionAlpha);
     cyanLight.color.copy(baseline.cyanLightColor).lerp(_warmCyan, transitionAlpha);
     pinkLight.color.copy(baseline.pinkLightColor).lerp(_warmPink, transitionAlpha);
 
     const islandMat = islandMesh.material as THREE.MeshStandardMaterial;
     islandMat.color.copy(baseline.islandColor).lerp(_gardenIsland, transitionAlpha);
     islandMat.emissive.copy(baseline.islandEmissive).lerp(_gardenEmissive, transitionAlpha);
-    islandMat.emissiveIntensity = THREE.MathUtils.lerp(baseline.islandEmissiveIntensity, 0.35, transitionAlpha);
+    islandMat.emissiveIntensity = THREE.MathUtils.lerp(baseline.islandEmissiveIntensity, 0.22, transitionAlpha);
 
     const pathMat = pathMesh.material as THREE.MeshStandardMaterial;
     pathMat.color.copy(baseline.pathColor).lerp(_gardenPath, transitionAlpha);
@@ -539,19 +541,26 @@ export class CelestialGardenExperience implements ISongExperience {
     const px = playerPosRef.current.x;
     const pz = playerPosRef.current.z;
 
-    // 1. Update Ground Roses: staggered bud-to-flower petal unfolding + player proximity reaction
+    // 1. Update Ground Roses: staggered bud-to-flower unfolding + proximity opening & gentle sway
     for (let i = 0; i < this.groundRoses.length; i++) {
       const f = this.groundRoses[i];
       const rawGrow = THREE.MathUtils.clamp((experienceElapsed - f.delay) / f.bloomDuration, 0, 1);
       const easeGrow = rawGrow * rawGrow * (3 - 2 * rawGrow);
 
-      f.rig.setBloomProgress(easeGrow);
-      const scaleVal = f.targetScale * THREE.MathUtils.smoothstep(rawGrow, 0, 0.25) * transitionAlpha;
-      f.rig.root.scale.setScalar(Math.max(0.001, scaleVal));
-
       const dx = f.x - px;
       const dz = f.z - pz;
       const dist = Math.hypot(dx, dz);
+
+      const proximityFactor = dist < 4.5 ? 1 - dist / 4.5 : 0;
+      // Flowers slowly open wider / awaken faster when the player walks near them
+      const bloomWithProximity = Math.min(1, easeGrow * 0.85 + proximityFactor * 0.35 + (easeGrow > 0.2 ? 0.15 * easeGrow : 0));
+      f.rig.setBloomProgress(bloomWithProximity);
+      const scaleVal =
+        f.targetScale *
+        (1 + proximityFactor * 0.16) *
+        THREE.MathUtils.smoothstep(rawGrow, 0, 0.25) *
+        transitionAlpha;
+      f.rig.root.scale.setScalar(Math.max(0.001, scaleVal));
 
       let targetTiltX = Math.sin(elapsed * 1.25 + f.swayPhase) * 0.06;
       let targetTiltZ = Math.cos(elapsed * 1.05 + f.swayPhase) * 0.06;
@@ -708,6 +717,22 @@ export class CelestialGardenExperience implements ISongExperience {
         c.trailMesh.geometry.attributes.position.needsUpdate = true;
       }
     }
+  }
+
+  public getCameraOverride(handles: ExperienceSceneHandles): { position: THREE.Vector3; lookAt: THREE.Vector3; weight: number } | null {
+    // Brief scenic reveal on entry, then let player walk & explore freely around flowers
+    const expTime = Number(handles.camera.userData.expTime) || 0;
+    const hasMoved = handles.camera.userData.playerHasMovedInExp === true;
+    if (expTime > 2.8 || hasMoved) return null;
+
+    const p = handles.playerPosRef.current;
+    _camGoalPos.set(p.x + 13.5, 9.5, p.z + 15.5);
+    _camGoalLook.set(0, 4.2, -4.0);
+    return {
+      position: _camGoalPos,
+      lookAt: _camGoalLook,
+      weight: 1.0,
+    };
   }
 
   public dispose(handles: ExperienceSceneHandles): void {

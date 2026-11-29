@@ -820,14 +820,14 @@ export function create3DTextGroup(
     const { shapes, width } = buildGlyphShape(ch);
     if (shapes.length > 0) {
       const geo = new THREE.ExtrudeGeometry(shapes, {
-        depth: 0.22,
+        depth: 0.24,
         bevelEnabled: true,
-        bevelThickness: 0.04,
-        bevelSize: 0.03,
+        bevelThickness: 0.032,
+        bevelSize: 0.02,
         bevelSegments: 3,
-        curveSegments: 10,
+        curveSegments: 12,
       });
-      geo.translate(-width / 2, -0.5, -0.11);
+      geo.translate(-width / 2, -0.5, -0.12);
 
       const mesh = new THREE.Mesh(geo, material);
       mesh.position.set(cursorX + width / 2, 0, 0);

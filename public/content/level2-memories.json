@@ -1,0 +1,92 @@
+{
+  "fragments": [
+    {
+      "id": "mem_seedling_promise",
+      "triggers": ["collect_seedling", "plant_flower"],
+      "weight": 1.0,
+      "duration": 5.2,
+      "mood": "warm",
+      "speaker": "Him",
+      "text": "\"Start with just one small thing. Even a quiet room changes once something is growing in it.\"",
+      "visualHint": "hands_warmth",
+      "letterKeywords": ["small", "begin", "growing"]
+    },
+    {
+      "id": "mem_watering_patience",
+      "triggers": ["water_plant"],
+      "weight": 1.0,
+      "duration": 5.0,
+      "mood": "gentle",
+      "speaker": "Him",
+      "text": "\"Don't rush it. You always hurry past the quiet part—let the water take its time.\"",
+      "visualHint": "water_light",
+      "letterKeywords": ["patience", "dust", "garden"]
+    },
+    {
+      "id": "mem_petal_touch",
+      "triggers": ["touch_petal", "inspect_plant"],
+      "weight": 1.1,
+      "duration": 5.0,
+      "mood": "nostalgic",
+      "speaker": "Him",
+      "text": "\"You check every leaf like it might tell you a secret. Maybe that's why things bloom when you're around.\"",
+      "visualHint": "pink_bloom",
+      "letterKeywords": ["bloom", "bloomed"]
+    },
+    {
+      "id": "mem_starlight_window",
+      "triggers": ["observation_window", "idle_garden"],
+      "weight": 1.1,
+      "duration": 5.6,
+      "mood": "melancholic",
+      "speaker": "Him",
+      "text": "\"Look out there long enough and everything feels far away—until you remember who you're looking with.\"",
+      "visualHint": "starlight",
+      "letterKeywords": ["space", "dark", "sunlight"]
+    },
+    {
+      "id": "mem_greenhouse_joke",
+      "triggers": ["equipment", "collect_seedling"],
+      "weight": 0.9,
+      "duration": 4.8,
+      "mood": "warm",
+      "speaker": "Him",
+      "text": "\"If you ever end up running a station in deep space, I know you'll still steal half the power for flowers.\"",
+      "visualHint": "grow_light",
+      "letterKeywords": ["light", "warm"]
+    },
+    {
+      "id": "mem_shared_future",
+      "triggers": ["inspect_plant", "observation_window", "idle_garden"],
+      "weight": 1.0,
+      "duration": 5.4,
+      "mood": "nostalgic",
+      "speaker": "Him",
+      "text": "\"Wherever you land next, leave a corner where things can stay green. I'll find you there.\"",
+      "visualHint": "garden_horizon",
+      "letterKeywords": ["memory", "song", "carried"]
+    },
+    {
+      "id": "mem_letter_anchor_1",
+      "triggers": ["letter_passage"],
+      "weight": 1.2,
+      "duration": 5.8,
+      "mood": "warm",
+      "speaker": "Memory",
+      "text": "The afternoon he handed you a single pink stem wrapped in folded paper, smiling before you could ask why.",
+      "visualHint": "pink_bloom",
+      "letterKeywords": ["small", "quiet", "begin", "leave"]
+    },
+    {
+      "id": "mem_letter_anchor_2",
+      "triggers": ["letter_passage"],
+      "weight": 1.2,
+      "duration": 5.8,
+      "mood": "melancholic",
+      "speaker": "Memory",
+      "text": "Both of you leaning by a window in the dark, listening to old tracks while the city lights blurred below.",
+      "visualHint": "starlight",
+      "letterKeywords": ["song", "dark", "memory", "sunlight", "bloomed"]
+    }
+  ]
+}

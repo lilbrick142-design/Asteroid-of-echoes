@@ -1,26 +1,37 @@
 import * as THREE from 'three';
 import { SongItem } from '../types';
-import { ExperienceFrameState, ExperienceSceneHandles, ISongExperience } from './types';
-import { createSoftGlowTexture, disposeObject3DTree } from './utils/proceduralShapes';
+import {
+  CameraOverrideTarget,
+  ExperienceFrameState,
+  ExperienceSceneHandles,
+  ISongExperience,
+} from './types';
+import {
+  create3DTextGroup,
+  createSoftGlowTexture,
+  disposeObject3DTree,
+} from './utils/proceduralShapes';
 
 // Pre-allocated math helpers
-const _nurseryFog = new THREE.Color(0x040511);
-const _nurseryAmbient = new THREE.Color(0x1f1936);
+const _nurseryFog = new THREE.Color(0x040512);
+const _nurseryAmbient = new THREE.Color(0x1f1938);
 const _nurseryHemiSky = new THREE.Color(0x8ecae6);
-const _nurseryHemiGround = new THREE.Color(0x0d0b1a);
+const _nurseryHemiGround = new THREE.Color(0x0c091a);
 const _nurserySun = new THREE.Color(0xffe19c);
 const _nurseryCyan = new THREE.Color(0x6bb8ff);
 const _nurseryPink = new THREE.Color(0xf497b6);
-const _nurseryIsland = new THREE.Color(0x1a1c30);
+const _nurseryIsland = new THREE.Color(0x191b2e);
 const _nurseryPath = new THREE.Color(0xc9934c);
 
-const _nebulaColA = new THREE.Color(0x192a66);
-const _nebulaColB = new THREE.Color(0x7c3aed);
-const _nebulaColC = new THREE.Color(0xf4a261);
+const _nebulaColA = new THREE.Color(0x162458);
+const _nebulaColB = new THREE.Color(0x692fc8);
+const _nebulaColC = new THREE.Color(0xdf8f58);
 
 const _emberColor = new THREE.Color(0xff6b35);
-const _ignitionColor = new THREE.Color(0xfffdf5);
+const _ignitionColor = new THREE.Color(0xfff8e7);
 const _tmpColor = new THREE.Color();
+const _camGoalPos = new THREE.Vector3();
+const _camGoalLook = new THREE.Vector3();
 
 interface HeroStarBirth {
   group: THREE.Group;
@@ -30,7 +41,7 @@ interface HeroStarBirth {
   spikesGroup: THREE.Group;
   shockwaveRing: THREE.Mesh;
   finalColor: THREE.Color;
-  birthStart: number; // normalized 0..1 songProgress
+  birthStart: number;
   birthSpan: number;
   baseScale: number;
   twinkleOffset: number;
@@ -69,6 +80,15 @@ export class StarTributeExperience implements ISongExperience {
   private constellations: THREE.LineSegments | null = null;
   private ignitionLight: THREE.PointLight | null = null;
 
+  // Dedicated 3D Geometric Text ("I LOVE YOU" + "YOU ARE THE BEST")
+  private textContainerGroup = new THREE.Group();
+  private topTextMeshes: THREE.Mesh[] = [];
+  private mainTextMeshes: THREE.Mesh[] = [];
+  private textMat: THREE.MeshPhysicalMaterial | null = null;
+  private textFrontLight: THREE.PointLight | null = null;
+  private textRimLight: THREE.PointLight | null = null;
+  private textContrastSprite: THREE.Sprite | null = null;
+
   constructor(song: SongItem) {
     this.song = song;
     this.rootGroup.name = 'experience_stellar_nursery';
@@ -83,7 +103,7 @@ export class StarTributeExperience implements ISongExperience {
     this.glowTexture = createSoftGlowTexture(128);
     this.glowTexture.userData.sharedAsset = false;
 
-    // 1. Swirling 3D Layered Gas & Dust Nebulae (FBM Shader Clouds)
+    // 1. Swirling 3D Layered Gas & Dust Nebulae (FBM Shader Clouds behind the text)
     const nebulaShaderMat = new THREE.ShaderMaterial({
       uniforms: this.nebulaUniforms,
       vertexShader: `
@@ -129,29 +149,29 @@ export class StarTributeExperience implements ISongExperience {
         void main() {
           vec2 p = vUv - 0.5;
           float dist = length(p);
-          float radialMask = smoothstep(0.50, 0.10, dist);
+          float radialMask = smoothstep(0.50, 0.12, dist);
           if (radialMask <= 0.002) discard;
 
           float ang = atan(p.y, p.x);
           vec2 swirlUv = vec2(
-            p.x * cos(dist * 2.6 - uTime * 0.08) - p.y * sin(dist * 2.6 - uTime * 0.08),
-            p.x * sin(dist * 2.6 - uTime * 0.08) + p.y * cos(dist * 2.6 - uTime * 0.08)
+            p.x * cos(dist * 2.4 - uTime * 0.07) - p.y * sin(dist * 2.4 - uTime * 0.07),
+            p.x * sin(dist * 2.4 - uTime * 0.07) + p.y * cos(dist * 2.4 - uTime * 0.07)
           );
 
-          float n1 = fbm(swirlUv * 5.2 + vec2(uTime * 0.03, -uTime * 0.02));
-          float n2 = fbm(swirlUv * 8.5 - vec2(uTime * 0.025, ang * 0.15));
-          float wisps = smoothstep(0.28, 0.78, n1 * 0.65 + n2 * 0.45);
+          float n1 = fbm(swirlUv * 5.0 + vec2(uTime * 0.03, -uTime * 0.02));
+          float n2 = fbm(swirlUv * 8.2 - vec2(uTime * 0.025, ang * 0.15));
+          float wisps = smoothstep(0.30, 0.80, n1 * 0.65 + n2 * 0.45);
 
-          vec3 cDeepBlue = vec3(0.14, 0.25, 0.62);
-          vec3 cViolet   = vec3(0.55, 0.26, 0.78);
-          vec3 cRose     = vec3(0.92, 0.45, 0.62);
-          vec3 cGold     = vec3(0.99, 0.78, 0.42);
+          vec3 cDeepBlue = vec3(0.11, 0.20, 0.52);
+          vec3 cViolet   = vec3(0.45, 0.20, 0.68);
+          vec3 cRose     = vec3(0.78, 0.34, 0.54);
+          vec3 cGold     = vec3(0.92, 0.68, 0.36);
 
           vec3 col = mix(cDeepBlue, cViolet, smoothstep(0.25, 0.72, n1));
           col = mix(col, cRose, smoothstep(0.45, 0.85, n2));
-          col = mix(col, cGold, smoothstep(0.55, 0.92, n1 * n2 * 1.9) * (0.65 + uFlashBoost));
+          col = mix(col, cGold, smoothstep(0.58, 0.92, n1 * n2 * 1.9) * (0.5 + uFlashBoost * 0.6));
 
-          float alpha = wisps * radialMask * uOpacity * (1.0 + uFlashBoost * 0.35);
+          float alpha = wisps * radialMask * uOpacity * (0.85 + uFlashBoost * 0.25);
           gl_FragColor = vec4(col, alpha);
         }
       `,
@@ -162,9 +182,9 @@ export class StarTributeExperience implements ISongExperience {
     });
 
     const cloudConfigs = [
-      { pos: [-16, 13, -36], scale: 42, rotY: 0.38 },
-      { pos: [14, 15, -42], scale: 46, rotY: -0.45 },
-      { pos: [-4, 19, -54], scale: 58, rotY: 0.12 },
+      { pos: [-18, 13, -38], scale: 42, rotY: 0.35 },
+      { pos: [17, 14, -44], scale: 46, rotY: -0.4 },
+      { pos: [0, 17, -56], scale: 58, rotY: 0.1 },
     ];
 
     const cloudGeo = new THREE.PlaneGeometry(1, 1, 1, 1);
@@ -177,36 +197,37 @@ export class StarTributeExperience implements ISongExperience {
       this.rootGroup.add(m);
     });
 
-    // 2. Hero Stellar Nurseries (9 staggered star births across the sky)
+    // 2. Hero Stellar Nurseries (11 staggered star births framing the sky around the 3D text)
     const heroCoords: [number, number, number][] = [
-      [-14, 10.5, -24],
-      [-5, 13.5, -27],
-      [6, 12.0, -25],
-      [16, 10.0, -22],
-      [-19, 15.0, -32],
-      [-8, 17.5, -35],
-      [3, 18.0, -37],
-      [14, 16.5, -31],
-      [-1, 9.5, -20],
+      [-15, 13.5, -24],
+      [-6, 15.8, -28],
+      [6, 15.6, -26],
+      [16, 13.0, -23],
+      [-19, 8.5, -27],
+      [18, 8.2, -25],
+      [-11, 6.2, -23],
+      [11, 6.0, -22],
+      [0, 13.8, -24],
+      [-17, 15.8, -25],
+      [17, 15.8, -25],
     ];
     const spectralTints = [
-      new THREE.Color(0xfff1c1), // Golden-white
-      new THREE.Color(0xb8dcff), // Blue-white O/B giant
-      new THREE.Color(0xffcad4), // Warm rose tint
-      new THREE.Color(0xffe094), // Champagne amber
-      new THREE.Color(0xe0c3fc), // Pale violet starlight
+      new THREE.Color(0xffe9b5),
+      new THREE.Color(0xaed4ff),
+      new THREE.Color(0xffcad4),
+      new THREE.Color(0xffda85),
+      new THREE.Color(0xdcc0fc),
     ];
 
-    const coreGeo = new THREE.SphereGeometry(0.42, 16, 16);
+    const coreGeo = new THREE.SphereGeometry(0.4, 16, 16);
     const shockGeo = new THREE.RingGeometry(0.75, 1.0, 48);
-    const spikeGeo = new THREE.PlaneGeometry(0.14, 3.6);
+    const spikeGeo = new THREE.PlaneGeometry(0.14, 3.4);
 
     const heroCount = heroCoords.length;
     const particlesPerHero = 38;
     const totalAccretion = heroCount * particlesPerHero;
     this.accretionPosArr = new Float32Array(totalAccretion * 3);
     const accretionCols = new Float32Array(totalAccretion * 3);
-
     const constCoords: number[] = [];
 
     for (let i = 0; i < heroCount; i++) {
@@ -235,14 +256,13 @@ export class StarTributeExperience implements ISongExperience {
           depthWrite: false,
         })
       );
-      coronaSprite.scale.setScalar(3.5);
+      coronaSprite.scale.setScalar(3.2);
       sGroup.add(coronaSprite);
 
-      // Soft 4-point diffraction star spikes visible during peak ignition
       const spikesGroup = new THREE.Group();
       const spikeMat = new THREE.MeshBasicMaterial({
         map: this.glowTexture,
-        color: 0xfff8e7,
+        color: 0xfff5dc,
         transparent: true,
         opacity: 0,
         side: THREE.DoubleSide,
@@ -255,7 +275,6 @@ export class StarTributeExperience implements ISongExperience {
       spikesGroup.add(spikeV, spikeH);
       sGroup.add(spikesGroup);
 
-      // Expanding ionization shockwave ring
       const shockwaveRing = new THREE.Mesh(
         shockGeo,
         new THREE.MeshBasicMaterial({
@@ -281,20 +300,19 @@ export class StarTributeExperience implements ISongExperience {
         finalColor,
         birthStart: 0.04 + (i / heroCount) * 0.62,
         birthSpan: 0.24,
-        baseScale: 0.85 + (i % 3) * 0.28,
+        baseScale: 0.8 + (i % 3) * 0.25,
         twinkleOffset: i * 1.37,
       });
 
-      // Populate spiral accretion dust around this protostar
       for (let p = 0; p < particlesPerHero; p++) {
         const idx = i * particlesPerHero + p;
         const angle = (p / particlesPerHero) * Math.PI * 2 + Math.random() * 0.5;
-        const radius = 1.6 + Math.random() * 4.4;
+        const radius = 1.6 + Math.random() * 4.2;
         this.accretionParticles.push({
           starIdx: i,
           baseAngle: angle,
           baseRadius: radius,
-          yOffset: (Math.random() - 0.5) * 2.2,
+          yOffset: (Math.random() - 0.5) * 2.0,
           orbitSpeed: 1.4 + Math.random() * 1.8,
           tilt: (Math.random() - 0.5) * 0.7,
         });
@@ -317,10 +335,10 @@ export class StarTributeExperience implements ISongExperience {
       accGeo,
       new THREE.PointsMaterial({
         map: this.glowTexture,
-        size: 0.62,
+        size: 0.55,
         vertexColors: true,
         transparent: true,
-        opacity: 0.85,
+        opacity: 0.82,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       })
@@ -353,26 +371,26 @@ export class StarTributeExperience implements ISongExperience {
       minorGeo,
       new THREE.PointsMaterial({
         map: this.glowTexture,
-        size: 1.05,
+        size: 0.95,
         vertexColors: true,
         transparent: true,
-        opacity: 0.9,
+        opacity: 0.85,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       })
     );
     this.rootGroup.add(this.minorStars);
 
-    // 4. Subtle Constellation Links Connecting Newborn Hero Stars
+    // 4. Subtle Constellation Links
     const constGeo = new THREE.BufferGeometry();
     constGeo.setAttribute('position', new THREE.Float32BufferAttribute(constCoords, 3));
     constGeo.setDrawRange(0, 0);
     this.constellations = new THREE.LineSegments(
       constGeo,
       new THREE.LineBasicMaterial({
-        color: 0xf4d58d,
+        color: 0xe6c373,
         transparent: true,
-        opacity: 0.35,
+        opacity: 0.34,
         depthWrite: false,
       })
     );
@@ -383,6 +401,58 @@ export class StarTributeExperience implements ISongExperience {
     this.ignitionLight.position.set(0, 14, -22);
     this.rootGroup.add(this.ignitionLight);
 
+    // 6. Crystal-Clear Luminous Extruded 3D Text ("I LOVE YOU" & "YOU ARE THE BEST")
+    this.textMat = new THREE.MeshPhysicalMaterial({
+      color: 0xfff2d6,
+      emissive: 0xd98a2b,
+      emissiveIntensity: 0.40,
+      roughness: 0.20,
+      metalness: 0.26,
+      clearcoat: 0.55,
+      clearcoatRoughness: 0.18,
+    });
+
+    this.textContrastSprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: this.glowTexture,
+        color: 0x09061d,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.NormalBlending,
+        depthWrite: false,
+      })
+    );
+    this.textContrastSprite.position.set(0, 10.2, -14.8);
+    this.textContrastSprite.scale.set(24, 10.5, 1);
+    this.rootGroup.add(this.textContrastSprite);
+
+    const topRes = create3DTextGroup('I LOVE YOU', this.textMat, 1.22, 0.16);
+    topRes.group.position.set(0, 11.5, -12.0);
+    topRes.letterMeshes.forEach((m) => {
+      m.userData.baseY = m.position.y;
+      m.scale.setScalar(0.001);
+    });
+    this.topTextMeshes = topRes.letterMeshes;
+    this.textContainerGroup.add(topRes.group);
+
+    const mainRes = create3DTextGroup('YOU ARE THE BEST', this.textMat, 1.04, 0.14);
+    mainRes.group.position.set(0, 8.95, -11.2);
+    mainRes.letterMeshes.forEach((m) => {
+      m.userData.baseY = m.position.y;
+      m.scale.setScalar(0.001);
+    });
+    this.mainTextMeshes = mainRes.letterMeshes;
+    this.textContainerGroup.add(mainRes.group);
+
+    this.textFrontLight = new THREE.PointLight(0xffeec4, 2.8, 36);
+    this.textFrontLight.position.set(3.2, 13.2, -4.5);
+    this.textContainerGroup.add(this.textFrontLight);
+
+    this.textRimLight = new THREE.PointLight(0xff8fab, 1.6, 32);
+    this.textRimLight.position.set(-6.5, 9.2, -7.2);
+    this.textContainerGroup.add(this.textRimLight);
+
+    this.rootGroup.add(this.textContainerGroup);
     handles.scene.add(this.rootGroup);
   }
 
@@ -403,13 +473,12 @@ export class StarTributeExperience implements ISongExperience {
       celestialSystem,
     } = handles;
 
-    // 1. Darken the sky dramatically at the start, then subtly illuminate as stars are born
     const newbornLightLift = THREE.MathUtils.clamp(songProgress * 1.1, 0, 1);
     fog.color.copy(baseline.fogColor).lerp(_nurseryFog, transitionAlpha);
     ambientLight.color.copy(baseline.ambientColor).lerp(_nurseryAmbient, transitionAlpha);
     ambientLight.intensity = THREE.MathUtils.lerp(
       baseline.ambientIntensity,
-      0.42 + newbornLightLift * 0.32,
+      0.68 + newbornLightLift * 0.28,
       transitionAlpha
     );
     hemiLight.color.copy(baseline.hemiSkyColor).lerp(_nurseryHemiSky, transitionAlpha);
@@ -417,7 +486,7 @@ export class StarTributeExperience implements ISongExperience {
     sunLight.color.copy(baseline.sunColor).lerp(_nurserySun, transitionAlpha);
     sunLight.intensity = THREE.MathUtils.lerp(
       baseline.sunIntensity,
-      0.75 + newbornLightLift * 0.75,
+      1.28 + newbornLightLift * 0.62,
       transitionAlpha
     );
     cyanLight.color.copy(baseline.cyanLightColor).lerp(_nurseryCyan, transitionAlpha);
@@ -429,14 +498,14 @@ export class StarTributeExperience implements ISongExperience {
     pathMat.color.copy(baseline.pathColor).lerp(_nurseryPath, transitionAlpha);
 
     celestialSystem?.blendModulation(transitionAlpha, {
-      starBrightness: 0.48 + newbornLightLift * 0.85,
-      nebulaOpacity: 0.78,
+      starBrightness: 0.94 + newbornLightLift * 0.36,
+      nebulaOpacity: 0.52,
       nebulaA: _nebulaColA,
       nebulaB: _nebulaColB,
       nebulaC: _nebulaColC,
     });
 
-    // 2. Hero Star Birth Events: Accretion -> Ignition -> Shockwave -> Steady Star
+    // Update Hero Star Births
     let peakFlashTotal = 0;
     for (let i = 0; i < this.heroStars.length; i++) {
       const hs = this.heroStars[i];
@@ -452,7 +521,6 @@ export class StarTributeExperience implements ISongExperience {
       hs.spikesGroup.lookAt(camera.position);
 
       if (localP <= 0.001) {
-        // Dormant gas eddy
         coreMat.opacity = 0;
         coronaMat.opacity = 0;
         shockMat.opacity = 0;
@@ -462,64 +530,59 @@ export class StarTributeExperience implements ISongExperience {
       }
 
       if (localP < 0.44) {
-        // Phase A: Gravitational collapse & warming protostar ember
         const collapseT = localP / 0.44;
         const heat = collapseT * collapseT;
         _tmpColor.copy(_emberColor).lerp(hs.finalColor, heat);
         coreMat.color.copy(_tmpColor);
         coreMat.opacity = heat * 0.9 * transitionAlpha;
-        hs.coreMesh.scale.setScalar((0.35 + heat * 0.75) * hs.baseScale);
+        hs.coreMesh.scale.setScalar((0.35 + heat * 0.72) * hs.baseScale);
 
         coronaMat.color.copy(_tmpColor);
-        coronaMat.opacity = heat * 0.55 * transitionAlpha;
-        hs.coronaSprite.scale.setScalar((1.6 + heat * 3.0) * hs.baseScale);
+        coronaMat.opacity = heat * 0.5 * transitionAlpha;
+        hs.coronaSprite.scale.setScalar((1.6 + heat * 2.8) * hs.baseScale);
 
         shockMat.opacity = 0;
         spikeMat.opacity = 0;
       } else if (localP < 0.72) {
-        // Phase B: Incandescent Ignition Flash + Expanding Shockwave Ring
         const burstT = (localP - 0.44) / 0.28;
         const flashEnv = Math.sin(burstT * Math.PI);
         peakFlashTotal = Math.max(peakFlashTotal, flashEnv);
 
-        _tmpColor.copy(hs.finalColor).lerp(_ignitionColor, flashEnv * 0.85);
+        _tmpColor.copy(hs.finalColor).lerp(_ignitionColor, flashEnv * 0.72);
         coreMat.color.copy(_tmpColor);
         coreMat.opacity = transitionAlpha;
-        hs.coreMesh.scale.setScalar((1.1 + flashEnv * 1.15) * hs.baseScale);
+        hs.coreMesh.scale.setScalar((1.05 + flashEnv * 0.95) * hs.baseScale);
 
         coronaMat.color.copy(_tmpColor);
-        coronaMat.opacity = (0.65 + flashEnv * 0.35) * transitionAlpha;
-        hs.coronaSprite.scale.setScalar((4.2 + flashEnv * 6.5) * hs.baseScale);
+        coronaMat.opacity = (0.58 + flashEnv * 0.28) * transitionAlpha;
+        hs.coronaSprite.scale.setScalar((3.8 + flashEnv * 5.2) * hs.baseScale);
 
-        // Starlight diffraction spikes peak at ignition
-        spikeMat.opacity = flashEnv * 0.85 * transitionAlpha;
-        hs.spikesGroup.scale.setScalar((0.7 + flashEnv * 1.35) * hs.baseScale);
+        spikeMat.opacity = flashEnv * 1.15 * transitionAlpha;
+        hs.spikesGroup.scale.setScalar((0.75 + flashEnv * 1.25) * hs.baseScale);
         hs.spikesGroup.rotation.z = elapsed * 0.25 + hs.twinkleOffset;
 
-        // Expanding shockwave ring disperses surrounding gas
-        const shockScale = 0.6 + burstT * 7.8;
+        const shockScale = 0.6 + burstT * 7.4;
         hs.shockwaveRing.scale.setScalar(shockScale * hs.baseScale);
-        shockMat.opacity = (1.0 - burstT) * 0.68 * transitionAlpha;
+        shockMat.opacity = (1.0 - burstT) * 0.72 * transitionAlpha;
       } else {
-        // Phase C: Established luminous newborn star twinkling serenely in space
         const settleT = THREE.MathUtils.clamp((localP - 0.72) / 0.3, 0, 1);
-        const twinkle = 0.82 + Math.sin(elapsed * 2.4 + hs.twinkleOffset) * 0.18;
+        const twinkle = 0.86 + Math.sin(elapsed * 2.4 + hs.twinkleOffset) * 0.14;
 
         coreMat.color.copy(hs.finalColor);
         coreMat.opacity = transitionAlpha;
-        hs.coreMesh.scale.setScalar(THREE.MathUtils.lerp(1.15, 0.82, settleT) * hs.baseScale * twinkle);
+        hs.coreMesh.scale.setScalar(THREE.MathUtils.lerp(1.15, 0.88, settleT) * hs.baseScale * twinkle);
 
         coronaMat.color.copy(hs.finalColor);
-        coronaMat.opacity = 0.62 * twinkle * transitionAlpha;
-        hs.coronaSprite.scale.setScalar(THREE.MathUtils.lerp(5.2, 3.6, settleT) * hs.baseScale * twinkle);
+        coronaMat.opacity = 0.72 * twinkle * transitionAlpha;
+        hs.coronaSprite.scale.setScalar(THREE.MathUtils.lerp(4.8, 3.6, settleT) * hs.baseScale * twinkle);
 
-        spikeMat.opacity = 0.22 * twinkle * transitionAlpha;
-        hs.spikesGroup.scale.setScalar(0.55 * hs.baseScale * twinkle);
+        spikeMat.opacity = 0.38 * twinkle * transitionAlpha;
+        hs.spikesGroup.scale.setScalar(0.68 * hs.baseScale * twinkle);
         shockMat.opacity = 0;
       }
     }
 
-    // 3. Update Accretion -> Dispersal Dust Particles
+    // Update Accretion -> Dispersal Dust Particles
     if (this.accretionPoints && this.accretionPosArr) {
       for (let i = 0; i < this.accretionParticles.length; i++) {
         const ap = this.accretionParticles[i];
@@ -528,10 +591,8 @@ export class StarTributeExperience implements ISongExperience {
 
         let radialMult = 1.0;
         if (localP < 0.44) {
-          // Spiral inward during accretion
           radialMult = THREE.MathUtils.lerp(1.25, 0.18, localP / 0.44);
         } else {
-          // Dispersal wave outward after ignition
           const dispT = THREE.MathUtils.clamp((localP - 0.44) / 0.65, 0, 1);
           radialMult = THREE.MathUtils.lerp(0.22, 1.9, dispT);
         }
@@ -541,14 +602,16 @@ export class StarTributeExperience implements ISongExperience {
         const angle = ap.baseAngle + elapsed * ap.orbitSpeed * spinBoost;
 
         this.accretionPosArr[i * 3] = hs.center.x + Math.cos(angle) * r;
-        this.accretionPosArr[i * 3 + 1] = hs.center.y + ap.yOffset * Math.min(1.1, radialMult) + Math.sin(angle * 2) * ap.tilt * r * 0.2;
+        this.accretionPosArr[i * 3 + 1] =
+          hs.center.y +
+          ap.yOffset * Math.min(1.1, radialMult) +
+          Math.sin(angle * 2) * ap.tilt * r * 0.2;
         this.accretionPosArr[i * 3 + 2] = hs.center.z + Math.sin(angle) * r;
       }
       this.accretionPoints.geometry.attributes.position.needsUpdate = true;
-      (this.accretionPoints.material as THREE.PointsMaterial).opacity = 0.85 * transitionAlpha;
+      (this.accretionPoints.material as THREE.PointsMaterial).opacity = 0.82 * transitionAlpha;
     }
 
-    // 4. Reveal minor background stars & subtle constellation threads
     if (this.minorStars) {
       let revealedCount = 0;
       while (
@@ -558,30 +621,80 @@ export class StarTributeExperience implements ISongExperience {
         revealedCount++;
       }
       this.minorStars.geometry.setDrawRange(0, revealedCount);
-      (this.minorStars.material as THREE.PointsMaterial).opacity = 0.9 * transitionAlpha;
+      (this.minorStars.material as THREE.PointsMaterial).opacity = 0.86 * transitionAlpha;
     }
 
     if (this.constellations) {
       const totalVerts = this.constellations.geometry.attributes.position.count;
-      const revealed = Math.floor(THREE.MathUtils.clamp((songProgress - 0.25) * 1.4, 0, 1) * (totalVerts / 2)) * 2;
+      const revealed =
+        Math.floor(THREE.MathUtils.clamp((songProgress - 0.25) * 1.4, 0, 1) * (totalVerts / 2)) * 2;
       this.constellations.geometry.setDrawRange(0, revealed);
-      (this.constellations.material as THREE.LineBasicMaterial).opacity = 0.36 * transitionAlpha;
+      (this.constellations.material as THREE.LineBasicMaterial).opacity = 0.34 * transitionAlpha;
     }
 
-    // 5. Update Nebula Shaders & Dynamic Ignition Exposure Pulse
     this.nebulaUniforms.uTime.value = elapsed;
-    this.nebulaUniforms.uOpacity.value = 0.72 * transitionAlpha;
+    this.nebulaUniforms.uOpacity.value = 0.52 * transitionAlpha;
     this.nebulaUniforms.uFlashBoost.value = peakFlashTotal;
 
     if (this.ignitionLight) {
-      this.ignitionLight.intensity = (1.2 + peakFlashTotal * 4.5 + newbornLightLift * 1.4) * transitionAlpha;
+      this.ignitionLight.intensity =
+        (1.0 + peakFlashTotal * 2.2 + newbornLightLift * 0.9) * transitionAlpha;
+    }
+
+    // Update 3D Geometric Text ("I LOVE YOU" / "YOU ARE THE BEST") with brisk luminous reveal
+    if (this.textMat) {
+      this.textMat.emissiveIntensity = 0.38 + Math.sin(elapsed * 2.0) * 0.06 + peakFlashTotal * 0.12;
+    }
+    if (this.textFrontLight) {
+      this.textFrontLight.intensity = (2.8 + peakFlashTotal * 0.6) * transitionAlpha;
+    }
+    if (this.textRimLight) {
+      this.textRimLight.intensity = 1.6 * transitionAlpha;
+    }
+    if (this.textContrastSprite) {
+      (this.textContrastSprite.material as THREE.SpriteMaterial).opacity =
+        0.44 * THREE.MathUtils.smoothstep(songProgress, 0.0, 0.05) * transitionAlpha;
+    }
+    this.textContainerGroup.scale.setScalar(Math.max(0.001, transitionAlpha));
+
+    const topCount = Math.max(1, this.topTextMeshes.length);
+    for (let i = 0; i < this.topTextMeshes.length; i++) {
+      const m = this.topTextMeshes[i];
+      const charStart = (i / topCount) * 0.04;
+      const charT = THREE.MathUtils.smoothstep(songProgress, charStart, charStart + 0.035);
+      const lift = (1 - charT) * -0.42;
+      m.scale.setScalar(Math.max(0.001, charT));
+      m.position.y = (m.userData.baseY as number) + lift + Math.sin(elapsed * 1.8 + i * 0.45) * 0.045 * charT;
+    }
+
+    const mainCount = Math.max(1, this.mainTextMeshes.length);
+    for (let i = 0; i < this.mainTextMeshes.length; i++) {
+      const m = this.mainTextMeshes[i];
+      const charStart = 0.04 + (i / mainCount) * 0.06;
+      const charT = THREE.MathUtils.smoothstep(songProgress, charStart, charStart + 0.04);
+      const lift = (1 - charT) * -0.38;
+      m.scale.setScalar(Math.max(0.001, charT));
+      m.position.y = (m.userData.baseY as number) + lift + Math.sin(elapsed * 1.6 + i * 0.32 + 1.2) * 0.038 * charT;
     }
 
     renderer.toneMappingExposure = THREE.MathUtils.lerp(
       baseline.exposure,
-      1.04 + peakFlashTotal * 0.22,
+      0.98 + peakFlashTotal * 0.06,
       transitionAlpha
     );
+  }
+
+  public getCameraOverride(handles: ExperienceSceneHandles): CameraOverrideTarget | null {
+    // Automatically scale camera distance cleanly on narrow viewports so full text never clips
+    const aspectScale = Math.max(1.0, 1.45 / Math.max(0.55, handles.camera.aspect));
+    const camZ = -11.2 + 23.8 * aspectScale;
+    _camGoalPos.set(0, 10.2, camZ);
+    _camGoalLook.set(0, 10.1, -13.5);
+    return {
+      position: _camGoalPos,
+      lookAt: _camGoalLook,
+      weight: 1.0,
+    };
   }
 
   public dispose(handles: ExperienceSceneHandles): void {
@@ -599,5 +712,11 @@ export class StarTributeExperience implements ISongExperience {
     this.minorStars = null;
     this.constellations = null;
     this.ignitionLight = null;
+    this.topTextMeshes = [];
+    this.mainTextMeshes = [];
+    this.textMat = null;
+    this.textFrontLight = null;
+    this.textRimLight = null;
+    this.textContrastSprite = null;
   }
 }

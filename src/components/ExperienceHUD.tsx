@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ActiveExperienceState } from '../types';
-import { Pause, Play, LogOut, ChevronDown, ChevronUp, Image as ImageIcon, X } from 'lucide-react';
+import { Pause, Play, LogOut, ChevronDown, ChevronUp, Image as ImageIcon, ArrowLeft } from 'lucide-react';
 import { songExperienceManager } from '../services/SongExperienceManager';
 
 interface ExperienceHUDProps {
@@ -16,7 +16,6 @@ function formatTime(seconds: number): string {
 
 export const ExperienceHUD: React.FC<ExperienceHUDProps> = ({ experience }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const [imageLoadFailed, setImageLoadFailed] = useState(false);
 
   const song = experience.song;
   if (!song || experience.status === 'idle') return null;
@@ -39,60 +38,30 @@ export const ExperienceHUD: React.FC<ExperienceHUDProps> = ({ experience }) => {
             <ImageIcon className="w-3.5 h-3.5 text-amber-200" />
             <span>{nearbyMemory.caption}</span>
             <span className="text-slate-400">·</span>
-            <span className="text-amber-200">View Frame (E)</span>
+            <span className="text-amber-200">Focus Frame (E)</span>
           </button>
         </div>
       )}
 
-      {/* Cinematic Memory Close-Up Overlay */}
-      {selectedMemory && (
-        <div className="fixed inset-0 z-30 pointer-events-auto bg-slate-950/72 flex items-center justify-center p-4 md:p-8 animate-fade-in">
-          <div className="relative max-w-3xl w-full bg-slate-900/95 border border-slate-700/80 rounded-2xl p-5 md:p-6 shadow-2xl flex flex-col items-center gap-4">
-            <div className="w-full flex items-center justify-between gap-4">
-              <div className="min-w-0">
-                <h3 className="font-display text-xl md:text-2xl font-semibold text-slate-100 truncate">
-                  {selectedMemory.caption}
-                </h3>
-                {selectedMemory.date && (
-                  <p className="text-xs text-slate-400 mt-0.5">{selectedMemory.date}</p>
-                )}
-              </div>
-              <button
-                onClick={() => {
-                  setImageLoadFailed(false);
-                  songExperienceManager.setSelectedMemory(null);
-                }}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium transition-colors whitespace-nowrap shrink-0"
-              >
-                <X className="w-3.5 h-3.5" />
-                <span>Return to Gallery</span>
-              </button>
-            </div>
-
-            {/* Aspect-ratio preserved photograph container */}
-            <div className="w-full flex items-center justify-center bg-slate-950/80 rounded-xl border border-slate-800 p-4 min-h-[260px] max-h-[65vh] overflow-hidden">
-              {selectedMemory.src && !selectedMemory.isPlaceholder && !imageLoadFailed ? (
-                <img
-                  src={selectedMemory.src}
-                  alt={selectedMemory.caption}
-                  referrerPolicy="no-referrer"
-                  onError={() => setImageLoadFailed(true)}
-                  className="max-h-[58vh] max-w-full w-auto h-auto object-contain rounded-lg shadow-lg"
-                />
-              ) : (
-                <div className="flex flex-col items-center justify-center text-center px-6 py-10 max-w-md space-y-2.5">
-                  <div className="w-12 h-12 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center text-amber-200/80">
-                    <ImageIcon className="w-6 h-6" />
-                  </div>
-                  <p className="font-display text-xl text-slate-100">{selectedMemory.caption}</p>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    Placeholder frame. Add your photograph to{' '}
-                    <span className="font-mono text-slate-300">public/images/memories/</span> and list it in{' '}
-                    <span className="font-mono text-slate-300">manifest.json</span>.
-                  </p>
-                </div>
+      {/* Unobtrusive Top Caption Bar during 3D Frame Inspection (zero center viewport occlusion) */}
+      {selectedMemory && !isExiting && (
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-20 pointer-events-auto max-w-[min(560px,92vw)] animate-fade-in">
+          <div className="flex items-center justify-between gap-4 px-4 py-2.5 rounded-xl bg-slate-950/88 border border-amber-200/35 shadow-xl">
+            <div className="min-w-0">
+              <p className="font-display text-base md:text-lg font-semibold text-slate-100 truncate">
+                {selectedMemory.caption}
+              </p>
+              {selectedMemory.date && (
+                <p className="text-[11px] text-slate-400 truncate">{selectedMemory.date}</p>
               )}
             </div>
+            <button
+              onClick={() => songExperienceManager.setSelectedMemory(null)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Return to Gallery (Esc)</span>
+            </button>
           </div>
         </div>
       )}

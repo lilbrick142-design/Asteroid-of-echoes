@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ActiveExperienceState, PlayerControls, VisualQualityLevel } from '../types';
-import { Volume2, VolumeX, Disc, Move, Sparkles } from 'lucide-react';
+import { Volume2, VolumeX, Disc, Move, Sparkles, Compass, ArrowRight } from 'lucide-react';
 import { audioEngine } from '../services/audioEngine';
 import { qualitySettings } from '../services/qualitySettings';
 
@@ -11,6 +11,10 @@ interface HUDProps {
   onOpenJukebox: () => void;
   playerControls: PlayerControls;
   setPlayerControls: React.Dispatch<React.SetStateAction<PlayerControls>>;
+  locationTitle?: string;
+  hideControlsGuide?: boolean;
+  onSkipToLevel2?: () => void;
+  showSkipToLevel2?: boolean;
 }
 
 const QUALITY_ORDER: VisualQualityLevel[] = ['high', 'balanced', 'performance'];
@@ -26,6 +30,10 @@ export const HUD: React.FC<HUDProps> = ({
   activeExperience,
   onOpenJukebox,
   setPlayerControls,
+  locationTitle = 'Asteroid of Echoes',
+  hideControlsGuide = false,
+  onSkipToLevel2,
+  showSkipToLevel2 = false,
 }) => {
   const [isMuted, setIsMuted] = useState(false);
   const [showControlsGuide, setShowControlsGuide] = useState(true);
@@ -54,20 +62,35 @@ export const HUD: React.FC<HUDProps> = ({
     <div className="absolute inset-0 z-10 pointer-events-none flex flex-col justify-between p-4 md:p-6 select-none">
       {/* Top Bar */}
       <div className="flex items-start justify-between w-full gap-4">
-        <div className="bg-slate-950/88 border border-slate-700/75 rounded-xl px-4 py-3 shadow-xl pointer-events-auto max-w-xs">
-          <div className="flex items-center justify-between gap-4 text-xs text-slate-400 mb-1">
-            <span className="font-medium text-slate-200">Asteroid of Echoes</span>
-            <span className="font-mono tabular-nums text-cyan-300">
-              {collectedCount} / {totalCount}
-            </span>
+        <div className="flex flex-col items-start gap-2">
+          <div className="bg-slate-950/88 border border-slate-700/75 rounded-xl px-4 py-3 shadow-xl pointer-events-auto max-w-xs">
+            <div className="flex items-center justify-between gap-4 text-xs text-slate-400 mb-1">
+              <span className="font-medium text-slate-200">{locationTitle}</span>
+              <span className="font-mono tabular-nums text-cyan-300">
+                {collectedCount} / {totalCount}
+              </span>
+            </div>
+
+            <div className="w-48 sm:w-56 bg-slate-800 rounded-full h-1.5 overflow-hidden">
+              <div
+                className="bg-cyan-400 h-full transition-all duration-500 rounded-full"
+                style={{ width: `${(collectedCount / totalCount) * 100}%` }}
+              />
+            </div>
           </div>
 
-          <div className="w-48 sm:w-56 bg-slate-800 rounded-full h-1.5 overflow-hidden">
-            <div
-              className="bg-cyan-400 h-full transition-all duration-500 rounded-full"
-              style={{ width: `${(collectedCount / totalCount) * 100}%` }}
-            />
-          </div>
+          {showSkipToLevel2 && onSkipToLevel2 && (
+            <button
+              onClick={onSkipToLevel2}
+              id="skip-to-level2-button"
+              className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-950/90 hover:bg-emerald-950/90 border border-emerald-400/45 hover:border-emerald-300 rounded-lg text-emerald-300 hover:text-emerald-200 text-xs font-medium shadow-lg transition-colors"
+              title="Skip directly to Level 2: The Verdant Haven"
+            >
+              <Compass className="w-3.5 h-3.5" />
+              <span>Skip to Level 2</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
         {/* Top Right Actions */}
@@ -106,11 +129,11 @@ export const HUD: React.FC<HUDProps> = ({
         </div>
       </div>
 
-      {/* Subtle Controls Hint (hidden while inside a song experience to keep viewport pristine) */}
-      {showControlsGuide && !isInExperience && (
+      {/* Subtle Controls Hint (hidden while inside a song experience or first-person greenhouse) */}
+      {showControlsGuide && !isInExperience && !hideControlsGuide && (
         <div className="self-center bg-slate-950/88 border border-slate-700/75 rounded-lg px-4 py-2 text-xs text-slate-300 flex items-center gap-2.5 pointer-events-auto shadow-lg">
           <Move className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-          <span>Use WASD / Arrow Keys or click the asteroid surface to explore</span>
+          <span>Use WASD / Arrow Keys to move, drag to rotate camera, or click surface</span>
           <button
             onClick={() => setShowControlsGuide(false)}
             className="text-slate-400 hover:text-white ml-1 text-sm font-semibold px-1"
@@ -129,6 +152,7 @@ export const HUD: React.FC<HUDProps> = ({
             onPointerDown={() => setPlayerControls((prev) => ({ ...prev, forward: true }))}
             onPointerUp={() => setPlayerControls((prev) => ({ ...prev, forward: false }))}
             onPointerLeave={() => setPlayerControls((prev) => ({ ...prev, forward: false }))}
+            onPointerCancel={() => setPlayerControls((prev) => ({ ...prev, forward: false }))}
             className="bg-slate-800 active:bg-cyan-600 text-white rounded-lg flex items-center justify-center font-bold text-lg"
           >
             ↑
@@ -138,6 +162,7 @@ export const HUD: React.FC<HUDProps> = ({
             onPointerDown={() => setPlayerControls((prev) => ({ ...prev, left: true }))}
             onPointerUp={() => setPlayerControls((prev) => ({ ...prev, left: false }))}
             onPointerLeave={() => setPlayerControls((prev) => ({ ...prev, left: false }))}
+            onPointerCancel={() => setPlayerControls((prev) => ({ ...prev, left: false }))}
             className="bg-slate-800 active:bg-cyan-600 text-white rounded-lg flex items-center justify-center font-bold text-lg"
           >
             ←
@@ -146,6 +171,7 @@ export const HUD: React.FC<HUDProps> = ({
             onPointerDown={() => setPlayerControls((prev) => ({ ...prev, backward: true }))}
             onPointerUp={() => setPlayerControls((prev) => ({ ...prev, backward: false }))}
             onPointerLeave={() => setPlayerControls((prev) => ({ ...prev, backward: false }))}
+            onPointerCancel={() => setPlayerControls((prev) => ({ ...prev, backward: false }))}
             className="bg-slate-800 active:bg-cyan-600 text-white rounded-lg flex items-center justify-center font-bold text-lg"
           >
             ↓
@@ -154,6 +180,7 @@ export const HUD: React.FC<HUDProps> = ({
             onPointerDown={() => setPlayerControls((prev) => ({ ...prev, right: true }))}
             onPointerUp={() => setPlayerControls((prev) => ({ ...prev, right: false }))}
             onPointerLeave={() => setPlayerControls((prev) => ({ ...prev, right: false }))}
+            onPointerCancel={() => setPlayerControls((prev) => ({ ...prev, right: false }))}
             className="bg-slate-800 active:bg-cyan-600 text-white rounded-lg flex items-center justify-center font-bold text-lg"
           >
             →
