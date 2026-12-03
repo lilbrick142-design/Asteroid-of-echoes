@@ -238,6 +238,24 @@ export class VerdantHavenManager {
     return this.isEnteringAirlock || this.isExitingAirlock;
   }
 
+  public getRenderingMoodState(thirdPersonPos: THREE.Vector3) {
+    const inside = this.isFirstPersonMode() || this.isAirlockTransitioning();
+    const onHavenExt =
+      !inside && this.state !== 'locked' && thirdPersonPos.z < PATHWAY_END_Z;
+    return {
+      isOnHavenExterior: onHavenExt,
+      isInsideGreenhouse: inside,
+      isReadingLetter:
+        this.state === 'letter_opening' ||
+        this.state === 'letter_reading' ||
+        this.state === 'letter_closing' ||
+        this.state === 'letter_open',
+      spotlightAlpha: this.letterSpotlightAlpha,
+      memoryAlpha: this.activeMemory ? this.activeMemory.alpha : 0,
+      growLightLevel: this.env.growLightLevel,
+    };
+  }
+
   public setPointerLocked(locked: boolean) {
     this.isPointerLocked = locked;
     this.emitUiSnapshot(true);
@@ -272,7 +290,7 @@ export class VerdantHavenManager {
       this.fpPos.x - STATION_PLANT_BED_POS.x,
       this.fpPos.z - STATION_PLANT_BED_POS.z
     );
-    if (this.state === 'watering_in_progress' && distCentral < 3.4) {
+    if (this.state === 'watering_in_progress' && distCentral < 3.6) {
       return { kind: 'central' };
     }
 
@@ -487,7 +505,7 @@ export class VerdantHavenManager {
       pos.z >= PATHWAY_END_Z - 1.2;
 
     if (pos.z < PATHWAY_END_Z + 1.5 && !inPathwayCorridor) {
-      this.exterior.resolveExteriorCollision(pos);
+      this.exterior.resolveExteriorCollision(pos, this.isAirlockTransitioning());
       const meshGroundY = this.sampleMeshesGroundY(this.exterior.walkableGroundMeshes, pos.x, pos.z);
       const groundY = meshGroundY ?? this.exterior.getWalkableHeight(pos.x, pos.z) ?? HAVEN_BASE_Y;
       pos.y = groundY - GROUND_FOOT_EMBED;
@@ -813,7 +831,7 @@ export class VerdantHavenManager {
       this.fpPos.x - STATION_PLANT_BED_POS.x,
       this.fpPos.z - STATION_PLANT_BED_POS.z
     );
-    if (this.state === 'flower_interaction_available' && distBed < 3.4) {
+    if (this.state === 'flower_interaction_available' && distBed < 3.6) {
       this.closeupMode = 'flower';
       this.handsRig.setAction('touch_flower');
       this.interior.triggerHeroFlowerTouch(1);
@@ -828,7 +846,7 @@ export class VerdantHavenManager {
     // 2. Lift the exact Hero Pink Rose from Central Bed to move to Heaven's Garden
     if (
       this.state === 'replanting_available' &&
-      distBed < 3.4 &&
+      distBed < 3.6 &&
       !this.carriedSecondarySpecies &&
       !this.holdingWateringCanForFreeCare
     ) {
@@ -860,7 +878,7 @@ export class VerdantHavenManager {
     }
 
     // 4. Plant Seedlings (either Central Hero Pink Rose OR Matching Secondary Species Bed)
-    if (this.state === 'planting_available' && distBed < 3.4 && !this.carriedSecondarySpecies) {
+    if (this.state === 'planting_available' && distBed < 3.6 && !this.carriedSecondarySpecies) {
       this.audio.playPlantSoil();
       this.handsRig.setAction('plant_seedling');
       this.interior.triggerSoilPlantingAnim();
@@ -1635,12 +1653,12 @@ export class VerdantHavenManager {
 
       if (this.gardenResolutionCamTimer > 0) {
         this.gardenResolutionCamTimer = Math.max(0, this.gardenResolutionCamTimer - delta);
-        const resCamPos = new THREE.Vector3(0.45, HAVEN_BASE_Y + 1.54, -99.85);
+        const resCamPos = new THREE.Vector3(0.45, HAVEN_BASE_Y + 1.58, -103.5);
         this.camera.position.lerp(resCamPos, 1 - Math.exp(-2.8 * delta));
         _lookTarget.set(
           HEAVENS_GARDEN_MOUND_POS.x - 0.35,
-          HAVEN_BASE_Y + 1.18,
-          HEAVENS_GARDEN_MOUND_POS.z - 0.85
+          HAVEN_BASE_Y + 1.22,
+          HEAVENS_GARDEN_MOUND_POS.z - 0.95
         );
         this.camera.lookAt(_lookTarget);
         this.fpYaw = Math.atan2(
@@ -1656,9 +1674,9 @@ export class VerdantHavenManager {
         if (dirToPlayer.lengthSq() < 0.01) dirToPlayer.set(0, 0, 1);
         dirToPlayer.normalize();
         const closePos = new THREE.Vector3(
-          STATION_PLANT_BED_POS.x + dirToPlayer.x * 2.15,
+          STATION_PLANT_BED_POS.x + dirToPlayer.x * 2.45,
           HAVEN_BASE_Y + EYE_HEIGHT + 0.14,
-          STATION_PLANT_BED_POS.z + dirToPlayer.z * 2.15
+          STATION_PLANT_BED_POS.z + dirToPlayer.z * 2.45
         );
         _camGoalPos.lerp(closePos, this.closeupFocusWeight);
         this.camera.position.lerp(_camGoalPos, 1 - Math.exp(-8 * delta));
@@ -1886,7 +1904,7 @@ export class VerdantHavenManager {
     );
 
     // 1. Central Bed story actions
-    if (this.state === 'planting_available' && distBed < 3.4) {
+    if (this.state === 'planting_available' && distBed < 3.6) {
       return {
         ...empty,
         promptText: 'Plant Seedling in Soil',
@@ -1894,7 +1912,7 @@ export class VerdantHavenManager {
         promptKey: 'E',
       };
     }
-    if (this.state === 'watering_in_progress' && distBed < 3.4) {
+    if (this.state === 'watering_in_progress' && distBed < 3.6) {
       return {
         ...empty,
         promptText: this.pouringActive ? 'Pouring Water...' : 'Pour Water onto Seedling',
@@ -1903,7 +1921,7 @@ export class VerdantHavenManager {
         canHoldPour: true,
       };
     }
-    if (this.state === 'flower_interaction_available' && distBed < 3.4) {
+    if (this.state === 'flower_interaction_available' && distBed < 3.6) {
       return {
         ...empty,
         promptText: 'Inspect Bloomed Flower',
@@ -1913,7 +1931,7 @@ export class VerdantHavenManager {
     }
     if (
       this.state === 'replanting_available' &&
-      distBed < 3.4 &&
+      distBed < 3.6 &&
       !this.carriedSecondarySpecies &&
       !this.holdingWateringCanForFreeCare
     ) {

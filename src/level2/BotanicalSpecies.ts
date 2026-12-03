@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {
-  createAnimatedRoseRig,
+  createBotanicalLeafGeometry,
+  createSculptedPetalGeometry,
   RoseSharedResources,
 } from '../experiences/utils/proceduralShapes';
 import { BotanicalJournalEntry, PlantSpeciesId } from './types';
@@ -34,7 +35,7 @@ export const SPECIES_CATALOG: SpeciesMetadata[] = [
     commonName: 'Ivory Star Blossom',
     latinName: 'Camellia stellaris',
     colorHex: '#f5efe6',
-    petalColor: 0xfaf6ee,
+    petalColor: 0xf6efe2,
     leafColor: 0x2f7553,
     description:
       'Cupped porcelain-ivory petals arranged around warm golden stamens. Opens cleanly under balanced grow-lights.',
@@ -58,7 +59,7 @@ export const SPECIES_CATALOG: SpeciesMetadata[] = [
     commonName: 'Peach Sunburst',
     latinName: 'Cosmos helios',
     colorHex: '#ffbe86',
-    petalColor: 0xf7b277,
+    petalColor: 0xf5ad73,
     leafColor: 0x529b68,
     description:
       'Feathery foliage crowned by warm apricot-peach petals and a honeyed golden disc.',
@@ -71,7 +72,7 @@ export const SPECIES_CATALOG: SpeciesMetadata[] = [
     latinName: 'Calathea verdantia',
     colorHex: '#6fcf97',
     petalColor: 0x6fcf97,
-    leafColor: 0x388e60,
+    leafColor: 0x328258,
     description:
       'Broad, patterned ornamental leaves folded from deep emerald ribs, storing tiny condensation droplets along each tip.',
     careNote:
@@ -108,8 +109,62 @@ export function createInitialJournalEntries(): BotanicalJournalEntry[] {
   }));
 }
 
+function createSpeciesBladeGeometry(
+  length: number,
+  width: number,
+  arch: number,
+  taperPower = 0.65,
+  serrated = false
+): THREE.BufferGeometry {
+  const segX = 4;
+  const segY = 7;
+  const cols = segX + 1;
+  const rows = segY + 1;
+  const positions = new Float32Array(cols * rows * 3);
+  const colors = new Float32Array(cols * rows * 3);
+  const indices: number[] = [];
+
+  for (let iy = 0; iy < rows; iy++) {
+    const v = iy / segY;
+    const ser = serrated && iy > 0 && iy < segY ? (iy % 2 === 0 ? 1.09 : 0.91) : 1.0;
+    const env = Math.sin(Math.pow(v, taperPower) * Math.PI) * ser;
+    for (let ix = 0; ix < cols; ix++) {
+      const u = ix / segX;
+      const sx = (u - 0.5) * 2.0;
+      const idx = iy * cols + ix;
+      const x = sx * (width * 0.5) * env;
+      const z = v * length;
+      const midrib = Math.abs(sx) * 0.022 * Math.sin(v * Math.PI);
+      const droop = -Math.pow(v, 1.85) * arch;
+      positions[idx * 3] = x;
+      positions[idx * 3 + 1] = midrib + droop;
+      positions[idx * 3 + 2] = z;
+
+      const light = 0.72 + Math.abs(sx) * 0.18 + v * 0.12;
+      colors[idx * 3] = Math.min(1, light * 0.92);
+      colors[idx * 3 + 1] = Math.min(1, light);
+      colors[idx * 3 + 2] = Math.min(1, light * 0.88);
+    }
+  }
+  for (let iy = 0; iy < segY; iy++) {
+    for (let ix = 0; ix < segX; ix++) {
+      const a = iy * cols + ix;
+      const b = a + 1;
+      const c = (iy + 1) * cols + ix;
+      const d = c + 1;
+      indices.push(a, d, b, a, c, d);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 /**
- * Distinct 3D seedling model per species (used on the supply desk tray & inside gloved hands).
+ * Distinct sculpted 3D seedling model per species (used on the supply desk tray & inside gloved hands).
  */
 export function buildSpeciesSeedlingMesh(
   speciesId: PlantSpeciesId,
@@ -122,71 +177,307 @@ export function buildSpeciesSeedlingMesh(
   if (includePot) {
     const pot = new THREE.Mesh(
       new THREE.CylinderGeometry(0.068, 0.05, 0.11, 14),
-      new THREE.MeshStandardMaterial({ color: 0x705845, roughness: 0.88 })
+      new THREE.MeshStandardMaterial({ color: 0x6b523e, roughness: 0.88 })
     );
     pot.position.y = 0.055;
     g.add(pot);
 
     const rim = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.072, 0.07, 0.014, 14),
-      new THREE.MeshStandardMaterial({ color: meta.petalColor, roughness: 0.55 })
+      new THREE.CylinderGeometry(0.072, 0.07, 0.015, 14),
+      new THREE.MeshStandardMaterial({ color: meta.petalColor, roughness: 0.56 })
     );
     rim.position.y = 0.106;
     g.add(rim);
 
     const soil = new THREE.Mesh(
       new THREE.CylinderGeometry(0.062, 0.062, 0.012, 12),
-      new THREE.MeshStandardMaterial({ color: 0x322217, roughness: 0.96 })
+      new THREE.MeshStandardMaterial({ color: 0x2d1e14, roughness: 0.96 })
     );
     soil.position.y = 0.105;
     g.add(soil);
   }
 
   const baseY = includePot ? 0.11 : 0.0;
-  const stemMat = new THREE.MeshStandardMaterial({ color: 0x40916c, roughness: 0.58 });
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0x3b865f, roughness: 0.62 });
   const leafMat = new THREE.MeshStandardMaterial({
     color: meta.leafColor,
     roughness: 0.46,
+    vertexColors: true,
     side: THREE.DoubleSide,
   });
 
-  const stemH = speciesId === 'lavender_bell' ? 0.17 : speciesId === 'leafy_ornamental' ? 0.1 : 0.14;
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.011, stemH, 8), stemMat);
+  const stemH = speciesId === 'lavender_bell' ? 0.16 : speciesId === 'leafy_ornamental' ? 0.08 : 0.13;
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.01, stemH, 8), stemMat);
   stem.position.y = baseY + stemH * 0.5;
   g.add(stem);
 
+  const leafGeo =
+    speciesId === 'peach_golden'
+      ? createSpeciesBladeGeometry(0.095, 0.028, 0.02, 0.55, false)
+      : speciesId === 'leafy_ornamental'
+        ? createSpeciesBladeGeometry(0.11, 0.068, 0.026, 0.72, false)
+        : createSpeciesBladeGeometry(0.085, 0.048, 0.018, 0.7, speciesId === 'pink_rose');
+
   const leafCount = speciesId === 'leafy_ornamental' ? 5 : speciesId === 'peach_golden' ? 6 : 4;
   for (let i = 0; i < leafCount; i++) {
-    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), leafMat);
-    if (speciesId === 'peach_golden') {
-      leaf.scale.set(1.5, 0.16, 0.36);
-    } else if (speciesId === 'leafy_ornamental') {
-      leaf.scale.set(1.45, 0.18, 0.95);
-    } else {
-      leaf.scale.set(1.22, 0.22, 0.72);
-    }
-    const a = (i / leafCount) * Math.PI * 2 + 0.3;
-    leaf.position.set(
-      Math.cos(a) * 0.04,
-      baseY + stemH * 0.75 + (i % 2) * 0.02,
-      Math.sin(a) * 0.04
-    );
-    leaf.rotation.set(0.28, -a, 0.15);
-    g.add(leaf);
+    const lp = new THREE.Group();
+    const a = (i / leafCount) * Math.PI * 2 + 0.35;
+    lp.position.set(0, baseY + stemH * (0.45 + (i % 2) * 0.3), 0);
+    lp.rotation.set(-0.32 - (i % 2) * 0.12, a, 0);
+    const leaf = new THREE.Mesh(leafGeo, leafMat);
+    lp.add(leaf);
+    g.add(lp);
   }
 
-  // Tiny emerging species-tinted bud tip so the player distinguishes varieties at a glance
   if (speciesId !== 'leafy_ornamental') {
     const bud = new THREE.Mesh(
-      new THREE.SphereGeometry(0.016, 8, 8),
-      new THREE.MeshStandardMaterial({ color: meta.petalColor, roughness: 0.45 })
+      new THREE.SphereGeometry(0.015, 8, 8),
+      new THREE.MeshStandardMaterial({ color: meta.petalColor, roughness: 0.46 })
     );
-    bud.scale.set(0.85, 1.25, 0.85);
+    bud.scale.set(0.85, 1.3, 0.85);
     bud.position.y = baseY + stemH + 0.012;
     g.add(bud);
   }
 
   return g;
+}
+
+export interface Level2HeroRoseRig {
+  root: THREE.Group;
+  petalMeshes: THREE.Mesh[];
+  setBloomProgress: (progress: number) => void;
+}
+
+/**
+ * Bespoke Level 2 Hero Blush Rose ("Rosa caelestis") with organic curved stem,
+ * sculpted thorns, compound serrated rose leaves with petioles, swelling green 5-sepal calyx,
+ * and 24 velvety spooned petals opening seamlessly from seedling sprout -> bud -> full bloom
+ * with ZERO abrupt mesh swaps.
+ */
+export function createLevel2HeroRoseRig(roseShared: RoseSharedResources): Level2HeroRoseRig {
+  const root = new THREE.Group();
+
+  // Stage 1 Cotyledons (visible at 0..0.38, gracefully tuck into base moss as taller stem rises)
+  const cotyledonGroup = new THREE.Group();
+  const cotLeafGeo = createSpeciesBladeGeometry(0.075, 0.046, 0.016, 0.65, false);
+  const cotMat = new THREE.MeshStandardMaterial({
+    color: 0x4ca36d,
+    roughness: 0.52,
+    vertexColors: true,
+    side: THREE.DoubleSide,
+  });
+  [-1, 1].forEach((side) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(0, 0.04, 0);
+    pivot.rotation.set(-0.42, side > 0 ? 0.3 : Math.PI + 0.3, 0);
+    pivot.add(new THREE.Mesh(cotLeafGeo, cotMat));
+    cotyledonGroup.add(pivot);
+  });
+  root.add(cotyledonGroup);
+
+  // Curved primary rose cane
+  const stemHeight = 0.94;
+  const stemCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0.045, stemHeight * 0.32, 0.025),
+    new THREE.Vector3(-0.032, stemHeight * 0.68, 0.055),
+    new THREE.Vector3(0.015, stemHeight, 0.01),
+  ]);
+  const stemGroup = new THREE.Group();
+  const stemGeo = new THREE.TubeGeometry(stemCurve, 16, 0.023, 8, false);
+  const stemMesh = new THREE.Mesh(stemGeo, roseShared.stemMat);
+  stemGroup.add(stemMesh);
+
+  // Sculpted rose thorns along stem
+  const thornGeo = new THREE.ConeGeometry(0.01, 0.036, 5);
+  const thornMat = new THREE.MeshStandardMaterial({ color: 0x4c6844, roughness: 0.64 });
+  [0.24, 0.42, 0.58, 0.74].forEach((tVal, i) => {
+    const pt = stemCurve.getPoint(tVal);
+    const thorn = new THREE.Mesh(thornGeo, thornMat);
+    const ang = i * 2.1 + 0.5;
+    thorn.position.set(pt.x + Math.cos(ang) * 0.02, pt.y, pt.z + Math.sin(ang) * 0.02);
+    thorn.rotation.set(0, ang, -1.25);
+    stemGroup.add(thorn);
+  });
+
+  // Compound 3-leaflet serrated rose foliage along stem
+  const leafMat = new THREE.MeshStandardMaterial({
+    color: 0x2f754d,
+    roughness: 0.46,
+    vertexColors: true,
+    side: THREE.DoubleSide,
+  });
+  const compoundBladeGeo = createBotanicalLeafGeometry(0.28, 0.16);
+  const sideBladeGeo = createBotanicalLeafGeometry(0.18, 0.11);
+
+  interface LeafSlot {
+    pivot: THREE.Group;
+    openRotX: number;
+    openRotZ: number;
+    startT: number;
+  }
+  const leafSlots: LeafSlot[] = [];
+  const leafHeights = [0.22, 0.44, 0.64, 0.79];
+  leafHeights.forEach((tVal, idx) => {
+    const pt = stemCurve.getPoint(tVal);
+    const pivot = new THREE.Group();
+    pivot.position.copy(pt);
+    pivot.rotation.y = idx * 2.25 + 0.4;
+
+    const petiole = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.007, 0.09, 6), roseShared.stemMat);
+    petiole.rotation.x = Math.PI * 0.42;
+    petiole.position.set(0, 0.01, 0.045);
+    pivot.add(petiole);
+
+    const terminalLeaf = new THREE.Mesh(compoundBladeGeo, leafMat);
+    terminalLeaf.position.set(0, 0.02, 0.085);
+    pivot.add(terminalLeaf);
+
+    [-1, 1].forEach((side) => {
+      const lateral = new THREE.Mesh(sideBladeGeo, leafMat);
+      lateral.position.set(side * 0.02, 0.015, 0.055);
+      lateral.rotation.y = side * 0.95;
+      pivot.add(lateral);
+    });
+
+    stemGroup.add(pivot);
+    leafSlots.push({
+      pivot,
+      openRotX: 0.28 + idx * 0.06,
+      openRotZ: idx % 2 === 0 ? 0.14 : -0.14,
+      startT: 0.12 + idx * 0.09,
+    });
+  });
+
+  root.add(stemGroup);
+
+  // Bloom assembly mounted at stem tip
+  const tipPos = stemCurve.getPoint(1);
+  const bloomGroup = new THREE.Group();
+  bloomGroup.position.copy(tipPos);
+  root.add(bloomGroup);
+
+  const receptacle = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), roseShared.calyxMat);
+  receptacle.scale.set(1, 1.25, 1);
+  receptacle.position.y = -0.025;
+  bloomGroup.add(receptacle);
+
+  // 5 Individual opening green sepals
+  const sepalGeo = createSpeciesBladeGeometry(0.14, 0.055, 0.04, 0.55, false);
+  const sepals: THREE.Group[] = [];
+  for (let s = 0; s < 5; s++) {
+    const sp = new THREE.Group();
+    sp.rotation.y = (s / 5) * Math.PI * 2;
+    const sMesh = new THREE.Mesh(sepalGeo, roseShared.calyxMat);
+    sMesh.position.set(0, -0.01, 0.032);
+    sMesh.rotation.x = -Math.PI * 0.45;
+    sp.add(sMesh);
+    bloomGroup.add(sp);
+    sepals.push(sp);
+  }
+
+  const petalMat = roseShared.varietyMats[1]; // Champagne Blush Tea Rose
+  const petalGeoInner = createSculptedPetalGeometry(0.22, 0.31, 0.13, 0.03);
+  const petalGeoOuter = createSculptedPetalGeometry(0.36, 0.44, 0.15, 0.12);
+
+  const innerBud = new THREE.Mesh(roseShared.budGeo, petalMat);
+  innerBud.position.y = 0.11;
+  bloomGroup.add(innerBud);
+
+  const stamenCrown = new THREE.Mesh(roseShared.stamenGeo, roseShared.stamenMat);
+  stamenCrown.position.y = 0.2;
+  bloomGroup.add(stamenCrown);
+
+  const petalMeshes: THREE.Mesh[] = [];
+  const petalSlots: {
+    pivot: THREE.Group;
+    closedTilt: number;
+    openTilt: number;
+    tierNorm: number;
+  }[] = [];
+
+  const goldenAngle = 2.39996323;
+  const totalPetals = 24;
+  for (let i = 0; i < totalPetals; i++) {
+    const tierNorm = i / (totalPetals - 1);
+    const angle = i * goldenAngle + 0.35;
+
+    const radialAnchor = new THREE.Group();
+    radialAnchor.rotation.y = angle;
+
+    const tiltPivot = new THREE.Group();
+    tiltPivot.position.set(0, 0.018 + tierNorm * 0.014, 0.028 + tierNorm * 0.095);
+    radialAnchor.add(tiltPivot);
+
+    const petalMesh = new THREE.Mesh(
+      tierNorm < 0.4 ? petalGeoInner : petalGeoOuter,
+      petalMat
+    );
+    const baseScale = 0.58 + tierNorm * 0.56;
+    petalMesh.scale.setScalar(baseScale);
+    petalMesh.rotation.z = (i % 2 === 0 ? 1 : -1) * 0.06;
+    tiltPivot.add(petalMesh);
+    bloomGroup.add(radialAnchor);
+
+    petalMeshes.push(petalMesh);
+    petalSlots.push({
+      pivot: tiltPivot,
+      closedTilt: 0.04 + tierNorm * 0.11,
+      openTilt: 0.24 + Math.pow(tierNorm, 0.85) * 1.02,
+      tierNorm,
+    });
+  }
+
+  const setBloomProgress = (progress: number) => {
+    const p = THREE.MathUtils.clamp(progress, 0, 1);
+
+    // Cotyledons emerge right from p=0.01 so seedling is alive immediately on planting
+    const cotGrow = THREE.MathUtils.smoothstep(p, 0.0, 0.14);
+    const cotScale = 0.45 + cotGrow * 0.55;
+    cotyledonGroup.scale.setScalar(cotScale);
+
+    // Stem elongates smoothly from 0.12m sprout up to full 0.94m cane
+    const stemGrow = THREE.MathUtils.lerp(0.14, 1.0, THREE.MathUtils.smoothstep(p, 0.02, 0.62));
+    stemGroup.scale.set(THREE.MathUtils.lerp(0.32, 1.0, stemGrow), stemGrow, THREE.MathUtils.lerp(0.32, 1.0, stemGrow));
+    bloomGroup.position.set(tipPos.x * stemGrow, tipPos.y * stemGrow, tipPos.z * stemGrow);
+
+    // Serrated rose leaves unfold progressively along the rising stem
+    for (let i = 0; i < leafSlots.length; i++) {
+      const ls = leafSlots[i];
+      const lUnfurl = THREE.MathUtils.smoothstep(p, ls.startT, ls.startT + 0.34);
+      ls.pivot.scale.setScalar(Math.max(0.001, lUnfurl));
+      ls.pivot.rotation.x = THREE.MathUtils.lerp(-1.25, ls.openRotX, lUnfurl);
+      ls.pivot.rotation.z = ls.openRotZ * lUnfurl;
+    }
+
+    // Swelling bud & parting sepals (p = 0.22..0.75)
+    const budGrow = THREE.MathUtils.smoothstep(p, 0.16, 0.66);
+    bloomGroup.scale.setScalar(THREE.MathUtils.lerp(0.16, 1.0, budGrow));
+
+    const sepalOpen = THREE.MathUtils.smoothstep(p, 0.48, 0.86);
+    for (let s = 0; s < sepals.length; s++) {
+      sepals[s].rotation.x = THREE.MathUtils.lerp(0.1, 1.05, sepalOpen);
+    }
+
+    // 24 petals peel open gracefully outer-to-inner (p = 0.48..1.0)
+    for (let i = 0; i < petalSlots.length; i++) {
+      const slot = petalSlots[i];
+      const startOpen = 0.46 + (1.0 - slot.tierNorm) * 0.26;
+      const openT = THREE.MathUtils.smoothstep(p, startOpen, Math.min(1.0, startOpen + 0.32));
+      slot.pivot.rotation.x = THREE.MathUtils.lerp(slot.closedTilt, slot.openTilt, openT);
+    }
+
+    const stamenT = THREE.MathUtils.smoothstep(p, 0.74, 1.0);
+    stamenCrown.scale.setScalar(Math.max(0.001, stamenT));
+  };
+
+  setBloomProgress(0.02);
+
+  return {
+    root,
+    petalMeshes,
+    setBloomProgress,
+  };
 }
 
 export interface LivingPlantRig {
@@ -198,8 +489,8 @@ export interface LivingPlantRig {
 }
 
 /**
- * Distinct mature procedural 3D rigs for each botanical species, with staged growth
- * and gentle living touch/droplet/airflow response.
+ * Distinct mature procedural 3D rigs for all 5 botanical species, with sculpted 3D leaves,
+ * multi-stage continuous growth curves, and gentle living touch/droplet/airflow physics.
  */
 export function createSpeciesPlantRig(
   speciesId: PlantSpeciesId,
@@ -210,7 +501,6 @@ export function createSpeciesPlantRig(
   const foliagePivot = new THREE.Group();
   root.add(foliagePivot);
 
-  // Small physical water droplet released when leaves are touched
   const dropMesh = new THREE.Mesh(
     new THREE.SphereGeometry(0.014, 6, 6),
     new THREE.MeshPhysicalMaterial({
@@ -227,17 +517,15 @@ export function createSpeciesPlantRig(
   let dropVelY = 0;
   let touchVel = 0;
   let touchAngle = 0;
-  let growth = 0;
 
   if (speciesId === 'pink_rose') {
-    const rose = createAnimatedRoseRig(roseShared, 1, 1.0, 0.45);
+    const rose = createLevel2HeroRoseRig(roseShared);
     foliagePivot.add(rose.root);
     return {
       root,
       speciesId,
       setGrowthProgress: (p: number) => {
-        growth = THREE.MathUtils.clamp(p, 0, 1);
-        rose.setBloomProgress(growth);
+        rose.setBloomProgress(p);
       },
       triggerTouch: (dir = 1) => {
         touchVel = dir * 0.42;
@@ -265,15 +553,16 @@ export function createSpeciesPlantRig(
     };
   }
 
-  const stemMat = new THREE.MeshStandardMaterial({ color: 0x3c8a5e, roughness: 0.56 });
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0x3b845b, roughness: 0.58 });
   const leafMat = new THREE.MeshStandardMaterial({
     color: meta.leafColor,
     roughness: 0.44,
+    vertexColors: true,
     side: THREE.DoubleSide,
   });
   const petalMat = new THREE.MeshStandardMaterial({
     color: meta.petalColor,
-    roughness: 0.42,
+    roughness: 0.4,
     side: THREE.DoubleSide,
   });
 
@@ -282,164 +571,198 @@ export function createSpeciesPlantRig(
   const bloomGroup = new THREE.Group();
   foliagePivot.add(stemGroup, leavesGroup, bloomGroup);
 
-  const leafPivots: THREE.Group[] = [];
-  const petalPivots: THREE.Group[] = [];
+  const leafPivots: { pivot: THREE.Group; openPitch: number; delay: number }[] = [];
+  const petalPivots: { pivot: THREE.Group; closedPitch: number; openPitch: number }[] = [];
+  let tipTargetY = 0.54;
+  let tipTargetX = 0;
+  let tipTargetZ = 0;
 
   if (speciesId === 'ivory_blossom') {
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.022, 0.52, 10), stemMat);
-    stem.position.y = 0.26;
-    stem.rotation.z = 0.06;
-    stemGroup.add(stem);
+    tipTargetY = 0.54;
+    tipTargetX = -0.025;
+    const stemCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0.015, 0.22, 0.01),
+      new THREE.Vector3(tipTargetX, tipTargetY, 0),
+    ]);
+    stemGroup.add(new THREE.Mesh(new THREE.TubeGeometry(stemCurve, 12, 0.018, 8, false), stemMat));
 
+    const camelliaLeafGeo = createSpeciesBladeGeometry(0.18, 0.1, 0.045, 0.72, false);
     for (let i = 0; i < 6; i++) {
       const lp = new THREE.Group();
-      const a = (i / 6) * Math.PI * 2;
-      lp.position.set(0, 0.14 + (i % 3) * 0.1, 0);
-      lp.rotation.y = a;
-      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), leafMat);
-      leaf.scale.set(1.35, 0.16, 0.72);
-      leaf.position.set(0.11, 0.01, 0);
-      leaf.rotation.z = -0.22;
-      lp.add(leaf);
+      const pt = stemCurve.getPoint(0.26 + (i % 3) * 0.22);
+      lp.position.copy(pt);
+      lp.rotation.y = (i / 6) * Math.PI * 2 + 0.35;
+      lp.add(new THREE.Mesh(camelliaLeafGeo, leafMat));
       leavesGroup.add(lp);
-      leafPivots.push(lp);
+      leafPivots.push({ pivot: lp, openPitch: -0.34, delay: 0.1 + (i % 3) * 0.1 });
     }
 
-    bloomGroup.position.set(-0.02, 0.52, 0);
+    bloomGroup.position.set(tipTargetX, tipTargetY, 0);
     const center = new THREE.Mesh(
-      new THREE.SphereGeometry(0.045, 12, 10),
-      new THREE.MeshStandardMaterial({ color: 0xf4c95d, roughness: 0.5 })
+      new THREE.SphereGeometry(0.044, 12, 10),
+      new THREE.MeshStandardMaterial({ color: 0xf4c95d, roughness: 0.48 })
     );
     bloomGroup.add(center);
 
+    const cupPetalGeo = createSculptedPetalGeometry(0.12, 0.16, 0.06, 0.03);
     for (let ring = 0; ring < 2; ring++) {
       const count = ring === 0 ? 6 : 8;
       for (let i = 0; i < count; i++) {
+        const anchor = new THREE.Group();
+        anchor.rotation.y = (i / count) * Math.PI * 2 + ring * 0.38;
         const pp = new THREE.Group();
-        pp.rotation.y = (i / count) * Math.PI * 2 + ring * 0.35;
-        const p = new THREE.Mesh(
-          new THREE.SphereGeometry(ring === 0 ? 0.075 : 0.095, 10, 8),
-          petalMat
-        );
-        p.scale.set(0.95, 0.14, 1.35);
-        p.position.set(0, 0.01, 0.08 + ring * 0.045);
-        p.rotation.x = ring === 0 ? -0.55 : -0.35;
-        pp.add(p);
-        bloomGroup.add(pp);
-        petalPivots.push(pp);
+        pp.position.set(0, 0.01, 0.025 + ring * 0.018);
+        const pMesh = new THREE.Mesh(cupPetalGeo, petalMat);
+        pMesh.scale.setScalar(ring === 0 ? 0.76 : 0.96);
+        pp.add(pMesh);
+        anchor.add(pp);
+        bloomGroup.add(anchor);
+        petalPivots.push({
+          pivot: pp,
+          closedPitch: 0.12 + ring * 0.08,
+          openPitch: ring === 0 ? 0.48 : 0.98,
+        });
       }
     }
   } else if (speciesId === 'lavender_bell') {
     const curve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0, 0, 0),
       new THREE.Vector3(0.02, 0.25, 0),
-      new THREE.Vector3(0.07, 0.52, 0.02),
-      new THREE.Vector3(0.13, 0.68, 0.03),
+      new THREE.Vector3(0.075, 0.52, 0.02),
+      new THREE.Vector3(0.14, 0.68, 0.03),
     ]);
+    tipTargetY = 0;
     stemGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.013, 8, false), stemMat));
 
+    const bellLeafGeo = createSpeciesBladeGeometry(0.2, 0.062, 0.05, 0.6, false);
     for (let i = 0; i < 6; i++) {
       const lp = new THREE.Group();
-      lp.position.set(0, 0.08 + (i % 3) * 0.08, 0);
+      lp.position.set(0, 0.06 + (i % 3) * 0.065, 0);
       lp.rotation.y = (i / 6) * Math.PI * 2;
-      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.22, 5), leafMat);
-      leaf.rotation.z = -1.15;
-      leaf.position.set(0.1, 0.02, 0);
-      lp.add(leaf);
+      lp.add(new THREE.Mesh(bellLeafGeo, leafMat));
       leavesGroup.add(lp);
-      leafPivots.push(lp);
+      leafPivots.push({ pivot: lp, openPitch: -0.45, delay: 0.08 + (i % 3) * 0.08 });
     }
 
     for (let i = 0; i < 6; i++) {
-      const t = 0.45 + (i / 5) * 0.52;
+      const t = 0.46 + (i / 5) * 0.5;
       const pt = curve.getPoint(t);
       const pp = new THREE.Group();
       pp.position.copy(pt);
-      const bell = new THREE.Mesh(new THREE.ConeGeometry(0.046, 0.085, 8, 1, true), petalMat);
-      bell.position.set((i % 2 === 0 ? 1 : -1) * 0.035, -0.04, (i % 3 - 1) * 0.025);
-      bell.rotation.z = i % 2 === 0 ? -0.32 : 0.32;
+      const bell = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.09, 9, 1, true), petalMat);
+      bell.position.set((i % 2 === 0 ? 1 : -1) * 0.035, -0.042, (i % 3 - 1) * 0.025);
+      bell.rotation.z = i % 2 === 0 ? -0.3 : 0.3;
       pp.add(bell);
       bloomGroup.add(pp);
-      petalPivots.push(pp);
+      petalPivots.push({ pivot: pp, closedPitch: -0.5, openPitch: 0.0 });
     }
   } else if (speciesId === 'peach_golden') {
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.019, 0.58, 10), stemMat);
-    stem.position.y = 0.29;
-    stemGroup.add(stem);
+    tipTargetY = 0.6;
+    const stemCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(-0.018, 0.3, 0.01),
+      new THREE.Vector3(0, tipTargetY, 0),
+    ]);
+    stemGroup.add(new THREE.Mesh(new THREE.TubeGeometry(stemCurve, 12, 0.014, 8, false), stemMat));
 
-    for (let i = 0; i < 7; i++) {
+    const cosmosLeafGeo = createSpeciesBladeGeometry(0.21, 0.045, 0.055, 0.52, false);
+    for (let i = 0; i < 8; i++) {
       const lp = new THREE.Group();
-      lp.position.set(0, 0.12 + (i % 4) * 0.08, 0);
-      lp.rotation.y = (i / 7) * Math.PI * 2;
-      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.22, 5), leafMat);
-      leaf.rotation.z = -1.05;
-      leaf.position.set(0.1, 0.02, 0);
-      lp.add(leaf);
+      lp.position.copy(stemCurve.getPoint(0.18 + (i % 4) * 0.16));
+      lp.rotation.y = (i / 8) * Math.PI * 2;
+      lp.add(new THREE.Mesh(cosmosLeafGeo, leafMat));
       leavesGroup.add(lp);
-      leafPivots.push(lp);
+      leafPivots.push({ pivot: lp, openPitch: -0.35, delay: 0.08 + (i % 4) * 0.07 });
     }
 
-    bloomGroup.position.set(0, 0.58, 0);
+    bloomGroup.position.set(0, tipTargetY, 0);
     const disc = new THREE.Mesh(
-      new THREE.SphereGeometry(0.055, 12, 10),
-      new THREE.MeshStandardMaterial({ color: 0xe09f3e, roughness: 0.6 })
+      new THREE.SphereGeometry(0.056, 12, 10),
+      new THREE.MeshStandardMaterial({ color: 0xe09f3e, roughness: 0.56 })
     );
-    disc.scale.set(1, 0.55, 1);
+    disc.scale.set(1, 0.52, 1);
     bloomGroup.add(disc);
 
+    const rayGeo = createSculptedPetalGeometry(0.075, 0.16, 0.022, 0.04);
     for (let i = 0; i < 10; i++) {
+      const anchor = new THREE.Group();
+      anchor.rotation.y = (i / 10) * Math.PI * 2;
       const pp = new THREE.Group();
-      pp.rotation.y = (i / 10) * Math.PI * 2;
-      const ray = new THREE.Mesh(new THREE.SphereGeometry(0.072, 8, 6), petalMat);
-      ray.scale.set(0.62, 0.14, 1.45);
-      ray.position.set(0, 0.01, 0.11);
-      ray.rotation.x = -0.18;
+      pp.position.set(0, 0.008, 0.032);
+      const ray = new THREE.Mesh(rayGeo, petalMat);
       pp.add(ray);
-      bloomGroup.add(pp);
-      petalPivots.push(pp);
+      anchor.add(pp);
+      bloomGroup.add(anchor);
+      petalPivots.push({ pivot: pp, closedPitch: 0.16, openPitch: 1.25 });
     }
   } else {
-    // Leafy ornamental rosette (broad patterned leaves, no tall flower)
+    // Velvet Leaf Rosette (Calathea verdantia): broad sculpted veined leaves radiating gracefully
+    tipTargetY = 0;
+    const calatheaLeafGeo = createSpeciesBladeGeometry(0.29, 0.16, 0.08, 0.74, false);
+    const midribMat = new THREE.MeshStandardMaterial({ color: 0xa4dfad, roughness: 0.42 });
+
     for (let i = 0; i < 9; i++) {
       const lp = new THREE.Group();
       const tier = i < 4 ? 0 : 1;
-      lp.rotation.y = (i / (tier === 0 ? 4 : 5)) * Math.PI * 2 + tier * 0.4;
+      lp.rotation.y = (i / (tier === 0 ? 4 : 5)) * Math.PI * 2 + tier * 0.42;
+
       const petiole = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.008, 0.012, 0.28 - tier * 0.06, 6),
+        new THREE.CylinderGeometry(0.008, 0.012, 0.24 - tier * 0.05, 6),
         stemMat
       );
-      petiole.position.set(0.06, 0.14, 0);
-      petiole.rotation.z = -0.35 - tier * 0.2;
+      petiole.position.set(0, 0.11 - tier * 0.02, 0.055);
+      petiole.rotation.x = 0.45 + tier * 0.16;
       lp.add(petiole);
 
-      const blade = new THREE.Mesh(new THREE.SphereGeometry(0.125 - tier * 0.02, 10, 8), leafMat);
-      blade.scale.set(1.55, 0.14, 0.92);
-      blade.position.set(0.18, 0.26 - tier * 0.06, 0);
-      blade.rotation.z = -0.25 - tier * 0.18;
-      lp.add(blade);
+      const bladePivot = new THREE.Group();
+      bladePivot.position.set(0, 0.21 - tier * 0.04, 0.1);
+      const blade = new THREE.Mesh(calatheaLeafGeo, leafMat);
+      blade.scale.setScalar(tier === 0 ? 1.0 : 0.78);
+      bladePivot.add(blade);
 
+      const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.005, 0.2, 5), midribMat);
+      rib.rotation.x = Math.PI / 2;
+      rib.position.set(0, 0.006, 0.1);
+      bladePivot.add(rib);
+
+      lp.add(bladePivot);
       leavesGroup.add(lp);
-      leafPivots.push(lp);
+      leafPivots.push({ pivot: lp, openPitch: tier === 0 ? 0.18 : -0.15, delay: 0.05 + tier * 0.18 });
     }
   }
 
   const setGrowthProgress = (p: number) => {
-    growth = THREE.MathUtils.clamp(p, 0, 1);
-    const stemT = THREE.MathUtils.clamp(growth * 1.6, 0.15, 1);
-    const leafT = THREE.MathUtils.smoothstep(growth, 0.12, 0.65);
-    const bloomT = THREE.MathUtils.smoothstep(growth, 0.45, 1.0);
+    const g = THREE.MathUtils.clamp(p, 0, 1);
+    const stemT = THREE.MathUtils.lerp(0.18, 1.0, THREE.MathUtils.smoothstep(g, 0.0, 0.58));
+    stemGroup.scale.set(THREE.MathUtils.lerp(0.35, 1.0, stemT), stemT, THREE.MathUtils.lerp(0.35, 1.0, stemT));
 
-    stemGroup.scale.set(1, stemT, 1);
-    leavesGroup.scale.setScalar(0.25 + leafT * 0.75);
-    bloomGroup.visible = bloomT > 0.02;
-    bloomGroup.scale.setScalar(Math.max(0.01, bloomT));
+    for (let i = 0; i < leafPivots.length; i++) {
+      const lp = leafPivots[i];
+      const unfurl = THREE.MathUtils.smoothstep(g, lp.delay, Math.min(1, lp.delay + 0.42));
+      lp.pivot.scale.setScalar(0.18 + 0.82 * unfurl);
+      lp.pivot.rotation.x = THREE.MathUtils.lerp(-1.1, lp.openPitch, unfurl);
+    }
 
-    petalPivots.forEach((pp, i) => {
-      pp.rotation.x = (1 - bloomT) * 0.55 * (i % 2 === 0 ? 1 : -0.6);
-    });
+    if (tipTargetY > 0) {
+      bloomGroup.position.set(tipTargetX * stemT, tipTargetY * stemT, tipTargetZ * stemT);
+    }
+
+    const budAppear = THREE.MathUtils.smoothstep(g, 0.28, 0.72);
+    bloomGroup.visible = g > 0.05 && speciesId !== 'leafy_ornamental';
+    bloomGroup.scale.setScalar(0.12 + 0.88 * budAppear);
+
+    for (let i = 0; i < petalPivots.length; i++) {
+      const pp = petalPivots[i];
+      const openT = THREE.MathUtils.smoothstep(g, 0.54, 1.0);
+      pp.pivot.rotation.x = THREE.MathUtils.lerp(pp.closedPitch, pp.openPitch, openT);
+      if (speciesId === 'lavender_bell') {
+        pp.pivot.scale.setScalar(0.35 + 0.65 * openT);
+      }
+    }
   };
 
-  setGrowthProgress(0.05);
+  setGrowthProgress(0.06);
 
   return {
     root,
@@ -460,7 +783,7 @@ export function createSpeciesPlantRig(
       foliagePivot.rotation.z =
         touchAngle + Math.sin(elapsed * 1.35) * (0.02 + wind * 0.03);
       leafPivots.forEach((lp, idx) => {
-        lp.rotation.z = Math.sin(elapsed * 1.7 + idx) * (0.025 + wind * 0.035);
+        lp.pivot.rotation.z = Math.sin(elapsed * 1.7 + idx) * (0.025 + wind * 0.035);
       });
 
       if (dropLife > 0) {

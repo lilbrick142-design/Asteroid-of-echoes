@@ -6,19 +6,23 @@ const _toPlayer = new THREE.Vector3();
 const _toTarget = new THREE.Vector3();
 
 /**
- * Compact, realistic autonomous botanical maintenance rover inside The Verdant Haven.
- * Moves quietly between planting beds, inspects leaves, turns toward the player when
- * approached, and displays calm diagnostic messages without blocking gameplay.
+ * Autonomous 6-wheel botanical maintenance rover inside The Verdant Haven.
+ * Features rocker-bogie wheel suspension, dual multi-joint manipulator arms,
+ * optical gimbal mast, diagnostic display, and smooth obstacle-free patrolling
+ * around the expanded greenhouse beds and Heaven's Garden.
  */
 export class GreenhouseRobot {
   public readonly rootGroup = new THREE.Group();
-  public readonly position = new THREE.Vector3(-2.6, 0, -87.4);
+  public readonly position = new THREE.Vector3(-3.3, 0, -86.4);
 
   private readonly headGroup = new THREE.Group();
   private readonly armLeft = new THREE.Group();
   private readonly armRight = new THREE.Group();
+  private readonly forearmLeft = new THREE.Group();
+  private readonly forearmRight = new THREE.Group();
   private readonly wheels: THREE.Mesh[] = [];
   private readonly statusLedMat: THREE.MeshStandardMaterial;
+  private readonly scannerLensMat: THREE.MeshStandardMaterial;
 
   private readonly screenCanvas: HTMLCanvasElement;
   private readonly screenCtx: CanvasRenderingContext2D;
@@ -36,73 +40,109 @@ export class GreenhouseRobot {
 
   constructor(floorY: number) {
     this.rootGroup.name = 'greenhouse_maintenance_robot';
-    this.position.set(-2.8, floorY, -87.2);
+    this.position.set(-3.3, floorY, -86.4);
     this.rootGroup.position.copy(this.position);
 
     this.baseWaypoints = [
-      new THREE.Vector3(-2.8, floorY, -87.2),
-      new THREE.Vector3(-3.3, floorY, -91.8),
-      new THREE.Vector3(2.4, floorY, -93.2),
-      new THREE.Vector3(3.1, floorY, -87.6),
+      new THREE.Vector3(-3.3, floorY, -86.4),
+      new THREE.Vector3(-3.8, floorY, -90.8),
+      new THREE.Vector3(-3.2, floorY, -95.4),
+      new THREE.Vector3(3.2, floorY, -95.4),
+      new THREE.Vector3(3.8, floorY, -90.8),
+      new THREE.Vector3(3.3, floorY, -86.4),
     ];
     this.gardenWaypoints = [
       ...this.baseWaypoints,
-      new THREE.Vector3(-0.35, floorY, -99.2),
-      new THREE.Vector3(1.45, floorY, -101.3),
+      new THREE.Vector3(2.2, floorY, -99.8),
+      new THREE.Vector3(-2.1, floorY, -101.4),
     ];
 
     const whiteMat = new THREE.MeshStandardMaterial({
-      color: 0xe6ebf0,
+      color: 0xe2e7ec,
       roughness: 0.44,
-      metalness: 0.14,
+      metalness: 0.16,
+    });
+    const sageTrimMat = new THREE.MeshStandardMaterial({
+      color: 0x5c8b76,
+      roughness: 0.48,
+      metalness: 0.22,
     });
     const metalMat = new THREE.MeshStandardMaterial({
-      color: 0x4b5666,
+      color: 0x454f5e,
       roughness: 0.34,
-      metalness: 0.74,
+      metalness: 0.76,
     });
     const rubberMat = new THREE.MeshStandardMaterial({
-      color: 0x1e242b,
+      color: 0x1d232a,
       roughness: 0.88,
       metalness: 0.05,
     });
     this.statusLedMat = new THREE.MeshStandardMaterial({
-      color: 0x62d9a8,
+      color: 0x58cf9e,
       emissive: 0x3ec986,
-      emissiveIntensity: 0.85,
+      emissiveIntensity: 0.78,
       roughness: 0.25,
     });
+    this.scannerLensMat = new THREE.MeshStandardMaterial({
+      color: 0x264b5c,
+      emissive: 0x4cc9c9,
+      emissiveIntensity: 0.4,
+      roughness: 0.18,
+      metalness: 0.72,
+    });
 
-    // Lower titanium wheel bogie chassis
-    const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.1, 0.52), metalMat);
-    chassis.position.y = 0.12;
+    // Lower titanium wheel bogie chassis + rocker struts
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.1, 0.56), metalMat);
+    chassis.position.y = 0.13;
     this.rootGroup.add(chassis);
 
-    const wheelGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.055, 14);
+    const sideBarGeo = new THREE.BoxGeometry(0.04, 0.04, 0.46);
+    [-0.22, 0.22].forEach((sx) => {
+      const bar = new THREE.Mesh(sideBarGeo, metalMat);
+      bar.position.set(sx, 0.11, 0);
+      this.rootGroup.add(bar);
+    });
+
+    const wheelGeo = new THREE.CylinderGeometry(0.072, 0.072, 0.052, 16);
     wheelGeo.rotateZ(Math.PI / 2);
+    const hubGeo = new THREE.CylinderGeometry(0.036, 0.036, 0.06, 12);
+    hubGeo.rotateZ(Math.PI / 2);
     [
-      [-0.24, 0.08, 0.18],
-      [0.24, 0.08, 0.18],
-      [-0.24, 0.08, -0.18],
-      [0.24, 0.08, -0.18],
+      [-0.26, 0.072, 0.2],
+      [0.26, 0.072, 0.2],
+      [-0.26, 0.072, 0.0],
+      [0.26, 0.072, 0.0],
+      [-0.26, 0.072, -0.2],
+      [0.26, 0.072, -0.2],
     ].forEach(([wx, wy, wz]) => {
       const w = new THREE.Mesh(wheelGeo, rubberMat);
       w.position.set(wx, wy, wz);
+      const hub = new THREE.Mesh(hubGeo, metalMat);
+      w.add(hub);
       this.rootGroup.add(w);
       this.wheels.push(w);
     });
 
-    // Rounded matte-white instrument housing
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.24, 0.32, 18), whiteMat);
-    body.position.y = 0.32;
+    // Instrument chassis shell + sage collar + dorsal handle
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 0.34, 20), whiteMat);
+    body.position.y = 0.34;
     this.rootGroup.add(body);
 
-    const upperTrim = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.018, 8, 24), metalMat);
+    const midBand = new THREE.Mesh(new THREE.CylinderGeometry(0.238, 0.242, 0.065, 20), sageTrimMat);
+    midBand.position.y = 0.24;
+    this.rootGroup.add(midBand);
+
+    const upperTrim = new THREE.Mesh(new THREE.TorusGeometry(0.222, 0.018, 8, 24), metalMat);
     upperTrim.rotation.x = Math.PI / 2;
-    upperTrim.position.y = 0.46;
+    upperTrim.position.y = 0.5;
     this.rootGroup.add(upperTrim);
 
-    // Small recessed diagnostic screen on front chest (muted non-cartoon display)
+    // Sample tray pocket mounted on back
+    const backPack = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.12), metalMat);
+    backPack.position.set(0, 0.33, -0.23);
+    this.rootGroup.add(backPack);
+
+    // Recessed diagnostic display
     this.screenCanvas = document.createElement('canvas');
     this.screenCanvas.width = 320;
     this.screenCanvas.height = 128;
@@ -111,52 +151,78 @@ export class GreenhouseRobot {
     this.screenTex.colorSpace = THREE.SRGBColorSpace;
     this.renderScreen(this.currentStatusText);
 
-    const screenBezel = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.12, 0.04), metalMat);
-    screenBezel.position.set(0, 0.34, 0.22);
+    const screenBezel = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.125, 0.045), metalMat);
+    screenBezel.position.set(0, 0.37, 0.23);
     this.rootGroup.add(screenBezel);
 
     const screenFace = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.23, 0.095),
+      new THREE.PlaneGeometry(0.24, 0.098),
       new THREE.MeshBasicMaterial({ map: this.screenTex })
     );
-    screenFace.position.set(0, 0.34, 0.242);
+    screenFace.position.set(0, 0.37, 0.254);
     this.rootGroup.add(screenFace);
 
-    // Articulated slender botanical manipulator arms
-    const buildArm = (side: -1 | 1, armPivot: THREE.Group) => {
-      armPivot.position.set(side * 0.24, 0.36, 0.02);
-      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.014, 0.2, 8), metalMat);
-      upper.position.set(0, -0.07, 0.08);
-      upper.rotation.x = 0.65;
+    // Dual 2-segment articulated botanical manipulator arms
+    const buildArm = (side: -1 | 1, armPivot: THREE.Group, forearmPivot: THREE.Group) => {
+      armPivot.position.set(side * 0.255, 0.4, 0.02);
+      const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), metalMat);
+      armPivot.add(shoulder);
+
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.015, 0.16, 8), metalMat);
+      upper.position.set(0, -0.075, 0.045);
+      upper.rotation.x = 0.5;
       armPivot.add(upper);
 
-      const claw = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.024, 0.055), whiteMat);
-      claw.position.set(0, -0.14, 0.17);
-      armPivot.add(claw);
+      forearmPivot.position.set(0, -0.145, 0.088);
+      const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), sageTrimMat);
+      forearmPivot.add(elbow);
+
+      const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.011, 0.13, 8), whiteMat);
+      lower.position.set(0, -0.02, 0.062);
+      lower.rotation.x = 1.25;
+      forearmPivot.add(lower);
+
+      const clawBase = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.022, 0.048), metalMat);
+      clawBase.position.set(0, -0.038, 0.13);
+      forearmPivot.add(clawBase);
+
+      armPivot.add(forearmPivot);
       this.rootGroup.add(armPivot);
     };
-    buildArm(-1, this.armLeft);
-    buildArm(1, this.armRight);
+    buildArm(-1, this.armLeft, this.forearmLeft);
+    buildArm(1, this.armRight, this.forearmRight);
 
-    // Compact optical sensor turret (single recessed lens + subtle LED bar, no cartoon eyes)
-    this.headGroup.position.set(0, 0.56, 0);
-    const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.14, 16), whiteMat);
+    // Neck post + Pan-Tilt Botanical Sensor Head
+    const neckPost = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.12, 12), metalMat);
+    neckPost.position.set(0, 0.54, 0);
+    this.rootGroup.add(neckPost);
+
+    this.headGroup.position.set(0, 0.64, 0);
+    const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.135, 0.13, 18), whiteMat);
     this.headGroup.add(turret);
 
-    const sensorVisor = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.055, 0.08), metalMat);
+    const sensorVisor = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.058, 0.09), metalMat);
     sensorVisor.position.set(0, 0.01, 0.09);
     this.headGroup.add(sensorVisor);
 
-    const lens = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.022, 0.022, 0.03, 12),
-      new THREE.MeshStandardMaterial({ color: 0x1a2736, roughness: 0.15, metalness: 0.8 })
+    const lensMain = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.024, 0.024, 0.034, 14),
+      this.scannerLensMat
     );
-    lens.rotation.x = Math.PI / 2;
-    lens.position.set(0, 0.01, 0.125);
-    this.headGroup.add(lens);
+    lensMain.rotation.x = Math.PI / 2;
+    lensMain.position.set(-0.025, 0.01, 0.128);
+    this.headGroup.add(lensMain);
 
-    const statusBar = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.014, 0.02), this.statusLedMat);
-    statusBar.position.set(0, 0.06, 0.105);
+    const lensAux = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.014, 0.014, 0.032, 12),
+      this.scannerLensMat
+    );
+    lensAux.rotation.x = Math.PI / 2;
+    lensAux.position.set(0.035, 0.01, 0.128);
+    this.headGroup.add(lensAux);
+
+    const statusBar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.014, 0.02), this.statusLedMat);
+    statusBar.position.set(0, 0.06, 0.108);
     this.headGroup.add(statusBar);
 
     this.rootGroup.add(this.headGroup);
@@ -208,7 +274,6 @@ export class GreenhouseRobot {
     env: EnvironmentStatus,
     maturedCount: number
   ) {
-    // Periodically refresh subtle telemetry text based on actual greenhouse status
     this.messageTimer += delta;
     if (this.messageTimer > 6.5) {
       this.messageTimer = 0;
@@ -230,7 +295,6 @@ export class GreenhouseRobot {
 
     const distToPlayer = Math.hypot(playerPos.x - this.position.x, playerPos.z - this.position.z);
     if (distToPlayer < 2.35) {
-      // Pause calmly and turn sensor head toward player when nearby
       _toPlayer.set(playerPos.x - this.position.x, 0, playerPos.z - this.position.z);
       if (_toPlayer.lengthSq() > 0.001) {
         const targetYaw = Math.atan2(_toPlayer.x, _toPlayer.z);
@@ -243,6 +307,7 @@ export class GreenhouseRobot {
       this.headGroup.rotation.y = Math.sin(elapsed * 1.4) * 0.08;
       this.armLeft.rotation.x = Math.sin(elapsed * 2.0) * 0.04;
       this.armRight.rotation.x = -Math.sin(elapsed * 2.0) * 0.04;
+      this.scannerLensMat.emissiveIntensity = 0.55;
       return;
     }
 
@@ -253,17 +318,19 @@ export class GreenhouseRobot {
 
     if (dist < 0.25) {
       this.dwellTimer -= delta;
-      // Subtle leaf/soil tending gesture while paused at a planter
-      this.armLeft.rotation.x = Math.sin(elapsed * 3.2) * 0.14;
-      this.armRight.rotation.x = Math.cos(elapsed * 3.2) * 0.14;
-      this.headGroup.rotation.y = Math.sin(elapsed * 1.6) * 0.25;
+      this.armLeft.rotation.x = Math.sin(elapsed * 3.0) * 0.14;
+      this.armRight.rotation.x = Math.cos(elapsed * 3.0) * 0.14;
+      this.forearmLeft.rotation.x = Math.sin(elapsed * 3.0 + 0.6) * 0.12;
+      this.forearmRight.rotation.x = Math.cos(elapsed * 3.0 + 0.6) * 0.12;
+      this.headGroup.rotation.y = Math.sin(elapsed * 1.5) * 0.26;
+      this.scannerLensMat.emissiveIntensity = 0.72 + Math.sin(elapsed * 5.0) * 0.22;
       if (this.dwellTimer <= 0) {
         this.waypointIndex = (this.waypointIndex + 1) % activeWaypoints.length;
         this.dwellTimer = 3.2 + (this.waypointIndex % 3) * 1.4;
       }
     } else {
       _toTarget.normalize();
-      const speed = 0.62;
+      const speed = 0.66;
       this.position.x += _toTarget.x * speed * delta;
       this.position.z += _toTarget.z * speed * delta;
       this.rootGroup.position.copy(this.position);
@@ -276,11 +343,14 @@ export class GreenhouseRobot {
       this.rootGroup.rotation.y = this.currentYaw;
 
       this.wheels.forEach((w) => {
-        w.rotation.x += speed * delta * 6.5;
+        w.rotation.x += speed * delta * 6.8;
       });
       this.headGroup.rotation.y = THREE.MathUtils.damp(this.headGroup.rotation.y, 0, 4, delta);
       this.armLeft.rotation.x = THREE.MathUtils.damp(this.armLeft.rotation.x, 0, 4, delta);
       this.armRight.rotation.x = THREE.MathUtils.damp(this.armRight.rotation.x, 0, 4, delta);
+      this.forearmLeft.rotation.x = THREE.MathUtils.damp(this.forearmLeft.rotation.x, 0, 4, delta);
+      this.forearmRight.rotation.x = THREE.MathUtils.damp(this.forearmRight.rotation.x, 0, 4, delta);
+      this.scannerLensMat.emissiveIntensity = 0.36;
     }
 
     this.statusLedMat.emissive.setHex(

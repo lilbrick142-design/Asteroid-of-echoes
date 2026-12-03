@@ -1,8 +1,6 @@
 import * as THREE from 'three';
 import { assetManager } from '../services/assetManager';
 import {
-  AnimatedRoseRig,
-  createAnimatedRoseRig,
   createRoseSharedResources,
   createSoftGlowTexture,
   disposeObject3DTree,
@@ -14,12 +12,14 @@ import {
   createBroadLeafWallCluster,
   createFernWallCluster,
   createFlowerBedCluster,
+  createLevel2HeroRoseRig,
   createSpeciesPlantRig,
   createTrailingVineCluster,
   createVerticalGardenResources,
   createWallFlowerCluster,
   disposeVerticalGardenResources,
   getSpeciesMeta,
+  Level2HeroRoseRig,
   LivingPlantRig,
   SPECIES_ORDER,
   VerticalGardenResources,
@@ -27,6 +27,9 @@ import {
 } from './BotanicalSpecies';
 import { GreenhouseRobot } from './GreenhouseRobot';
 import {
+  APSE_CENTER_X,
+  APSE_CENTER_Z,
+  APSE_RADIUS,
   GREENHOUSE_CENTER_X,
   GREENHOUSE_CENTER_Z,
   GREENHOUSE_DOME_RADIUS,
@@ -149,14 +152,14 @@ const DEFAULT_INSTRUCTIONS: GreenhouseInstructionsConfig = {
   },
 };
 
-export const STATION_CONSOLE_POS = new THREE.Vector3(-2.6, HAVEN_BASE_Y, -85.6);
-export const STATION_SEEDLING_POS = new THREE.Vector3(-4.6, HAVEN_BASE_Y, -89.6);
-export const STATION_PLANT_BED_POS = new THREE.Vector3(0.0, HAVEN_BASE_Y, -90.2);
-export const STATION_WATERING_POS = new THREE.Vector3(4.6, HAVEN_BASE_Y, -89.6);
-export const STATION_ENV_PANEL_POS = new THREE.Vector3(5.3, HAVEN_BASE_Y, -93.8);
-export const INTERIOR_AIRLOCK_POS = new THREE.Vector3(0.0, HAVEN_BASE_Y, -82.3);
-export const HEAVENS_GARDEN_MOUND_POS = new THREE.Vector3(-1.45, HAVEN_BASE_Y, -102.55);
-export const OBSERVATION_BENCH_POS = new THREE.Vector3(2.45, HAVEN_BASE_Y, -103.55);
+export const STATION_CONSOLE_POS = new THREE.Vector3(-3.2, HAVEN_BASE_Y, -85.8);
+export const STATION_SEEDLING_POS = new THREE.Vector3(-6.8, HAVEN_BASE_Y, -89.8);
+export const STATION_PLANT_BED_POS = new THREE.Vector3(0.0, HAVEN_BASE_Y, -91.2);
+export const STATION_WATERING_POS = new THREE.Vector3(6.8, HAVEN_BASE_Y, -89.8);
+export const STATION_ENV_PANEL_POS = new THREE.Vector3(7.4, HAVEN_BASE_Y, -95.2);
+export const INTERIOR_AIRLOCK_POS = new THREE.Vector3(0.0, HAVEN_BASE_Y, -81.6);
+export const HEAVENS_GARDEN_MOUND_POS = new THREE.Vector3(-1.65, HAVEN_BASE_Y, -106.8);
+export const OBSERVATION_BENCH_POS = new THREE.Vector3(2.85, HAVEN_BASE_Y, -108.4);
 
 function createDeckFloorTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -443,37 +446,44 @@ function createPaperPageTexture(
   const ctx = canvas.getContext('2d')!;
 
   const bgGrad = ctx.createLinearGradient(0, 0, 1024, 1360);
-  bgGrad.addColorStop(0, '#f7f1e3');
-  bgGrad.addColorStop(0.5, '#f4ebd7');
-  bgGrad.addColorStop(1, '#ede0c6');
+  bgGrad.addColorStop(0, '#f2e6cf');
+  bgGrad.addColorStop(0.5, '#efe1c4');
+  bgGrad.addColorStop(1, '#e5d2af');
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, 1024, 1360);
 
-  for (let i = 0; i < 1400; i++) {
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(180, 158, 124, 0.06)' : 'rgba(255, 255, 255, 0.09)';
-    ctx.fillRect(Math.random() * 1024, Math.random() * 1360, 2 + Math.random() * 6, 1.5);
+  // Warm deckle-edge parchment vignette
+  const edgeGrad = ctx.createRadialGradient(512, 680, 320, 512, 680, 860);
+  edgeGrad.addColorStop(0, 'rgba(255, 249, 238, 0)');
+  edgeGrad.addColorStop(1, 'rgba(138, 104, 68, 0.22)');
+  ctx.fillStyle = edgeGrad;
+  ctx.fillRect(0, 0, 1024, 1360);
+
+  for (let i = 0; i < 1600; i++) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(148, 120, 86, 0.065)' : 'rgba(255, 250, 240, 0.08)';
+    ctx.fillRect(Math.random() * 1024, Math.random() * 1360, 2 + Math.random() * 6, 1.4);
   }
 
   const hCrease = ctx.createLinearGradient(0, 650, 0, 710);
-  hCrease.addColorStop(0, 'rgba(130, 108, 82, 0.0)');
-  hCrease.addColorStop(0.5, 'rgba(130, 108, 82, 0.14)');
-  hCrease.addColorStop(1, 'rgba(130, 108, 82, 0.0)');
+  hCrease.addColorStop(0, 'rgba(116, 86, 56, 0.0)');
+  hCrease.addColorStop(0.5, 'rgba(116, 86, 56, 0.16)');
+  hCrease.addColorStop(1, 'rgba(116, 86, 56, 0.0)');
   ctx.fillStyle = hCrease;
   ctx.fillRect(0, 650, 1024, 60);
 
   const vCrease = ctx.createLinearGradient(485, 0, 539, 0);
-  vCrease.addColorStop(0, 'rgba(130, 108, 82, 0.0)');
-  vCrease.addColorStop(0.5, 'rgba(130, 108, 82, 0.12)');
-  vCrease.addColorStop(1, 'rgba(130, 108, 82, 0.0)');
+  vCrease.addColorStop(0, 'rgba(116, 86, 56, 0.0)');
+  vCrease.addColorStop(0.5, 'rgba(116, 86, 56, 0.14)');
+  vCrease.addColorStop(1, 'rgba(116, 86, 56, 0.0)');
   ctx.fillStyle = vCrease;
   ctx.fillRect(485, 0, 54, 1360);
 
-  ctx.strokeStyle = 'rgba(148, 122, 92, 0.34)';
+  ctx.strokeStyle = 'rgba(110, 71, 48, 0.32)';
   ctx.lineWidth = 2;
   ctx.strokeRect(56, 56, 912, 1248);
 
   const totalH = lines.reduce((acc, l) => acc + (l.isSpacer ? lineH * 0.62 : lineH), 0);
-  ctx.fillStyle = isError ? '#7a2e2e' : '#31261e';
+  ctx.fillStyle = isError ? '#7a2e2e' : '#4A2C1A';
   ctx.textBaseline = 'top';
   ctx.textAlign = 'left';
   ctx.font = `italic 500 ${fontSize}px "Cormorant Garamond", Georgia, serif`;
@@ -489,7 +499,7 @@ function createPaperPageTexture(
   }
 
   if (totalPages > 1) {
-    ctx.fillStyle = 'rgba(95, 76, 58, 0.68)';
+    ctx.fillStyle = '#6E4730';
     ctx.font = '500 22px "JetBrains Mono", monospace';
     ctx.textAlign = 'center';
     ctx.fillText(`${pageIndex + 1} / ${totalPages}`, 512, 1246);
@@ -578,9 +588,11 @@ export class GreenhouseInterior {
   private readonly gardenPlants: LivingPlantRig[] = [];
   private readonly verticalGardenClusters: VerticalPlantCluster[] = [];
 
-  // Real-time pouring stream & droplets
+  // Real-time curved parabolic pouring stream & droplets
   private readonly waterStreamGroup = new THREE.Group();
   private readonly streamArcMesh: THREE.Mesh;
+  private readonly streamRadialSegs = 8;
+  private readonly streamHeightSegs = 12;
   private readonly waterDroplets: WaterDroplet[] = [];
   private readonly dropletGeo = new THREE.SphereGeometry(0.016, 6, 6);
   private readonly dropletMat = new THREE.MeshPhysicalMaterial({
@@ -597,7 +609,7 @@ export class GreenhouseInterior {
   );
 
   // Hero flower (moved seamlessly from central bed -> hands -> Heaven's Garden without duplication!)
-  private readonly heroRose: AnimatedRoseRig;
+  private readonly heroRose: Level2HeroRoseRig;
   private readonly heroRoseContainer = new THREE.Group();
   private readonly heroPollenPoints: THREE.Points;
   private readonly heroPollenBase: Float32Array;
@@ -673,10 +685,10 @@ export class GreenhouseInterior {
     this.rootGroup.add(floorMesh);
 
     const northDeckMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(6.4, 6.4, 0.2, 32),
+      new THREE.CylinderGeometry(APSE_RADIUS - 0.15, APSE_RADIUS - 0.15, 0.2, 36),
       floorMat
     );
-    northDeckMesh.position.set(0, floorY - 0.085, -100.6);
+    northDeckMesh.position.set(APSE_CENTER_X, floorY - 0.085, APSE_CENTER_Z);
     northDeckMesh.receiveShadow = !isSoftwareGl;
     this.rootGroup.add(northDeckMesh);
 
@@ -697,7 +709,7 @@ export class GreenhouseInterior {
     });
 
     const ringPath = new THREE.Mesh(
-      new THREE.RingGeometry(2.3, 5.2, 42),
+      new THREE.RingGeometry(2.7, 6.2, 48),
       new THREE.MeshStandardMaterial({
         color: 0xbfc8d2,
         roughness: 0.65,
@@ -708,18 +720,49 @@ export class GreenhouseInterior {
     ringPath.position.set(GREENHOUSE_CENTER_X, floorY + 0.025, GREENHOUSE_CENTER_Z);
     this.rootGroup.add(ringPath);
 
+    // Architectural interior structural dome ribs & overhead brass/copper irrigation manifold
+    const domeRibCount = 16;
+    const innerRibMat = new THREE.MeshStandardMaterial({
+      color: 0x3a4654,
+      roughness: 0.38,
+      metalness: 0.75,
+    });
+    for (let i = 0; i < domeRibCount; i++) {
+      const a = (i / domeRibCount) * Math.PI * 2;
+      const worldX = GREENHOUSE_CENTER_X + Math.sin(a) * (GREENHOUSE_DOME_RADIUS - 0.35);
+      const worldZ = GREENHOUSE_CENTER_Z + Math.cos(a) * (GREENHOUSE_DOME_RADIUS - 0.35);
+      // Leave north conservatory portal clear (a around PI) and south airlock clear (a around 0)
+      const isSouthPortal = Math.abs(Math.cos(a) - 1) < 0.08;
+      const isNorthPortal = worldZ < -98.0 && Math.abs(worldX) < 5.0;
+      if (isSouthPortal || isNorthPortal) continue;
+
+      const archHolder = new THREE.Group();
+      archHolder.position.set(GREENHOUSE_CENTER_X, floorY + 1.0, GREENHOUSE_CENTER_Z);
+      archHolder.rotation.y = -a + Math.PI * 0.5;
+      const archGeo = new THREE.TorusGeometry(
+        GREENHOUSE_DOME_RADIUS - 0.28,
+        0.09,
+        6,
+        18,
+        Math.PI * 0.48
+      );
+      const archMesh = new THREE.Mesh(archGeo, innerRibMat);
+      archHolder.add(archMesh);
+      this.rootGroup.add(archHolder);
+    }
+
     // 2. Interior Lighting & Controlled Spotlight for Letter Reading
-    this.sanctuaryWarmLight = new THREE.PointLight(0xfff1d6, 2.0, 26);
-    this.sanctuaryWarmLight.position.set(GREENHOUSE_CENTER_X, floorY + 5.6, GREENHOUSE_CENTER_Z);
+    this.sanctuaryWarmLight = new THREE.PointLight(0xfff1d6, 1.9, 32);
+    this.sanctuaryWarmLight.position.set(GREENHOUSE_CENTER_X, floorY + 6.4, GREENHOUSE_CENTER_Z);
     this.rootGroup.add(this.sanctuaryWarmLight);
 
-    this.centralGrowSpot = new THREE.SpotLight(0xfff0d8, 3.2, 16, Math.PI * 0.28, 0.55);
-    this.centralGrowSpot.position.set(0, floorY + 5.2, -90.2);
+    this.centralGrowSpot = new THREE.SpotLight(0xfff0d8, 2.8, 18, Math.PI * 0.28, 0.55);
+    this.centralGrowSpot.position.set(0, floorY + 5.8, -91.2);
     this.centralGrowSpot.target.position.copy(STATION_PLANT_BED_POS);
     this.rootGroup.add(this.centralGrowSpot, this.centralGrowSpot.target);
 
-    // Focused spotlight that tracks the physical 3D letter + EVA hands
-    this.letterSpotlight = new THREE.SpotLight(0xfff5e4, 0, 8, Math.PI * 0.2, 0.68, 1.8);
+    // Focused spotlight that tracks the physical 3D letter + EVA hands (calibrated so paper never blows out)
+    this.letterSpotlight = new THREE.SpotLight(0xfff4df, 0, 8, Math.PI * 0.22, 0.72, 1.8);
     this.letterSpotlight.castShadow = !isSoftwareGl;
     this.rootGroup.add(this.letterSpotlight, this.letterSpotlight.target);
 
@@ -731,27 +774,27 @@ export class GreenhouseInterior {
       side: THREE.BackSide,
       depthWrite: false,
     });
-    this.memoryGlowSphere = new THREE.Mesh(new THREE.SphereGeometry(8.2, 18, 12), this.memoryGlowMat);
-    this.memoryGlowSphere.position.set(0, floorY + 2.5, GREENHOUSE_CENTER_Z - 3.5);
+    this.memoryGlowSphere = new THREE.Mesh(new THREE.SphereGeometry(12.5, 18, 12), this.memoryGlowMat);
+    this.memoryGlowSphere.position.set(0, floorY + 3.0, GREENHOUSE_CENTER_Z - 4.5);
     this.rootGroup.add(this.memoryGlowSphere);
 
-    // Physical overhead grow-light ring
+    // Physical overhead grow-light ring + copper misting header
     const growRingGroup = new THREE.Group();
-    growRingGroup.position.set(GREENHOUSE_CENTER_X, floorY + 4.85, GREENHOUSE_CENTER_Z - 0.2);
-    const growHousing = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.1, 10, 36), trimMetalMat);
+    growRingGroup.position.set(GREENHOUSE_CENTER_X, floorY + 5.6, GREENHOUSE_CENTER_Z + 1.0);
+    const growHousing = new THREE.Mesh(new THREE.TorusGeometry(2.65, 0.11, 10, 40), trimMetalMat);
     growHousing.rotation.x = Math.PI / 2;
     growRingGroup.add(growHousing);
 
-    this.growEmitterMat = new THREE.MeshBasicMaterial({ color: 0xfff3d4 });
-    const growEmitter = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.055, 8, 36), this.growEmitterMat);
+    this.growEmitterMat = new THREE.MeshBasicMaterial({ color: 0xf7e8c6 });
+    const growEmitter = new THREE.Mesh(new THREE.TorusGeometry(2.65, 0.055, 8, 40), this.growEmitterMat);
     growEmitter.rotation.x = Math.PI / 2;
     growEmitter.position.y = -0.06;
     growRingGroup.add(growEmitter);
 
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2 + Math.PI * 0.25;
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 3.6, 6), trimMetalMat);
-      rod.position.set(Math.cos(a) * 2.15, 1.8, Math.sin(a) * 2.15);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 4.4, 6), trimMetalMat);
+      rod.position.set(Math.cos(a) * 2.65, 2.2, Math.sin(a) * 2.65);
       growRingGroup.add(rod);
     }
     this.rootGroup.add(growRingGroup);
@@ -766,32 +809,32 @@ export class GreenhouseInterior {
       depthWrite: false,
     });
     const condensationDome = new THREE.Mesh(
-      new THREE.SphereGeometry(GREENHOUSE_DOME_RADIUS - 0.3, 24, 14, 0, Math.PI * 2, 0.12, Math.PI * 0.35),
+      new THREE.SphereGeometry(GREENHOUSE_DOME_RADIUS - 0.35, 24, 14, 0, Math.PI * 2, 0.12, Math.PI * 0.35),
       this.condensationMat
     );
-    condensationDome.position.set(GREENHOUSE_CENTER_X, floorY + 1.0, GREENHOUSE_CENTER_Z);
+    condensationDome.position.set(GREENHOUSE_CENTER_X, floorY + 1.2, GREENHOUSE_CENTER_Z);
     this.rootGroup.add(condensationDome);
 
-    // 3. Ventilation Ducts + Rotating Fans
-    [-7.1, 7.1].forEach((vx, idx) => {
+    // 3. Ventilation Ducts + Rotating Fans (mounted along E/W inner walls)
+    [-9.6, 9.6].forEach((vx, idx) => {
       const ductGroup = new THREE.Group();
-      ductGroup.position.set(vx, floorY + 2.3, GREENHOUSE_CENTER_Z - 3.2);
+      ductGroup.position.set(vx, floorY + 2.45, GREENHOUSE_CENTER_Z - 2.3);
       ductGroup.rotation.y = idx === 0 ? 0.55 : -0.55;
 
-      const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.5, 16), trimMetalMat);
+      const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.55, 16), trimMetalMat);
       housing.rotation.x = Math.PI / 2;
       ductGroup.add(housing);
 
       const fanPivot = new THREE.Group();
       for (let b = 0; b < 4; b++) {
-        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.34, 0.02), whitePanelMat);
-        blade.position.y = 0.18;
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.38, 0.02), whitePanelMat);
+        blade.position.y = 0.2;
         const wrap = new THREE.Group();
         wrap.rotation.z = (b / 4) * Math.PI * 2;
         wrap.add(blade);
         fanPivot.add(wrap);
       }
-      fanPivot.position.z = 0.22;
+      fanPivot.position.z = 0.24;
       ductGroup.add(fanPivot);
       this.fanBlades.push(fanPivot);
       this.rootGroup.add(ductGroup);
@@ -848,7 +891,7 @@ export class GreenhouseInterior {
     const resCap = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.16, 16), trimMetalMat);
     resCap.position.set(1.1, 1.95, -0.1);
     envStationGroup.add(resCap);
-    this.colliders.push({ x: STATION_ENV_PANEL_POS.x, z: STATION_ENV_PANEL_POS.z, radius: 1.45 });
+    this.colliders.push({ x: STATION_ENV_PANEL_POS.x, z: STATION_ENV_PANEL_POS.z, radius: 1.55 });
 
     // 5. STATION 1 — Automated Instruction Console
     this.consoleCanvas = document.createElement('canvas');
@@ -884,7 +927,7 @@ export class GreenhouseInterior {
     monitorScreen.position.set(0, 1.32, -0.005);
     monitorScreen.rotation.x = -0.26;
     consoleGroup.add(monitorScreen);
-    this.colliders.push({ x: STATION_CONSOLE_POS.x, z: STATION_CONSOLE_POS.z, radius: 1.05 });
+    this.colliders.push({ x: STATION_CONSOLE_POS.x, z: STATION_CONSOLE_POS.z, radius: 1.15 });
 
     // 6. STATION 2 — 5-Species Seedling Supply Desk (Left Wing)
     const supplyGroup = new THREE.Group();
@@ -922,27 +965,27 @@ export class GreenhouseInterior {
       supplyGroup.add(sMesh);
       this.deskSeedlingMeshes.set(spId, sMesh);
     });
-    this.colliders.push({ x: STATION_SEEDLING_POS.x, z: STATION_SEEDLING_POS.z, radius: 1.4 });
+    this.colliders.push({ x: STATION_SEEDLING_POS.x, z: STATION_SEEDLING_POS.z, radius: 1.55 });
 
-    // 7. STATION 3 — Central Raised Planting Bed & Hero Pink Rose
+    // 7. STATION 3 — Central Raised Planting Bed & Bespoke Hero Pink Rose
     this.bedGroup.position.copy(STATION_PLANT_BED_POS);
     this.rootGroup.add(this.bedGroup);
 
-    const bedWall = new THREE.Mesh(new THREE.CylinderGeometry(1.52, 1.62, 0.78, 32), whitePanelMat);
+    const bedWall = new THREE.Mesh(new THREE.CylinderGeometry(1.78, 1.9, 0.78, 36), whitePanelMat);
     bedWall.position.y = 0.39;
     this.bedGroup.add(bedWall);
 
-    const bedRim = new THREE.Mesh(new THREE.TorusGeometry(1.52, 0.075, 10, 36), trimMetalMat);
+    const bedRim = new THREE.Mesh(new THREE.TorusGeometry(1.78, 0.085, 10, 40), trimMetalMat);
     bedRim.rotation.x = Math.PI / 2;
     bedRim.position.y = 0.78;
     this.bedGroup.add(bedRim);
 
-    const bedAccent = new THREE.Mesh(new THREE.TorusGeometry(1.58, 0.028, 8, 36), innerRingMat);
+    const bedAccent = new THREE.Mesh(new THREE.TorusGeometry(1.86, 0.03, 8, 40), innerRingMat);
     bedAccent.rotation.x = Math.PI / 2;
     bedAccent.position.y = 0.45;
     this.bedGroup.add(bedAccent);
 
-    const moundGeo = new THREE.SphereGeometry(1.44, 32, 12, 0, Math.PI * 2, 0, Math.PI * 0.28);
+    const moundGeo = new THREE.SphereGeometry(1.7, 36, 12, 0, Math.PI * 2, 0, Math.PI * 0.28);
     const mPos = moundGeo.attributes.position;
     this.soilBasePositions = new Float32Array(mPos.count * 3);
     for (let i = 0; i < mPos.count; i++) {
@@ -951,7 +994,7 @@ export class GreenhouseInterior {
       const vz = mPos.getZ(i);
       const r = Math.hypot(vx, vz);
       const bump = Math.sin(vx * 5.2) * Math.cos(vz * 4.8) * 0.025 + Math.sin(r * 9.0) * 0.012;
-      const flatY = (vy - 0.92) * 0.42 + bump;
+      const flatY = (vy - 1.09) * 0.42 + bump;
       mPos.setY(i, flatY);
       this.soilBasePositions[i * 3] = vx;
       this.soilBasePositions[i * 3 + 1] = flatY;
@@ -977,7 +1020,7 @@ export class GreenhouseInterior {
       transparent: true,
       opacity: 0.0,
     });
-    this.wetPatchMesh = new THREE.Mesh(new THREE.CircleGeometry(0.55, 24), this.wetPatchMat);
+    this.wetPatchMesh = new THREE.Mesh(new THREE.CircleGeometry(0.68, 24), this.wetPatchMat);
     this.wetPatchMesh.rotation.x = -Math.PI / 2;
     this.wetPatchMesh.position.y = 0.875;
     this.bedGroup.add(this.wetPatchMesh);
@@ -987,9 +1030,9 @@ export class GreenhouseInterior {
     this.plantedSeedlingGroup.visible = false;
     this.bedGroup.add(this.plantedSeedlingGroup);
 
-    this.heroRose = createAnimatedRoseRig(this.roseShared, 1, 1.05, 0.45);
+    this.heroRose = createLevel2HeroRoseRig(this.roseShared);
     this.heroRoseContainer.position.set(0, 0.84, 0);
-    this.heroRoseContainer.scale.setScalar(1.22);
+    this.heroRoseContainer.scale.setScalar(1.26);
     this.heroRoseContainer.visible = false;
     this.heroRoseContainer.add(this.heroRose.root);
     this.bedGroup.add(this.heroRoseContainer);
@@ -999,7 +1042,7 @@ export class GreenhouseInterior {
     this.heroPollenBase = new Float32Array(hpCount * 3);
     for (let i = 0; i < hpCount; i++) {
       const a = Math.random() * Math.PI * 2;
-      const r = 0.18 + Math.random() * 0.65;
+      const r = 0.18 + Math.random() * 0.68;
       const y = 1.65 + Math.random() * 0.95;
       hpPos[i * 3] = Math.cos(a) * r;
       hpPos[i * 3 + 1] = y;
@@ -1047,7 +1090,7 @@ export class GreenhouseInterior {
     this.letterPaperMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: initTex,
-      roughness: 0.82,
+      roughness: 0.88,
       metalness: 0.02,
       side: THREE.DoubleSide,
     });
@@ -1055,14 +1098,14 @@ export class GreenhouseInterior {
     this.letterRoot.visible = false;
     this.rootGroup.add(this.letterRoot);
 
-    this.colliders.push({ x: STATION_PLANT_BED_POS.x, z: STATION_PLANT_BED_POS.z, radius: 2.05 });
+    this.colliders.push({ x: STATION_PLANT_BED_POS.x, z: STATION_PLANT_BED_POS.z, radius: 2.35 });
 
-    // 8. Secondary Botanical Beds for the other 4 species (Ivory, Lavender, Peach-Gold, Leafy Ornamental)
+    // 8. Secondary Botanical Beds (spaciously arranged inside enlarged dome)
     const secondarySpecs: { sp: PlantSpeciesId; x: number; z: number }[] = [
-      { sp: 'ivory_blossom', x: -6.1, z: -93.4 },
-      { sp: 'lavender_bell', x: -6.1, z: -86.0 },
-      { sp: 'peach_golden', x: 6.1, z: -86.0 },
-      { sp: 'leafy_ornamental', x: 3.1, z: -94.6 },
+      { sp: 'ivory_blossom', x: -6.8, z: -94.8 },
+      { sp: 'lavender_bell', x: -5.6, z: -84.6 },
+      { sp: 'peach_golden', x: 5.6, z: -84.6 },
+      { sp: 'leafy_ornamental', x: 4.2, z: -96.6 },
     ];
     secondarySpecs.forEach(({ sp, x, z }) => {
       const containerGroup = new THREE.Group();
@@ -1072,11 +1115,11 @@ export class GreenhouseInterior {
       const rotatableGroup = new THREE.Group();
       containerGroup.add(rotatableGroup);
 
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.56, 0.64, 22), whitePanelMat);
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.58, 0.64, 22), whitePanelMat);
       pot.position.y = 0.32;
       rotatableGroup.add(pot);
 
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.04, 8, 24), trimMetalMat);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.04, 8, 24), trimMetalMat);
       rim.rotation.x = Math.PI / 2;
       rim.position.y = 0.64;
       rotatableGroup.add(rim);
@@ -1086,7 +1129,7 @@ export class GreenhouseInterior {
         map: this.soilTex,
         roughness: 0.94,
       });
-      const soilDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.06, 20), sSoilMat);
+      const soilDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.06, 20), sSoilMat);
       soilDisc.position.y = 0.63;
       rotatableGroup.add(soilDisc);
 
@@ -1115,14 +1158,22 @@ export class GreenhouseInterior {
         moisture: 0.15,
         rotationOffset: 0,
       });
-      this.colliders.push({ x, z, radius: 1.1 });
+      this.colliders.push({ x, z, radius: 1.15 });
     });
 
-    // 9. Real-time Water Stream + Droplets Pool
+    // 9. Real-time Parabolic Water Stream + Droplets Pool
     this.rootGroup.add(this.waterStreamGroup);
-    const arcGeo = new THREE.CylinderGeometry(0.012, 0.018, 1, 8);
+    const arcGeo = new THREE.CylinderGeometry(
+      0.011,
+      0.017,
+      1,
+      this.streamRadialSegs,
+      this.streamHeightSegs,
+      true
+    );
     this.streamArcMesh = new THREE.Mesh(arcGeo, this.dropletMat);
     this.streamArcMesh.visible = false;
+    this.streamArcMesh.frustumCulled = false;
     this.waterStreamGroup.add(this.streamArcMesh);
 
     for (let i = 0; i < 36; i++) {
@@ -1170,7 +1221,7 @@ export class GreenhouseInterior {
     wRing.rotation.x = -Math.PI / 2;
     wRing.position.set(0, 1.005, 0);
     waterStation.add(wRing);
-    this.colliders.push({ x: STATION_WATERING_POS.x, z: STATION_WATERING_POS.z, radius: 1.35 });
+    this.colliders.push({ x: STATION_WATERING_POS.x, z: STATION_WATERING_POS.z, radius: 1.5 });
 
     // 11. HEAVEN'S GARDEN & PANORAMIC OBSERVATION CONSERVATORY (North Wing)
     const { gardenWaterRipple, gardenMoundHighlightMat, gardenWetPatchMat } =
@@ -1187,15 +1238,15 @@ export class GreenhouseInterior {
     this.rootGroup.add(this.robot.rootGroup);
 
     // 14. Ambient Greenhouse Pollen & Humidity Motes
-    const pCount = 120;
+    const pCount = 135;
     const pPos = new Float32Array(pCount * 3);
     this.pollenBasePos = new Float32Array(pCount * 3);
     for (let i = 0; i < pCount; i++) {
       const a = Math.random() * Math.PI * 2;
-      const r = 1.0 + Math.random() * 8.0;
+      const r = 1.2 + Math.random() * 10.5;
       const x = GREENHOUSE_CENTER_X + Math.cos(a) * r;
-      const y = floorY + 0.5 + Math.random() * 4.5;
-      const z = GREENHOUSE_CENTER_Z - 3.5 + Math.sin(a) * r;
+      const y = floorY + 0.5 + Math.random() * 5.2;
+      const z = GREENHOUSE_CENTER_Z - 4.0 + Math.sin(a) * r;
       pPos[i * 3] = x;
       pPos[i * 3 + 1] = y;
       pPos[i * 3 + 2] = z;
@@ -1230,8 +1281,8 @@ export class GreenhouseInterior {
     gardenGroup.name = 'heavens_garden_conservatory';
     this.rootGroup.add(gardenGroup);
 
-    const apseCenterX = 0;
-    const apseCenterZ = -100.6;
+    const apseCenterX = APSE_CENTER_X;
+    const apseCenterZ = APSE_CENTER_Z;
 
     const stoneMat = new THREE.MeshStandardMaterial({
       color: 0x7c8085,
@@ -1294,10 +1345,10 @@ export class GreenhouseInterior {
     // =========================================================================
     // 1. ARCHITECTURAL 3-BAY VERTICAL GARDEN WALL (NW-North Focal Sanctuary)
     // =========================================================================
-    const wallRadius = 4.55;
+    const wallRadius = 5.95;
     const bayAngles = [0.588, 1.065, 1.542]; // NW -> NNW -> N
-    const bayWidth = 1.96;
-    const bayHeight = 3.14;
+    const bayWidth = 2.52;
+    const bayHeight = 3.55;
 
     const verticalWallGroup = new THREE.Group();
     verticalWallGroup.name = 'vertical_garden_wall';
@@ -1641,9 +1692,9 @@ export class GreenhouseInterior {
     // 2. DENSE MULTI-TIER BASE FLOWER BED & RETAINING STONE CURB
     // =========================================================================
     // Curved segmented raised flower bed wrapping along the base of the 3-bay wall
-    const curbSegments = 16;
-    const curbOuterR = 3.16;
-    const curbInnerR = 4.42;
+    const curbSegments = 18;
+    const curbOuterR = 4.28;
+    const curbInnerR = 5.75;
     const curbStartA = 0.28;
     const curbEndA = 1.85;
 
@@ -1695,12 +1746,12 @@ export class GreenhouseInterior {
     });
 
     // Organic Moss Cushions tucked along stone edges and soil pockets
-    for (let m = 0; m < 14; m++) {
-      const ma = THREE.MathUtils.lerp(curbStartA + 0.04, curbEndA - 0.04, m / 13);
-      const mr = 3.38 + (m % 3) * 0.35;
+    for (let m = 0; m < 16; m++) {
+      const ma = THREE.MathUtils.lerp(curbStartA + 0.04, curbEndA - 0.04, m / 15);
+      const mr = 4.55 + (m % 3) * 0.4;
       const mp = wallPosAt(ma, mr);
       const mossMound = new THREE.Mesh(
-        new THREE.SphereGeometry(0.26 + (m % 2) * 0.08, 10, 7),
+        new THREE.SphereGeometry(0.28 + (m % 2) * 0.08, 10, 7),
         this.verticalGardenRes.mossMat
       );
       mossMound.scale.set(1.3, 0.24, 1.0);
@@ -1730,7 +1781,6 @@ export class GreenhouseInterior {
       for (let i = 0; i < count; i++) {
         const u = (i + 0.35 + ((i * 7) % 5) * 0.08) / count;
         const alpha = THREE.MathUtils.lerp(curbStartA + 0.05, curbEndA - 0.05, Math.min(0.99, u));
-        // Intentional natural gaps so soil & moss peek through organically
         if (tier !== 'low' && i % 7 === 4) continue;
         const r = THREE.MathUtils.lerp(rMin, rMax, ((i * 19) % 11) / 10);
         const pos = wallPosAt(alpha, r);
@@ -1738,7 +1788,7 @@ export class GreenhouseInterior {
           pos.x - HEAVENS_GARDEN_MOUND_POS.x,
           pos.z - HEAVENS_GARDEN_MOUND_POS.z
         );
-        if (distToHeroMound < 0.92) continue;
+        if (distToHeroMound < 1.05) continue;
 
         const variety = flowerPalette[(i + seedOffset) % flowerPalette.length];
         const cluster = createFlowerBedCluster(
@@ -1754,9 +1804,9 @@ export class GreenhouseInterior {
       }
     };
 
-    addBedTierCluster('tall', 18, 4.02, 4.24, 11);
-    addBedTierCluster('medium', 22, 3.55, 3.92, 53);
-    addBedTierCluster('low', 24, 3.22, 3.48, 97);
+    addBedTierCluster('tall', 22, 5.25, 5.58, 11);
+    addBedTierCluster('medium', 26, 4.72, 5.15, 53);
+    addBedTierCluster('low', 28, 4.35, 4.65, 97);
 
     // =========================================================================
     // 3. DESIGNATED HERO PINK ROSE SANCTUARY MOUND (Integrated in Bed Front)
@@ -1835,33 +1885,35 @@ export class GreenhouseInterior {
     gardenGroup.add(this.gardenHeroSpot, this.gardenHeroSpot.target);
 
     // Smooth curved colliders along the flower bed & vertical wall so the player stays gracefully on the plaza
-    for (let c = 0; c < 7; c++) {
-      const ca = THREE.MathUtils.lerp(0.32, 1.82, c / 6);
-      const cp = wallPosAt(ca, 3.82);
-      this.colliders.push({ x: cp.x, z: cp.z, radius: 1.05 });
+    for (let c = 0; c < 9; c++) {
+      const ca = THREE.MathUtils.lerp(0.3, 1.84, c / 8);
+      const cp = wallPosAt(ca, 5.15);
+      this.colliders.push({ x: cp.x, z: cp.z, radius: 1.15 });
     }
     this.colliders.push({
       x: HEAVENS_GARDEN_MOUND_POS.x,
       z: HEAVENS_GARDEN_MOUND_POS.z,
-      radius: 1.12,
+      radius: 1.18,
     });
 
     // =========================================================================
     // 4. TEXTURED NATURAL STONE STEPPING-STONE PATHWAY + LOW WARM PATH LIGHTS
     // =========================================================================
     const pathwayStones: { x: number; z: number; sx: number; sz: number; rot: number }[] = [
-      { x: -0.1, z: -94.8, sx: 0.62, sz: 0.44, rot: 0.14 },
-      { x: 0.25, z: -95.95, sx: 0.56, sz: 0.42, rot: -0.22 },
-      { x: -0.15, z: -97.1, sx: 0.64, sz: 0.45, rot: 0.18 },
-      { x: 0.2, z: -98.25, sx: 0.58, sz: 0.43, rot: -0.15 },
-      { x: -0.2, z: -99.4, sx: 0.65, sz: 0.48, rot: 0.28 },
+      { x: -0.1, z: -95.2, sx: 0.66, sz: 0.46, rot: 0.14 },
+      { x: 0.28, z: -96.55, sx: 0.6, sz: 0.44, rot: -0.22 },
+      { x: -0.15, z: -97.9, sx: 0.68, sz: 0.48, rot: 0.18 },
+      { x: 0.22, z: -99.25, sx: 0.62, sz: 0.45, rot: -0.15 },
+      { x: -0.18, z: -100.6, sx: 0.68, sz: 0.48, rot: 0.24 },
+      { x: 0.15, z: -102.0, sx: 0.65, sz: 0.48, rot: -0.18 },
+      { x: -0.22, z: -103.4, sx: 0.66, sz: 0.48, rot: 0.28 },
       // Branch left toward Vertical Garden Wall & Hero Rose Planter
-      { x: -0.68, z: -100.55, sx: 0.58, sz: 0.46, rot: 0.48 },
-      { x: -0.82, z: -101.6, sx: 0.54, sz: 0.44, rot: 0.62 },
+      { x: -0.78, z: -104.65, sx: 0.6, sz: 0.46, rot: 0.48 },
+      { x: -1.05, z: -105.75, sx: 0.56, sz: 0.44, rot: 0.62 },
       // Branch right toward Panoramic Space Observation Window & Bench
-      { x: 0.85, z: -100.45, sx: 0.56, sz: 0.44, rot: -0.45 },
-      { x: 1.48, z: -101.45, sx: 0.6, sz: 0.45, rot: -0.35 },
-      { x: 1.98, z: -102.45, sx: 0.58, sz: 0.46, rot: -0.42 },
+      { x: 1.05, z: -104.5, sx: 0.58, sz: 0.45, rot: -0.45 },
+      { x: 1.75, z: -105.75, sx: 0.62, sz: 0.46, rot: -0.35 },
+      { x: 2.35, z: -107.1, sx: 0.6, sz: 0.46, rot: -0.42 },
     ];
 
     pathwayStones.forEach((st, idx) => {
@@ -1869,7 +1921,6 @@ export class GreenhouseInterior {
       stoneGroup.position.set(st.x, floorY + 0.035, st.z);
       stoneGroup.rotation.y = st.rot;
 
-      // Subtle recessed dark mineral gravel border collar
       const bed = new THREE.Mesh(
         new THREE.CylinderGeometry(1.06, 1.12, 0.03, 9),
         darkSlateMat
@@ -1878,7 +1929,6 @@ export class GreenhouseInterior {
       bed.position.y = -0.01;
       stoneGroup.add(bed);
 
-      // Textured stepped natural flagstone slab
       const slab = new THREE.Mesh(
         new THREE.CylinderGeometry(0.94, 1.0, 0.065, 8),
         idx % 3 === 0 ? stoneMat : new THREE.MeshStandardMaterial({
@@ -1897,12 +1947,12 @@ export class GreenhouseInterior {
 
     // Low Hooded Brass Pathway Edge Lights
     [
-      [-0.78, -96.5],
-      [0.82, -97.6],
-      [-1.12, -99.8],
-      [1.35, -100.1],
-      [-0.12, -101.9],
-      [2.55, -102.0],
+      [-0.86, -97.2],
+      [0.9, -98.6],
+      [-1.08, -101.6],
+      [1.15, -102.2],
+      [-0.45, -104.9],
+      [2.85, -106.4],
     ].forEach(([lx, lz]) => {
       const bollard = new THREE.Group();
       bollard.position.set(lx, floorY, lz);
@@ -1927,7 +1977,7 @@ export class GreenhouseInterior {
     // =========================================================================
     // 5. WATER BASIN + SECONDARY BOTANICAL VARIETIES + OBSERVATION BENCH
     // =========================================================================
-    const basinPos = { x: -3.45, z: -100.15 };
+    const basinPos = { x: -4.45, z: -105.2 };
     const basinGroup = new THREE.Group();
     basinGroup.position.set(basinPos.x, floorY, basinPos.z);
     gardenGroup.add(basinGroup);
@@ -1971,13 +2021,13 @@ export class GreenhouseInterior {
 
     // Flanking species clusters along the sunny NE perimeter near the panoramic glass
     const windowFlankDefs: { sp: PlantSpeciesId; x: number; z: number; scale: number }[] = [
-      { sp: 'ivory_blossom', x: 3.65, z: -99.8, scale: 0.96 },
-      { sp: 'lavender_bell', x: 4.15, z: -101.2, scale: 1.05 },
-      { sp: 'peach_golden', x: 3.85, z: -102.7, scale: 0.98 },
-      { sp: 'leafy_ornamental', x: 1.65, z: -105.05, scale: 0.92 },
+      { sp: 'ivory_blossom', x: 4.8, z: -103.4, scale: 0.98 },
+      { sp: 'lavender_bell', x: 5.45, z: -104.8, scale: 1.06 },
+      { sp: 'peach_golden', x: 5.1, z: -106.6, scale: 1.0 },
+      { sp: 'leafy_ornamental', x: 2.1, z: -109.6, scale: 0.94 },
     ];
     windowFlankDefs.forEach(({ sp, x, z, scale }) => {
-      const potBase = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.22, 14), darkSlateMat);
+      const potBase = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.48, 0.22, 14), darkSlateMat);
       potBase.position.set(x, floorY + 0.11, z);
       gardenGroup.add(potBase);
 
@@ -1995,23 +2045,66 @@ export class GreenhouseInterior {
     benchGroup.rotation.y = -0.45;
     gardenGroup.add(benchGroup);
 
-    const benchSeat = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.09, 0.56), cedarMat);
+    const benchSeat = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.09, 0.58), cedarMat);
     benchSeat.position.y = 0.46;
     benchGroup.add(benchSeat);
-    [-0.82, 0.82].forEach((bx) => {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.44, 0.46), trimMetalMat);
+    [-0.86, 0.86].forEach((bx) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.44, 0.48), trimMetalMat);
       leg.position.set(bx, 0.22, 0);
       benchGroup.add(leg);
     });
-    this.colliders.push({ x: OBSERVATION_BENCH_POS.x, z: OBSERVATION_BENCH_POS.z, radius: 1.1 });
+    this.colliders.push({ x: OBSERVATION_BENCH_POS.x, z: OBSERVATION_BENCH_POS.z, radius: 1.15 });
 
-    // Panoramic Window Sill Rail framing the entire North glass conservatory edge (z <= -100.6)
-    const railCurve = new THREE.TorusGeometry(6.15, 0.055, 8, 28, Math.PI * 0.9);
+    // Multi-frame Panoramic Observation Window (structural curved steel mullions, sill rail, gaskets & corner pilasters)
+    const windowRailR = APSE_RADIUS - 0.45;
+    const railCurve = new THREE.TorusGeometry(windowRailR, 0.06, 8, 36, Math.PI * 0.94);
     const windowRail = new THREE.Mesh(railCurve, trimMetalMat);
-    windowRail.rotation.z = Math.PI * 0.05;
+    windowRail.rotation.z = Math.PI * 0.03;
     windowRail.rotation.x = -Math.PI / 2;
-    windowRail.position.set(0, floorY + 0.92, apseCenterZ);
+    windowRail.position.set(apseCenterX, floorY + 0.94, apseCenterZ);
     gardenGroup.add(windowRail);
+
+    const lowerSillRing = new THREE.Mesh(
+      new THREE.TorusGeometry(APSE_RADIUS - 0.24, 0.11, 8, 36, Math.PI * 0.94),
+      darkSlateMat
+    );
+    lowerSillRing.rotation.z = Math.PI * 0.03;
+    lowerSillRing.rotation.x = -Math.PI / 2;
+    lowerSillRing.position.set(apseCenterX, floorY + 0.45, apseCenterZ);
+    gardenGroup.add(lowerSillRing);
+
+    const rubberGasketMat = new THREE.MeshStandardMaterial({
+      color: 0x161a1f,
+      roughness: 0.92,
+      metalness: 0.05,
+    });
+    const mullionAngles = [0.22, 0.65, 1.08, 1.51, 1.94, 2.37, 2.8];
+    mullionAngles.forEach((ma, idx) => {
+      const mx = apseCenterX + Math.cos(ma) * (APSE_RADIUS - 0.26);
+      const mz = apseCenterZ - Math.sin(ma) * (APSE_RADIUS - 0.26);
+      const col = new THREE.Mesh(
+        new THREE.BoxGeometry(idx === 0 || idx === mullionAngles.length - 1 ? 0.22 : 0.11, 4.4, 0.16),
+        trimMetalMat
+      );
+      col.position.set(mx, floorY + 2.2, mz);
+      col.rotation.y = Math.PI * 0.5 - ma;
+      gardenGroup.add(col);
+
+      const gasket = new THREE.Mesh(
+        new THREE.BoxGeometry(0.05, 4.4, 0.18),
+        rubberGasketMat
+      );
+      gasket.position.set(mx, floorY + 2.2, mz);
+      gasket.rotation.y = Math.PI * 0.5 - ma;
+      gardenGroup.add(gasket);
+
+      // Rail stanchion post connecting observation hand-rail to lower sill
+      const stX = apseCenterX + Math.cos(ma) * windowRailR;
+      const stZ = apseCenterZ - Math.sin(ma) * windowRailR;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.94, 8), trimMetalMat);
+      post.position.set(stX, floorY + 0.47, stZ);
+      gardenGroup.add(post);
+    });
 
     return { gardenWaterRipple, gardenMoundHighlightMat, gardenWetPatchMat };
   }
@@ -2056,7 +2149,14 @@ export class GreenhouseInterior {
     }
 
     if (!this.disposed) {
-      this.rebuildLetterTextures();
+      try {
+        await document.fonts?.ready;
+      } catch {
+        // Proceed with font fallback cleanly
+      }
+      if (!this.disposed) {
+        this.rebuildLetterTextures();
+      }
     }
   }
 
@@ -2260,10 +2360,10 @@ export class GreenhouseInterior {
       side: THREE.DoubleSide,
     });
 
-    // Place 4 curved raised beds along E/W flanks, keeping North conservatory path (angle PI) wide open!
+    // Place 4 curved raised beds along E/W flanks, keeping North conservatory path wide open!
     const bedAngles = [0.76, 1.54, 4.74, 5.52];
     bedAngles.forEach((a, idx) => {
-      const r = 7.6;
+      const r = 9.8;
       const bx = GREENHOUSE_CENTER_X + Math.sin(a) * r;
       const bz = GREENHOUSE_CENTER_Z + Math.cos(a) * r;
 
@@ -2271,17 +2371,17 @@ export class GreenhouseInterior {
       pGroup.position.set(bx, floorY, bz);
       pGroup.rotation.y = a;
 
-      const box = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.58, 1.15), whitePanelMat);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.58, 1.25), whitePanelMat);
       box.position.y = 0.29;
       pGroup.add(box);
 
-      const soil = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.08, 0.92), planterSoilMat);
+      const soil = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.08, 1.02), planterSoilMat);
       soil.position.y = 0.58;
       pGroup.add(soil);
 
       for (let s = 0; s < 5; s++) {
         const shrub = new THREE.Group();
-        shrub.position.set(-0.8 + s * 0.4, 0.61, s % 2 === 0 ? 0.14 : -0.14);
+        shrub.position.set(-0.9 + s * 0.45, 0.61, s % 2 === 0 ? 0.14 : -0.14);
         const stems = 4 + (s % 3);
         for (let k = 0; k < stems; k++) {
           const leafPivot = new THREE.Group();
@@ -2300,16 +2400,16 @@ export class GreenhouseInterior {
       }
 
       this.rootGroup.add(pGroup);
-      this.colliders.push({ x: bx, z: bz, radius: 1.3 });
+      this.colliders.push({ x: bx, z: bz, radius: 1.45 });
     });
 
     const vineAngles = [0.95, 2.05, 4.23, 5.3];
     vineAngles.forEach((a, idx) => {
-      const r = 8.4;
+      const r = 10.6;
       const vx = GREENHOUSE_CENTER_X + Math.sin(a) * r;
       const vz = GREENHOUSE_CENTER_Z + Math.cos(a) * r;
       const vine = new THREE.Group();
-      vine.position.set(vx, floorY + 3.4, vz);
+      vine.position.set(vx, floorY + 4.1, vz);
 
       for (let seg = 0; seg < 7; seg++) {
         const node = new THREE.Mesh(new THREE.SphereGeometry(0.09 - seg * 0.008, 6, 6), leafMat);
@@ -2329,7 +2429,7 @@ export class GreenhouseInterior {
     ]).then(([fern, flower, sorrel]) => {
       if (this.disposed) return;
       bedAngles.forEach((a, idx) => {
-        const r = 7.6;
+        const r = 9.8;
         const bx = GREENHOUSE_CENTER_X + Math.sin(a) * r;
         const bz = GREENHOUSE_CENTER_Z + Math.cos(a) * r;
         const model = idx % 3 === 0 ? fern : idx % 3 === 1 ? flower : sorrel;
@@ -2346,8 +2446,8 @@ export class GreenhouseInterior {
       // Add lush Poly Haven ferns near Heaven's Garden flanking borders
       if (fern) {
         [
-          [-4.45, -99.8],
-          [4.55, -100.5],
+          [-5.8, -103.6],
+          [5.9, -104.4],
         ].forEach(([fx, fz], i) => {
           const fc = fern.clone(true);
           fc.userData.sharedAsset = true;
@@ -2401,6 +2501,17 @@ export class GreenhouseInterior {
     this.letterBottomFlapPivot.position.set(0, -0.14, 0);
     this.letterBottomFlapPivot.add(bottomPanel);
     this.letterRoot.add(this.letterBottomFlapPivot);
+
+    // Subtle burgundy wax seal medallion & botanical clasp on the outer fold of top flap
+    const waxSealMat = new THREE.MeshStandardMaterial({
+      color: 0x7a2126,
+      roughness: 0.42,
+      metalness: 0.08,
+    });
+    const waxSeal = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.005, 16), waxSealMat);
+    waxSeal.rotation.x = Math.PI / 2;
+    waxSeal.position.set(0, 0.022, -0.003);
+    this.letterTopFlapPivot.add(waxSeal);
 
     const sheetGeo = new THREE.BoxGeometry(0.42, 0.54, 0.0035);
     const sheetMesh = new THREE.Mesh(sheetGeo, this.letterPaperMat);
@@ -2462,10 +2573,11 @@ export class GreenhouseInterior {
 
   public setBloomProgress(p: number) {
     this.bloomProgress = THREE.MathUtils.clamp(p, 0, 1);
-    if (this.bloomProgress > 0.02) {
+    if (this.bloomProgress > 0.01) {
       this.heroRoseContainer.visible = true;
-      this.plantedSeedlingGroup.visible = this.bloomProgress < 0.25;
-      this.plantedSeedlingGroup.scale.setScalar(Math.max(0.01, 1 - this.bloomProgress * 4));
+      // Fade initial planted seedling cleanly during first 8% while heroRose emerges seamlessly from stage-1 cotyledons
+      this.plantedSeedlingGroup.visible = this.bloomProgress < 0.08;
+      this.plantedSeedlingGroup.scale.setScalar(Math.max(0.01, 1 - this.bloomProgress * 12));
       this.heroRose.setBloomProgress(this.bloomProgress);
     }
   }
@@ -2477,9 +2589,9 @@ export class GreenhouseInterior {
   public triggerPetalFallAndLetterReveal() {
     if (!this.petalsDetached) {
       this.petalsDetached = true;
-      const slots = this.heroRose.petalSlots;
-      for (let i = Math.floor(slots.length * 0.45); i < slots.length; i++) {
-        slots[i].mesh.visible = false;
+      const petals = this.heroRose.petalMeshes;
+      for (let i = Math.floor(petals.length * 0.45); i < petals.length; i++) {
+        petals[i].visible = false;
       }
       this.detachedPetals.forEach((dp, idx) => {
         const a = (idx / this.detachedPetals.length) * Math.PI * 2;
@@ -2522,11 +2634,11 @@ export class GreenhouseInterior {
       this.bedGroup.remove(this.heroRoseContainer);
       this.heavensGardenMoundGroup.add(this.heroRoseContainer);
       this.heroRoseContainer.position.set(0, 0.34, 0);
-      this.heroRoseContainer.scale.setScalar(1.24);
+      this.heroRoseContainer.scale.setScalar(1.32);
       this.heroRose.setBloomProgress(1.0);
       // Restore full petals softly as it settles permanently into Heaven's Garden
-      this.heroRose.petalSlots.forEach((s) => {
-        s.mesh.visible = true;
+      this.heroRose.petalMeshes.forEach((m) => {
+        m.visible = true;
       });
       this.bedGroup.remove(this.heroPollenPoints);
       this.heavensGardenMoundGroup.add(this.heroPollenPoints);
@@ -2559,13 +2671,63 @@ export class GreenhouseInterior {
   ) {
     if (isPouring) {
       _pTargetSoil.copy(this.activePourTarget);
-      _pMid.copy(spoutWorldPos).lerp(_pTargetSoil, 0.5);
-      const len = spoutWorldPos.distanceTo(_pTargetSoil);
       this.streamArcMesh.visible = true;
-      this.streamArcMesh.position.copy(_pMid);
-      this.streamArcMesh.scale.set(1, len, 1);
-      _pDir.copy(_pTargetSoil).sub(spoutWorldPos).normalize();
-      this.streamArcMesh.quaternion.setFromUnitVectors(_pUp, _pDir);
+      this.streamArcMesh.position.set(0, 0, 0);
+      this.streamArcMesh.scale.set(1, 1, 1);
+      this.streamArcMesh.quaternion.identity();
+
+      // Morph tube rings along a natural quadratic ballistic pour curve (zero GC)
+      const posAttr = this.streamArcMesh.geometry.attributes.position as THREE.BufferAttribute;
+      const ringVerts = this.streamRadialSegs + 1;
+      const hSegs = this.streamHeightSegs;
+      _pMid.set(
+        (spoutWorldPos.x + _pTargetSoil.x) * 0.5,
+        Math.max(spoutWorldPos.y, _pTargetSoil.y) + 0.06,
+        (spoutWorldPos.z + _pTargetSoil.z) * 0.5
+      );
+      for (let iy = 0; iy <= hSegs; iy++) {
+        const t = iy / hSegs;
+        const inv = 1 - t;
+        const cx = inv * inv * spoutWorldPos.x + 2 * inv * t * _pMid.x + t * t * _pTargetSoil.x;
+        const cy = inv * inv * spoutWorldPos.y + 2 * inv * t * _pMid.y + t * t * _pTargetSoil.y;
+        const cz = inv * inv * spoutWorldPos.z + 2 * inv * t * _pMid.z + t * t * _pTargetSoil.z;
+
+        const dt = 0.02;
+        const tNext = Math.min(1, t + dt);
+        const invN = 1 - tNext;
+        _pDir.set(
+          invN * invN * spoutWorldPos.x + 2 * invN * tNext * _pMid.x + tNext * tNext * _pTargetSoil.x - cx,
+          invN * invN * spoutWorldPos.y + 2 * invN * tNext * _pMid.y + tNext * tNext * _pTargetSoil.y - cy,
+          invN * invN * spoutWorldPos.z + 2 * invN * tNext * _pMid.z + tNext * tNext * _pTargetSoil.z - cz
+        );
+        if (_pDir.lengthSq() < 1e-8) _pDir.set(0, -1, 0);
+        else _pDir.normalize();
+
+        const sideX = Math.abs(_pDir.y) > 0.9 ? 1 : 0;
+        const sideZ = 1 - sideX;
+        const tx = _pDir.y * sideZ;
+        const ty = _pDir.z * sideX - _pDir.x * sideZ;
+        const tz = -_pDir.y * sideX;
+        const bx = _pDir.y * tz - _pDir.z * ty;
+        const by = _pDir.z * tx - _pDir.x * tz;
+        const bz = _pDir.x * ty - _pDir.y * tx;
+        const r = THREE.MathUtils.lerp(0.011, 0.019, t);
+
+        const rowBase = (hSegs - iy) * ringVerts;
+        for (let ix = 0; ix < ringVerts; ix++) {
+          const theta = (ix / this.streamRadialSegs) * Math.PI * 2;
+          const cosA = Math.cos(theta) * r;
+          const sinA = Math.sin(theta) * r;
+          posAttr.setXYZ(
+            rowBase + ix,
+            cx + tx * cosA + bx * sinA,
+            cy + ty * cosA + by * sinA,
+            cz + tz * cosA + bz * sinA
+          );
+        }
+      }
+      posAttr.needsUpdate = true;
+      this.streamArcMesh.geometry.computeVertexNormals();
 
       for (let i = 0; i < this.waterDroplets.length; i++) {
         const d = this.waterDroplets[i];
@@ -2663,8 +2825,8 @@ export class GreenhouseInterior {
     this.letterSpotlight.position.copy(_spotTargetPos);
     this.letterSpotlight.target.position.copy(this.letterRoot.position);
     this.letterSpotlight.target.updateMatrixWorld();
-    const memorySoften = 1 - this.memoryBlendAlpha * 0.25;
-    this.letterSpotlight.intensity = 4.6 * this.spotlightIntensityFactor * memorySoften;
+    const memorySoften = 1 - this.memoryBlendAlpha * 0.22;
+    this.letterSpotlight.intensity = 1.95 * this.spotlightIntensityFactor * memorySoften;
   }
 
   public update(
@@ -2685,15 +2847,15 @@ export class GreenhouseInterior {
     // Condensation dome opacity responds smoothly to environmental humidity/condensation
     this.condensationMat.opacity = 0.02 + env.condensationLevel * 0.14;
 
-    // Grow light & atmospheric dome balance (dims softly during Spotlight Letter, warms during Memories & Heaven's Garden)
-    const dimMult = 1 - this.spotlightIntensityFactor * 0.72;
+    // Grow light & atmospheric dome balance (dims softly during Spotlight Letter without harsh washout)
+    const dimMult = 1 - this.spotlightIntensityFactor * 0.58;
     const growStrength = env.growLightLevel * dimMult;
-    this.sanctuaryWarmLight.intensity = (1.95 + this.gardenWarmBoost * 0.35) * dimMult * env.growLightLevel;
-    this.centralGrowSpot.intensity = 3.1 * growStrength;
+    this.sanctuaryWarmLight.intensity = (1.9 + this.gardenWarmBoost * 0.35) * dimMult * env.growLightLevel;
+    this.centralGrowSpot.intensity = 2.8 * growStrength;
     this.growEmitterMat.color.setRGB(
-      growStrength > 0.3 ? 1.0 : 0.42,
-      growStrength > 0.3 ? 0.95 : 0.4,
-      growStrength > 0.3 ? 0.83 : 0.36
+      growStrength > 0.3 ? 0.96 : 0.42,
+      growStrength > 0.3 ? 0.91 : 0.4,
+      growStrength > 0.3 ? 0.78 : 0.36
     );
     this.gardenWarmLights.forEach((gl, i) => {
       const base = i === 1 ? 1.75 : 1.45;
@@ -2715,13 +2877,14 @@ export class GreenhouseInterior {
       item.obj.rotation.z = Math.sin(elapsed * 1.4 + item.phase) * item.amp * windStrength;
     });
 
-    // Secondary beds staged growth & touch sway
+    // Secondary beds staged continuous growth & touch sway (zero pop)
     for (let i = 0; i < this.secondaryBeds.length; i++) {
       const sb = this.secondaryBeds[i];
       if (sb.planted && sb.watered && sb.growth < 1) {
         sb.growth = Math.min(1, sb.growth + delta * 0.24);
-        sb.seedlingMesh.visible = sb.growth < 0.22;
-        sb.plantRig.root.visible = sb.growth >= 0.18;
+        sb.seedlingMesh.visible = sb.growth < 0.08;
+        sb.seedlingMesh.scale.setScalar(Math.max(0.01, 1 - sb.growth * 12));
+        sb.plantRig.root.visible = sb.growth > 0.02;
         sb.plantRig.setGrowthProgress(sb.growth);
       }
       if (sb.plantRig.root.visible) {
@@ -2839,31 +3002,31 @@ export class GreenhouseInterior {
   }
 
   public resolveInteriorCollision(pos: THREE.Vector3) {
-    // Player can walk throughout main circular dome (r <= 8.3) AND seamlessly through north archway into Heaven's Garden / Panoramic Window (-106.0)
+    // Player walks freely throughout enlarged main circular dome (r <= 11.1) AND seamlessly through north portal into Heaven's Garden conservatory
     const dx = pos.x - GREENHOUSE_CENTER_X;
     const dz = pos.z - GREENHOUSE_CENTER_Z;
     const distMain = Math.hypot(dx, dz);
 
-    const inExitCorridor = Math.abs(pos.x) < 1.05 && pos.z > -83.8 && pos.z <= -81.8;
-    const inNorthConservatory = pos.z < -95.2;
+    const inExitCorridor = Math.abs(pos.x) < 1.15 && pos.z > -83.8 && pos.z <= -81.8;
+    const inNorthConservatory = pos.z < -97.0;
 
     if (inNorthConservatory) {
-      // Constrain cleanly inside northern observation apse semicircle centered at (0, -100.6) radius 5.5
-      const apseDx = pos.x;
-      const apseDz = pos.z - -100.6;
+      // Constrain cleanly inside enlarged northern observation conservatory centered at (APSE_CENTER_X, APSE_CENTER_Z) radius 7.15
+      const apseDx = pos.x - APSE_CENTER_X;
+      const apseDz = pos.z - APSE_CENTER_Z;
       const apseDist = Math.hypot(apseDx, apseDz);
-      if (apseDist > 5.35) {
+      if (apseDist > 7.15) {
         const a = Math.atan2(apseDz, apseDx);
-        pos.x = Math.cos(a) * 5.35;
-        pos.z = -100.6 + Math.sin(a) * 5.35;
+        pos.x = APSE_CENTER_X + Math.cos(a) * 7.15;
+        pos.z = APSE_CENTER_Z + Math.sin(a) * 7.15;
       }
-    } else if (!inExitCorridor && distMain > 8.1) {
-      // Allow crossing into north conservatory through wide 5.2m north portal
-      const inNorthPortal = pos.z < GREENHOUSE_CENTER_Z && Math.abs(pos.x) < 3.6;
+    } else if (!inExitCorridor && distMain > 11.1) {
+      // Allow crossing into north conservatory through wide north portal
+      const inNorthPortal = pos.z < GREENHOUSE_CENTER_Z && Math.abs(pos.x) < 4.8;
       if (!inNorthPortal) {
         const a = Math.atan2(dz, dx);
-        pos.x = GREENHOUSE_CENTER_X + Math.cos(a) * 8.1;
-        pos.z = GREENHOUSE_CENTER_Z + Math.sin(a) * 8.1;
+        pos.x = GREENHOUSE_CENTER_X + Math.cos(a) * 11.1;
+        pos.z = GREENHOUSE_CENTER_Z + Math.sin(a) * 11.1;
       }
     }
 

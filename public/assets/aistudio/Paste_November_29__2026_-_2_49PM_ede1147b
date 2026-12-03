@@ -1,0 +1,1709 @@
+# ASTEROID OF ECHOES — THE VERDANT HAVEN | MAJOR LEVEL 2 REVAMP
+
+You are working on my existing game, ASTEROID OF ECHOES, a 3D browser-based experience built using Three.js, React, TypeScript and Vite.
+
+Your task is to perform a major revamp of LEVEL 2 — THE VERDANT HAVEN.
+
+THIS IS NOT A RECREATION OF LEVEL 2 FROM SCRATCH.
+
+This is an extensive upgrade, redesign, refinement and improvement of the existing Level 2 implementation. The current implementation contains working features, progression, interactions, assets, environmental systems, planting logic, memory systems, audio, a letter sequence, replanting, a panoramic observation window and Heaven's Garden.
+
+I want many things redesigned, improved, expanded, replaced or corrected where necessary.
+
+I want the overall graphical quality, model quality, architecture, physical interactions, animation, collision, rendering, colour grading, pathway, domes, botanical growth, cinematic moments and immersive presentation to be substantially better than the current implementation.
+
+Do not merely make cosmetic adjustments.
+
+Do not simply add more decorative meshes.
+
+Do not rebuild Level 2 using the same basic geometry and then claim the revamp is complete.
+
+Inspect the existing implementation, identify the weak areas, redesign the relevant systems and implement a substantial improvement.
+
+The final result must feel like a polished, immersive 3D exploration experience.
+
+---
+
+# SECTION 0 — IDENTIFY THE LEVEL AND PROTECT THE PROJECT
+
+There are two distinct levels in this game.
+
+## LEVEL 1 — ASTEROID OF ECHOES
+
+Level 1 is the original music album collection asteroid.
+
+It contains the existing album collection system, musical experiences, collectibles, progression and environment.
+
+DO NOT REVAMP LEVEL 1.
+
+Do not change its:
+- Album locations.
+- Album collection logic.
+- Song associations.
+- Song experience triggers.
+- Album completion state.
+- Album orbit animation.
+- Pathway unlock condition.
+- Existing environment.
+- Player movement.
+- Camera.
+- Existing musical experiences.
+- Existing functionality.
+
+Level 1 must continue functioning exactly as it currently does.
+
+## LEVEL 2 — THE VERDANT HAVEN
+
+Level 2 is the separate botanical research asteroid.
+
+The files associated with this level are located in the existing project, including:
+
+- `src/level2/VerdantHavenManager.ts`
+- `src/level2/VerdantHavenExterior.ts`
+- `src/level2/CelestialPathway.ts`
+- `src/level2/GreenhouseInterior.ts`
+- `src/level2/BotanicalSpecies.ts`
+- `src/level2/FirstPersonHandsRig.ts`
+- `src/level2/GreenhouseRobot.ts`
+- `src/level2/MemoryFlashbackManager.ts`
+- `src/level2/VerdantHavenAudio.ts`
+- `src/level2/types.ts`
+
+Also inspect:
+- `src/components/GameCanvas.tsx`
+- `src/services/qualitySettings.ts`
+- `src/services/assetManager.ts`
+- `src/experiences/utils/proceduralShapes.ts`
+- The current content files inside `public/content/`.
+
+These files are not a list of files to replace indiscriminately. They are the existing architecture you must understand and improve.
+
+Inspect the actual working environment before coding.
+
+If the current working files differ from the GitHub branch, the current working environment is the authoritative version for the implementation.
+
+Do not overwrite newer work with older repository versions.
+
+Do not create a duplicate Level 2.
+
+Do not discard working functionality simply because a redesign would be easier to implement from scratch.
+
+---
+
+# SECTION 1 — THE REVAMP GOAL
+
+The current Level 2 needs a significant improvement in the quality of its 3D models, environmental construction, graphical rendering, physical interactions, collision, animation and presentation.
+
+I want the environment to feel designed rather than procedurally assembled from basic primitives.
+
+The existing implementation may contain models or structures that:
+- Look too simple.
+- Have poor proportions.
+- Lack structural details.
+- Use repetitive geometry.
+- Look flat.
+- Have weak textures.
+- Have poor lighting.
+- Have incorrect collision.
+- Are not solid.
+- Have visual clipping.
+- Have awkward positioning.
+- Have unrealistic transitions.
+- Look like generic AI-generated sci-fi objects.
+- Lack believable construction.
+- Have weak or abrupt animations.
+
+Find these problems and correct them.
+
+The revamp should improve the actual models and their construction, not merely their colours.
+
+Prioritize:
+
+1. High-quality architectural models.
+2. Larger and better-designed domes.
+3. Better connecting modules and corridors.
+4. Properly constructed doors.
+5. Correct collision throughout Level 2.
+6. A redesigned celestial pathway.
+7. Improved terrain and asteroid geometry.
+8. Better plant models.
+9. More realistic plant growth.
+10. Better flowering and petal animations.
+11. Improved greenhouse layout.
+12. A redesigned Heaven's Garden.
+13. Better panoramic window presentation.
+14. Improved first-person hand models.
+15. Better letter presentation.
+16. Improved lighting and colour grading.
+17. Better materials and textures.
+18. Improved animations.
+19. More cinematic presentation.
+20. Reliable gameplay and performance.
+
+---
+
+# SECTION 2 — FULL 3D MODEL AND ASSET REVAMP
+
+Conduct a comprehensive audit of the actual 3D assets used in Level 2.
+
+Do not rely solely on source code to determine model quality.
+
+Where possible, inspect the models in the actual rendered scene.
+
+Inspect the geometry, proportions, topology, materials, textures, shadows, reflections, scale, positioning, collision and animation.
+
+Audit every significant component of Level 2.
+
+## Models to inspect
+
+### Exterior
+- Asteroid terrain.
+- Surface rocks.
+- Craters.
+- Dust.
+- Celestial pathway.
+- Exterior habitat.
+- Main dome.
+- Connecting domes.
+- Corridors.
+- Airlocks.
+- Exterior doors.
+- Solar panels.
+- Antennas.
+- Exterior research equipment.
+
+### Greenhouse
+- Dome interior.
+- Structural ribs.
+- Wall panels.
+- Glass.
+- Support structures.
+- Soil beds.
+- Planting stations.
+- Seedling trays.
+- Workstations.
+- Environmental panels.
+- Irrigation.
+- Water reservoirs.
+- Grow lights.
+- Monitoring equipment.
+- Storage.
+- Tools.
+- Ventilation.
+- Cables.
+- Pipes.
+
+### Botanical models
+- Seedlings.
+- Roses.
+- Ivory flowers.
+- Lavender flowers.
+- Peach flowers.
+- Golden flowers.
+- Ornamental plants.
+- Ferns.
+- Vines.
+- Broad-leaf plants.
+- Flower clusters.
+- Heaven's Garden plants.
+- Hero flower.
+- Soil and roots.
+
+### Interactive models
+- Gloved hands.
+- Watering equipment.
+- Botanical journal.
+- Physical letter.
+- Maintenance robot.
+- Doors.
+- Controls.
+- Planting tools.
+- Flower containers.
+
+For each asset, identify whether it should be:
+- Rebuilt.
+- Refined.
+- Rescaled.
+- Repositioned.
+- Re-textured.
+- Re-animated.
+- Replaced.
+- Optimized.
+
+Do not retain a visibly poor model merely because it already exists.
+
+---
+
+# SECTION 3 — HIGH-QUALITY MESHES AND GEOMETRY
+
+Improve the actual mesh detail of the Level 2 environment.
+
+I want the models to have believable shapes and construction.
+
+## General geometry quality
+
+Improve:
+- Surface curvature.
+- Edge transitions.
+- Thickness.
+- Structural support.
+- Proportions.
+- Silhouette.
+- Mesh density where appropriate.
+- Smoothness.
+- Bevels.
+- Material separation.
+- Surface detail.
+- Geometry variation.
+
+Use appropriately detailed geometry where it contributes to the final visual quality.
+
+Do not increase polygons indiscriminately.
+
+Avoid:
+- Basic cubes used as finished models.
+- Basic spheres used as finished architecture.
+- Flat planes masquerading as complex structures.
+- Extremely thin geometry.
+- Intersecting meshes.
+- Visible clipping.
+- Repeated identical objects without variation.
+- Poorly scaled structures.
+- Unnatural object placement.
+- Meshes that look unfinished.
+
+Use a coherent combination of geometry, textures, materials, lighting and appropriate surface detail.
+
+## Structural detail
+
+Add appropriate:
+- Beveled edges.
+- Structural brackets.
+- Bolts.
+- Fasteners.
+- Reinforcement ribs.
+- Joint assemblies.
+- Panel seams.
+- Support structures.
+- Cable attachments.
+- Mounting brackets.
+- Hinges.
+- Seals.
+- Access panels.
+- Mechanical details.
+
+These should be correctly placed and proportionate.
+
+Do not add random mechanical decorations that have no structural purpose.
+
+---
+
+# SECTION 4 — REBUILD AND ENLARGE THE DOMES
+
+The current domes need to be significantly improved.
+
+I want the domes to be larger, more believable, better proportioned and more architecturally interesting.
+
+Do not merely scale the current dome meshes uniformly.
+
+Redesign their structure.
+
+## Dome architecture
+
+Create a more sophisticated modular habitat system.
+
+The architecture should feature:
+
+- Larger primary dome.
+- Better proportions.
+- More spacious interiors.
+- Reinforced structural rings.
+- Segmented inflatable panels.
+- Multi-layered composite materials.
+- Reinforced structural ribs.
+- Proper attachment points.
+- Pressure-support systems.
+- Tension structures.
+- Structural connectors.
+- Transparent sections.
+- Proper airlocks.
+- Maintenance access.
+- Integrated environmental equipment.
+- Lighting.
+- Ventilation.
+- Cable routing.
+- Support structures.
+
+The domes must look like believable engineered habitats rather than oversized balloons.
+
+## Dome expansion
+
+Increase the size of the main greenhouse where necessary.
+
+Improve the usable space.
+
+Ensure that the player can comfortably:
+- Move around.
+- Approach planting beds.
+- Interact with equipment.
+- Carry plants.
+- Turn.
+- Enter corridors.
+- Approach the observation window.
+- Walk through doors.
+- Reach Heaven's Garden.
+
+Do not enlarge the dome without adjusting the surrounding structures, pathways, doors, furniture, planting beds, player collision, interaction ranges and camera.
+
+A larger dome must be a properly redesigned environment, not a uniformly scaled scene.
+
+## Connecting domes
+
+Redesign the secondary domes.
+
+Make them visually distinct but architecturally cohesive.
+
+Each dome must have:
+- A believable purpose.
+- A unique silhouette or structural variation.
+- Proper connection points.
+- Proper corridors.
+- Proper doors.
+- Structural support.
+- Exterior equipment.
+
+The future-level domes should be physically integrated into the station.
+
+Their interiors and gameplay may remain unimplemented, but the doors must remain real, solid and locked.
+
+Do not create fake visual connections.
+
+---
+
+# SECTION 5 — CORRIDORS, PATHWAYS AND ENVIRONMENTAL LAYOUT
+
+The current pathway and overall layout need to be improved.
+
+Inspect the existing pathway dimensions, player movement, ground heights, entrance positions and the positioning of the habitat.
+
+Redesign the pathways where necessary.
+
+## Celestial pathway between Level 1 and Level 2
+
+The pathway must retain its existing progression role.
+
+It must still connect the original asteroid to the second asteroid.
+
+Do not change the album collection unlock condition.
+
+However, redesign the pathway's visual construction and proportions.
+
+Improve:
+- Width.
+- Step dimensions.
+- Spacing.
+- Height transitions.
+- Surface.
+- Side structures.
+- Lighting.
+- Structural composition.
+- Walkability.
+- Collision.
+- Connection to both asteroids.
+
+The pathway must feel comfortable to traverse.
+
+The player should not:
+- Fall through it.
+- Walk through the steps.
+- Get stuck between steps.
+- Clip into the pathway.
+- Be pushed unexpectedly.
+- Experience sudden height changes.
+
+If the existing narrow staircase is awkward, widen it and redesign its proportions.
+
+Keep it visually cinematic and appropriate for the space between the asteroids.
+
+## Level 2 exterior pathways
+
+Redesign the exterior pathways around the habitat.
+
+Ensure that the player has a clearly understandable route from the arrival area to the main entrance.
+
+Create believable paths between:
+- Arrival point.
+- Exterior research modules.
+- Main airlock.
+- Connecting domes.
+- Locked future-level doors.
+
+Use appropriately constructed path surfaces, transitions and environmental landmarks.
+
+Avoid confusing layouts.
+
+Do not make the player walk over decorative geometry that is not intended to be walkable.
+
+---
+
+# SECTION 6 — SOLID GEOMETRY AND COLLISION AUDIT
+
+One of the most important problems in the current Level 2 is that some objects look solid but the player can pass through them.
+
+This must be comprehensively fixed.
+
+Do not only fix the doors.
+
+Audit the entire Level 2 collision system.
+
+## Collision audit targets
+
+- Dome walls.
+- Dome structural frames.
+- Exterior habitat walls.
+- Doors.
+- Door frames.
+- Airlocks.
+- Corridors.
+- Pathways.
+- Staircase steps.
+- Raised planting beds.
+- Large equipment.
+- Environmental stations.
+- Workstations.
+- Observation structures.
+- Locked future-level entrances.
+- Exterior rocks where appropriate.
+- Garden architecture.
+- Wall structures.
+- Floor boundaries.
+
+The player must not pass through objects that are physically solid.
+
+## Collision implementation
+
+Inspect the existing player movement and collision architecture.
+
+Do not create a second unrelated collision system.
+
+Use the appropriate collision approach for the current architecture.
+
+If the project uses custom positional collision, improve it appropriately.
+
+If a physics engine is already present, use the existing system.
+
+If the project does not use a physics engine, implement dependable collision detection and response for the relevant geometry.
+
+Do not rely only on visual meshes or an incomplete raycast implementation if that permits the player to clip through objects.
+
+## Collision requirements
+
+- Closed doors must be solid.
+- Locked doors must be solid.
+- Dome walls must be solid.
+- Corridor walls must be solid.
+- Door frames must be solid.
+- Pathway steps must be walkable and properly bounded.
+- Raised beds must have appropriate boundaries.
+- Large equipment must have collision.
+- The player must not fall through walkable surfaces.
+- The player must not pass through wall gaps.
+- The player must not clip through door panels.
+- The player must not clip through the floor.
+- Collision must be stable at different frame rates.
+- Collision must work during movement.
+- Collision must work during door animations.
+- Collision must work around corners.
+- Collision must work at different movement speeds.
+
+Use appropriate collider shapes rather than unnecessarily complex colliders for every detail.
+
+Do not create invisible collision walls that obstruct the player far away from the visual object.
+
+Collision must correspond reasonably closely to the actual visible geometry.
+
+## Door collision
+
+Every door must have proper collision.
+
+When closed:
+- The door must physically block the player.
+
+When opening:
+- The collider must follow or appropriately represent the actual door panel.
+- The doorway must become passable only when it is physically clear.
+
+When closing:
+- Do not trap the player.
+- Do not intersect the player.
+- Do not restore collision inside the player.
+
+Future-level doors must remain locked and physically solid.
+
+## Regression testing
+
+Test the player against each major structural object.
+
+Do not consider the collision audit complete without testing.
+
+---
+
+# SECTION 7 — REBUILD THE GREENHOUSE INTERIOR
+
+The greenhouse interior should receive a substantial visual and architectural overhaul.
+
+Do not simply add more decorative plants.
+
+Improve the actual structure, layout, proportions, materials and functionality.
+
+## Interior architecture
+
+Improve:
+- Dome interior structure.
+- Ribbing.
+- Wall panel construction.
+- Structural supports.
+- Floor.
+- Curved architectural surfaces.
+- Lighting.
+- Transparent sections.
+- Irrigation infrastructure.
+- Raised beds.
+- Planting areas.
+- Equipment placement.
+- Corridors.
+- Workstations.
+- Storage.
+- Environmental controls.
+
+The greenhouse should feel spacious, designed and functional.
+
+## Layout
+
+Reassess the placement of:
+- Seedling desk.
+- Planting bed.
+- Watering station.
+- Environmental panel.
+- Secondary planting beds.
+- Observation bench.
+- Panoramic window.
+- Heaven's Garden.
+- Robot patrol paths.
+- Doors.
+- Corridors.
+
+Do not allow objects to overlap awkwardly.
+
+Do not allow the player to interact from impossible distances.
+
+Ensure sufficient space around the objects.
+
+The greenhouse must have a natural flow.
+
+The player should intuitively move between the seedling desk, planting bed, watering station, flower, letter and final garden.
+
+---
+
+# SECTION 8 — MATERIALS AND TEXTURES
+
+Improve the materials across the entire Level 2.
+
+Do not use flat colours as the primary solution for detailed architectural objects.
+
+Use appropriate PBR materials.
+
+## Materials
+
+Improve the following:
+
+### Inflatable structures
+- Composite fabric.
+- Multi-layered material.
+- Fabric roughness.
+- Seams.
+- Panel variations.
+- Structural tension.
+
+### Structural metal
+- Brushed metal.
+- Aluminium.
+- Reinforced components.
+- Appropriate roughness.
+- Subtle imperfections.
+
+### Glass and transparent structures
+- Appropriate transparency.
+- Reflections.
+- Surface imperfections.
+- Thickness where appropriate.
+- Fresnel response where appropriate.
+
+### Soil
+- Texture variation.
+- Organic surface.
+- Moisture.
+- Natural colour variation.
+- Soil displacement during planting.
+
+### Plants
+- Leaf surfaces.
+- Leaf roughness.
+- Natural colour variation.
+- Subtle translucency.
+- Petal texture.
+- Stem texture.
+- Natural imperfections.
+
+### Wood in Heaven's Garden
+- Natural grain.
+- Surface variation.
+- Appropriate roughness.
+- Structural seams.
+
+### Paper
+- Texture.
+- Creases.
+- Warm colour.
+- Surface variation.
+- Natural edges.
+
+Do not make every surface glossy.
+
+Do not make every surface perfectly smooth.
+
+Do not overuse metallic materials.
+
+Ensure materials react correctly to lighting.
+
+---
+
+# SECTION 9 — COLOUR GRADING AND GRAPHICAL RENDERING REVAMP
+
+The entire Level 2 needs better graphical presentation.
+
+Inspect the actual renderer and rendering pipeline.
+
+The renderer is shared with Level 1, so ensure that any renderer-wide changes do not damage Level 1.
+
+Improve the visual presentation of Level 2 while preserving the existing Level 1 experience.
+
+## Colour palette
+
+### Exterior
+
+Use a restrained celestial palette:
+- Deep charcoal rock.
+- Muted grey.
+- Cool blue-grey shadows.
+- Desaturated celestial atmosphere.
+- Natural silver.
+- Off-white habitat structures.
+- Warm amber lights.
+
+### Research station
+
+Use:
+- Warm ivory.
+- Off-white.
+- Muted grey.
+- Brushed aluminium.
+- Natural beige.
+- Sage accents.
+- Subtle cyan technical indicators.
+- Warm architectural lighting.
+
+### Greenhouse
+
+Use:
+- Natural green.
+- Deep green.
+- Sage.
+- Earthy brown.
+- Warm ivory.
+- Natural flower colours.
+- Warm light.
+
+### Heaven's Garden
+
+Use:
+- Deep botanical green.
+- Dark natural wood.
+- Pink.
+- Ivory.
+- Lavender.
+- Peach.
+- Gold.
+- Warm amber light.
+
+## Colour grading
+
+Improve:
+- Exposure.
+- Contrast.
+- Saturation.
+- Tone mapping.
+- Lighting balance.
+- Shadow colour.
+- Highlights.
+- Material colour response.
+- White balance.
+
+Avoid:
+- Overexposure.
+- Excessive bloom.
+- Washed-out colours.
+- Oversaturated plants.
+- Neon colours.
+- Excessively purple lighting.
+- Excessively cyan lighting.
+- White surfaces that lose all detail.
+
+## Rendering
+
+Inspect:
+- Tone mapping.
+- Renderer exposure.
+- Colour space.
+- Shadow maps.
+- Ambient occlusion.
+- Bloom.
+- Reflection handling.
+- Environment lighting.
+- Directional light.
+- Hemisphere lighting.
+- Point lights.
+- Spotlights.
+- Post-processing.
+
+Use high-quality rendering where performance allows.
+
+Ensure that the visual quality is consistent across the scene.
+
+Do not create a letter spotlight that makes the entire greenhouse appear washed out.
+
+---
+
+# SECTION 10 — FLOWER GROWTH MUST BE SUBSTANTIALLY IMPROVED
+
+The current botanical growth system needs a significant improvement.
+
+I want plants to grow in a way that looks natural, gradual, organic and visually satisfying.
+
+Do not simply scale an existing flower mesh from small to large.
+
+## Seedling stage
+
+The initial seedling should have:
+- A believable stem.
+- Small leaves.
+- Appropriate root or soil attachment.
+- Natural proportions.
+- Distinct species characteristics.
+
+## Early growth
+
+During early growth:
+- Stem growth should occur gradually.
+- Leaves should unfold.
+- Leaf angles should change naturally.
+- The plant should not appear to stretch unnaturally.
+- The plant should not teleport into a larger model.
+
+## Mid growth
+
+During mid growth:
+- Additional leaves should develop.
+- Stem height should increase.
+- Branching may occur where appropriate.
+- Buds should begin to form.
+- The plant should become recognizably mature.
+
+## Flower formation
+
+The flowering stage should include:
+- Bud formation.
+- Bud expansion.
+- Petal formation.
+- Individual petal unfolding.
+- Natural variation.
+- Gradual bloom.
+
+The petals should not instantly pop into existence.
+
+The bloom must be visually satisfying.
+
+## Mature plant
+
+The mature plant should:
+- Have a believable silhouette.
+- Have distinct leaves.
+- Have natural stems.
+- Have a properly formed flower.
+- Have subtle environmental movement.
+- Respond appropriately to airflow.
+- Respond to interaction.
+
+## Animation
+
+Improve the existing animation system where necessary.
+
+Use staged growth rather than one uniform scale value.
+
+Growth should use carefully designed animation curves.
+
+Use appropriate easing.
+
+Ensure that the growth animation is frame-rate independent.
+
+Avoid sudden jumps.
+
+Avoid excessive shaking.
+
+Avoid unrealistic bending.
+
+---
+
+# SECTION 11 — INDIVIDUAL PLANT SPECIES MUST LOOK DIFFERENT
+
+Inspect the existing species system.
+
+The existing botanical species should retain their functional identity and journal integration.
+
+Improve the actual models.
+
+Each species must have its own:
+- Leaf shape.
+- Leaf arrangement.
+- Stem structure.
+- Growth pattern.
+- Flower structure.
+- Colour.
+- Mature silhouette.
+- Bloom animation.
+
+Avoid simply recolouring the same flower mesh.
+
+## Pink rose
+
+Improve:
+- Rosebud.
+- Layered petals.
+- Stem.
+- Leaves.
+- Thorn detail where appropriate.
+- Bloom animation.
+- Mature proportions.
+
+## Ivory flower
+
+Improve:
+- Delicate petal structure.
+- Natural flower centre.
+- Leaf arrangement.
+- Mature silhouette.
+
+## Lavender bellflower
+
+Improve:
+- Bell-shaped flower structures.
+- Branching.
+- Leaf arrangement.
+- Natural clusters.
+
+## Peach flower
+
+Improve:
+- Petal geometry.
+- Flower centre.
+- Stem.
+- Leaf arrangement.
+- Bloom animation.
+
+## Ornamental foliage
+
+Improve:
+- Leaf shapes.
+- Leaf layering.
+- Natural rosette or growth structure.
+- Surface texture.
+- Foliage movement.
+
+All plants must remain compatible with the existing species catalog, planting logic, journal, growth state and secondary planting functionality.
+
+---
+
+# SECTION 12 — PLANT INTERACTION AND ENVIRONMENTAL RESPONSE
+
+Improve plant interaction.
+
+Plants should feel alive.
+
+Implement or refine:
+- Gentle airflow.
+- Leaf sway.
+- Touch response.
+- Petal movement.
+- Water droplets.
+- Soil moisture.
+- Growth.
+- Flowering.
+- Interaction feedback.
+
+The response should be subtle.
+
+Do not make plants react excessively.
+
+Avoid exaggerated movement.
+
+## Watering
+
+Improve the watering experience.
+
+The water must:
+- Flow naturally.
+- Have a believable stream.
+- Produce droplets where appropriate.
+- Interact visually with soil.
+- Produce subtle splashes.
+- Darken the soil.
+- Stop correctly when the player stops pouring.
+
+The watering interaction must remain functional.
+
+The water should not look like a glowing beam.
+
+## Soil
+
+Improve the soil model.
+
+During planting:
+- Soil should be displaced.
+- The seedling should be positioned properly.
+- The soil should settle.
+- The plant should remain anchored.
+
+During watering:
+- Soil should change subtly.
+- Moisture should be visible.
+- Water should not appear to float above the soil.
+
+---
+
+# SECTION 13 — IMPROVE THE PANORAMIC OBSERVATION WINDOW
+
+The panoramic observation window is an important feature.
+
+Improve its architectural structure and presentation.
+
+Create a large, properly integrated panoramic observation window with:
+- Structural frame.
+- Reinforced supports.
+- Transparent material.
+- Appropriate thickness or simulated thickness.
+- Pressure seals.
+- Reflections.
+- Subtle surface imperfections.
+- Correct integration with the greenhouse dome.
+
+The view should feel expansive.
+
+Improve the celestial environment visible through the window.
+
+Ensure that the view is visually composed.
+
+The player should feel like she is standing inside an actual habitat looking into deep space.
+
+The window should not look like a flat image pasted into the environment.
+
+Improve the observation bench and surrounding area.
+
+The area should be comfortable and visually inviting.
+
+Do not make the observation window excessively bright.
+
+---
+
+# SECTION 14 — HEAVEN'S GARDEN MUST BE REBUILT AND IMPROVED
+
+Heaven's Garden is the final botanical sanctuary within Level 2.
+
+Use the previously supplied vertical garden reference image as the primary art direction.
+
+The current implementation should be inspected and substantially improved.
+
+Do not merely add more plants to the existing arrangement.
+
+Rebuild the composition where necessary.
+
+## Vertical garden wall
+
+Create a tall vertical garden wall featuring:
+- Dark natural wood.
+- Textured structural panels.
+- Panel divisions.
+- Structural framing.
+- Integrated planting systems.
+- Hidden irrigation.
+- Drainage.
+- Plant clusters.
+- Trailing plants.
+- Dense foliage.
+- Flowering clusters.
+- Natural variations.
+
+The wall must be actual 3D geometry.
+
+Do not use a flat image.
+
+## Layered plants
+
+Use:
+- Trailing vines.
+- Ferns.
+- Broad-leaf plants.
+- Dense foliage.
+- Small flowers.
+- Flower clusters.
+- Ground cover.
+
+Plants must have natural variation.
+
+Avoid repetitive identical plant clusters.
+
+## Lighting
+
+Use:
+- Recessed warm spotlights.
+- Integrated botanical lights.
+- Concealed light strips where appropriate.
+- Soft warm pools of light.
+- Natural shadowing.
+
+The lighting should illuminate individual plants and create depth.
+
+Avoid excessive bloom.
+
+## Flower bed
+
+Create a dense flower bed at the base of the vertical garden wall.
+
+Use:
+- Pink.
+- Ivory.
+- Lavender.
+- Peach.
+- Gold.
+- Natural greenery.
+
+Create natural layering.
+
+Taller plants towards the rear.
+
+Medium flowers in the middle.
+
+Smaller flowers and ground cover towards the front.
+
+## Pathway
+
+Create a natural-looking pathway leading to Heaven's Garden.
+
+Use:
+- Natural stone.
+- Textured surfaces.
+- Subtle low-level lighting.
+- Proper collision.
+
+The pathway should lead naturally to the garden.
+
+## Hero flower
+
+The original hero flower must be physically carried and replanted into Heaven's Garden.
+
+Do not duplicate it.
+
+The flower must become a permanent part of the garden.
+
+Improve the replanting interaction and final cinematic presentation.
+
+---
+
+# SECTION 15 — IMPROVE THE LETTER AND CINEMATIC PRESENTATION
+
+Preserve the existing physical letter system, but substantially improve its quality.
+
+The letter must be a physical 3D object.
+
+The text must be printed directly on the visible paper surface.
+
+Do not use floating text above the letter.
+
+Improve:
+- Paper geometry.
+- Paper thickness.
+- Texture.
+- Creases.
+- Fold structure.
+- Hand interaction.
+- Letter animation.
+- Text rendering.
+- Font.
+- Lighting.
+- Camera.
+- Opening.
+- Closing.
+
+## Text
+
+The text must remain directly mapped to the paper.
+
+Use an appropriate CanvasTexture or equivalent implementation.
+
+The text must move with the paper.
+
+It must not float.
+
+## Typography
+
+Use an archaic literary serif font.
+
+Use an appropriately integrated font asset, such as Cormorant Garamond, IM Fell English or a similarly suitable historical serif.
+
+Ensure the font actually loads.
+
+Use rich dark brown ink.
+
+Suggested colour:
+
+`#4A2C1A`
+
+or
+
+`#5B3825`
+
+The paper must be warm cream or aged parchment.
+
+Do not use pure white paper.
+
+Do not use pure black text.
+
+## Lighting
+
+During letter reading:
+- Reduce overall ambient light.
+- Reduce excessive exposure.
+- Reduce bloom.
+- Introduce a focused soft spotlight.
+- Illuminate the letter and hands.
+- Illuminate only a small part of the surrounding dome.
+- Keep the rest of the environment subdued.
+- Preserve readable text.
+
+The spotlight must not wash out the scene.
+
+## Opening
+
+Make the opening sequence slow and cinematic.
+
+The hands should carefully unfold the paper.
+
+The paper should bend naturally.
+
+Do not instantly reveal the text.
+
+## Closing
+
+Make the closing sequence equally immersive.
+
+The player should:
+- Fold the paper.
+- Hold it.
+- Lower it.
+- Return focus to the environment.
+
+Do not instantly remove the letter.
+
+Preserve the existing editable letter file.
+
+---
+
+# SECTION 16 — MEMORIES AND DREAMLIKE PRESENTATION
+
+Preserve the existing memory system.
+
+Improve the presentation of the memories.
+
+The memories should feel like fragments of the player's relationship.
+
+They should feel:
+- Intimate.
+- Dreamlike.
+- Warm.
+- Nostalgic.
+- Slightly melancholic.
+
+Do not make the memories look like generic UI overlays.
+
+Use:
+- Lighting transitions.
+- Gentle camera movement.
+- Depth of field.
+- Subtle environmental changes.
+- Audio transitions.
+- Contextual triggers.
+- Carefully composed visual moments.
+
+Do not interrupt essential gameplay.
+
+Do not trigger multiple memories simultaneously.
+
+Preserve the editable memory content.
+
+Improve the transitions rather than replacing the entire memory system.
+
+---
+
+# SECTION 17 — IMPROVE FIRST-PERSON HANDS
+
+The first-person hands should be substantially improved.
+
+The player should only see the gloved hands during Level 2 interactions.
+
+Do not introduce a third-person avatar.
+
+Improve:
+- Finger proportions.
+- Finger joints.
+- Palm structure.
+- Thumb.
+- Wrist.
+- Sleeve.
+- Glove material.
+- Stitching.
+- Reinforcement.
+- Flexible joints.
+- Finger articulation.
+
+Improve the animations for:
+- Picking up seedlings.
+- Carrying seedlings.
+- Planting.
+- Watering.
+- Touching flowers.
+- Picking up the hero flower.
+- Carrying the hero flower.
+- Replanting.
+- Holding the letter.
+- Opening the letter.
+- Closing the letter.
+- Operating controls.
+
+The hands must interact with actual objects.
+
+Avoid clipping.
+
+Ensure the objects are correctly positioned relative to the hand.
+
+Avoid overly exaggerated hand movement.
+
+---
+
+# SECTION 18 — IMPROVE THE MAINTENANCE ROBOT
+
+Preserve the existing robot functionality.
+
+Improve its physical design.
+
+It should look like a believable compact botanical maintenance rover.
+
+Improve:
+- Body structure.
+- Wheels.
+- Mechanical joints.
+- Arm structures.
+- Sensor assemblies.
+- Camera or sensing unit.
+- Materials.
+- Surface detail.
+- Proportions.
+- Animation.
+
+Improve its movement and interaction.
+
+Ensure that:
+- It does not clip through walls.
+- It does not clip through planting beds.
+- It does not clip through the player.
+- Its movement remains smooth.
+- It does not block the player unnecessarily.
+- Its routes remain compatible with the redesigned greenhouse.
+
+Preserve its inspection and environmental feedback functionality.
+
+---
+
+# SECTION 19 — AUDIO
+
+Preserve the existing Level 2 audio system.
+
+Improve where appropriate.
+
+The ambience should remain calm and atmospheric.
+
+Use:
+- Greenhouse ventilation.
+- Environmental hum.
+- Subtle equipment sounds.
+- Planting sounds.
+- Water sounds.
+- Watering sounds.
+- Door sounds.
+- Robot sounds.
+- Letter sounds.
+- Memory transitions.
+- Garden ambience.
+
+Avoid excessive sound effects.
+
+Avoid duplicate audio.
+
+Ensure that audio transitions are smooth.
+
+Preserve the existing Level 1 audio and musical experiences.
+
+---
+
+# SECTION 20 — PERFORMANCE AND GRAPHICAL QUALITY
+
+This revamp should improve graphical quality without making the game unnecessarily unstable or slow.
+
+Inspect the current quality settings.
+
+The game currently has High, Balanced and Performance quality modes.
+
+Ensure that the revamp remains compatible with them.
+
+## High
+
+Use:
+- Higher-quality shadows.
+- Appropriate texture quality.
+- Better rendering.
+- More detailed materials.
+- Higher particle density.
+- Appropriate post-processing.
+- Higher-quality lighting where supported.
+
+## Balanced
+
+Maintain a visually attractive experience.
+
+Reduce expensive effects where necessary.
+
+## Performance
+
+Maintain playable performance.
+
+Reduce expensive shadows, particle density and post-processing where appropriate.
+
+Do not remove essential gameplay features.
+
+## Optimization
+
+Use:
+- Instancing where appropriate.
+- Shared geometry.
+- Shared materials.
+- Texture reuse.
+- Efficient animation.
+- Delta-time updates.
+- Efficient collision.
+- Appropriate culling.
+- Resource disposal.
+- Reduced unnecessary rerenders.
+
+Avoid:
+- Memory leaks.
+- Duplicate textures.
+- Duplicate geometry.
+- Excessive draw calls.
+- Unnecessary high-resolution shadow maps.
+- Excessive transparent meshes.
+- Excessive particles.
+- Unnecessary scene updates.
+
+The game must remain responsive.
+
+---
+
+# SECTION 21 — IMPLEMENTATION STRATEGY
+
+Do not attempt to blindly rewrite every file in one pass.
+
+Perform the revamp in phases while working directly on the existing Level 2 implementation.
+
+## PHASE 1 — AUDIT
+
+Inspect the actual implementation.
+
+Identify:
+- Weak models.
+- Poor geometry.
+- Poor proportions.
+- Collision defects.
+- Rendering issues.
+- Lighting problems.
+- Pathway issues.
+- Dome issues.
+- Plant issues.
+- Animation issues.
+- Performance issues.
+
+## PHASE 2 — ARCHITECTURE AND EXTERIOR
+
+Revamp:
+- Asteroid terrain.
+- Habitat exterior.
+- Dome structure.
+- Dome scale.
+- Corridors.
+- Airlocks.
+- Exterior pathways.
+- Door collision.
+
+## PHASE 3 — CELESTIAL PATHWAY
+
+Revamp:
+- Step geometry.
+- Path width.
+- Height.
+- Surface.
+- Lighting.
+- Collision.
+- Traversal.
+
+## PHASE 4 — GREENHOUSE
+
+Revamp:
+- Interior architecture.
+- Floor.
+- Structural ribs.
+- Planting beds.
+- Equipment.
+- Workstations.
+- Environmental systems.
+- Layout.
+- Collision.
+
+## PHASE 5 — BOTANICAL SYSTEM
+
+Revamp:
+- Seedlings.
+- Species.
+- Leaves.
+- Stems.
+- Flowers.
+- Growth stages.
+- Bloom.
+- Touch response.
+- Watering.
+
+## PHASE 6 — HEAVEN'S GARDEN
+
+Rebuild and refine:
+- Vertical wall.
+- Wood structure.
+- Plant clusters.
+- Flower bed.
+- Lighting.
+- Pathway.
+- Hero flower replanting.
+
+## PHASE 7 — CINEMATIC SYSTEMS
+
+Improve:
+- Letter.
+- Spotlight.
+- Memory transitions.
+- Panoramic window.
+- Camera transitions.
+- Hands.
+- Robot.
+- Audio.
+
+## PHASE 8 — TESTING
+
+Test the entire Level 2.
+
+Fix defects.
+
+Do not stop after a successful compilation.
+
+---
+
+# SECTION 22 — REGRESSION TESTS
+
+Test the following.
+
+## Level 1
+
+- Album collection remains functional.
+- Album locations are unchanged.
+- Song experiences remain functional.
+- Album completion works.
+- Album orbit animation works.
+- Pathway unlock remains correct.
+- Level 1 controls remain intact.
+- Level 1 rendering remains intact.
+
+## Pathway
+
+- Pathway formation works.
+- Pathway is walkable.
+- Collision is correct.
+- Player cannot fall through.
+- Player cannot clip through steps.
+- Player can traverse smoothly.
+- Connection to Level 2 is correct.
+
+## Exterior
+
+- Player movement works.
+- Terrain collision works.
+- Walls are solid.
+- Doors are solid.
+- Corridors are solid.
+- Locked future doors are solid.
+- Player can navigate the exterior.
+- Airlock works.
+- Door collision changes appropriately during opening and closing.
+
+## Greenhouse
+
+- Player can enter.
+- Player can navigate.
+- Walls are solid.
+- Equipment has collision.
+- Planting beds have appropriate collision.
+- Doors work.
+- Interaction ranges are correct.
+- Player cannot clip through the dome.
+
+## Plants
+
+- Seedlings can be collected.
+- Seedlings can be planted.
+- Watering works.
+- Growth works.
+- Flowering works.
+- Species remain distinct.
+- Plants remain anchored.
+- Secondary planting remains functional.
+- Journal integration remains intact.
+
+## Letter
+
+- Flower interaction works.
+- Letter reveal works.
+- Letter opens.
+- Text is mapped onto paper.
+- Text is brown.
+- Font is loaded.
+- Text is readable.
+- Text does not float.
+- Spotlight is controlled.
+- Scene is not excessively bright.
+- Letter closes.
+- Player regains control.
+
+## Replanting
+
+- Hero flower is lifted.
+- Hero flower is carried.
+- Hero flower is replanted.
+- Flower remains in Heaven's Garden.
+- Flower is not duplicated.
+- Garden watering works.
+- Completion works.
+
+## Performance
+
+- No memory leaks.
+- No broken assets.
+- No major frame-rate drops.
+- No unnecessary render updates.
+- No broken quality presets.
+
+---
+
+# SECTION 23 — DEVELOPMENT RULES
+
+1. Work directly on the existing project.
+2. Do not recreate Level 2 from scratch.
+3. Do not replace working features unnecessarily.
+4. Do not modify Level 1 unnecessarily.
+5. Do not remove existing functionality.
+6. Do not create duplicate managers.
+7. Do not create duplicate scene systems.
+8. Do not introduce unnecessary dependencies.
+9. Do not replace the architecture without a clear reason.
+10. Inspect actual code before modifying it.
+11. Fix underlying bugs rather than hiding them.
+12. Improve actual 3D models rather than only changing colours.
+13. Improve actual geometry rather than adding random decorations.
+14. Ensure collision is functional.
+15. Ensure doors are solid.
+16. Ensure the pathway is walkable.
+17. Ensure the domes are larger and better constructed.
+18. Ensure the plants grow naturally.
+19. Ensure the letter text is physically mapped to the paper.
+20. Ensure lighting is balanced.
+21. Ensure colour grading is coherent.
+22. Ensure the game remains playable.
+23. Ensure the game remains compatible with the existing architecture.
+24. Test the implementation.
+25. Fix regressions before declaring completion.
+
+---
+
+# FINAL OBJECTIVE
+
+I want LEVEL 2 — THE VERDANT HAVEN to undergo a major visual and functional revamp.
+
+The existing experience should evolve into a much more sophisticated 3D environment.
+
+The asteroid should look better.
+
+The pathway should be better designed and adjusted.
+
+The domes should be larger, more detailed, structurally believable and properly constructed.
+
+The connecting modules should look realistic.
+
+The doors should be solid and correctly implemented.
+
+The player must not phase through solid objects.
+
+The greenhouse should be spacious, beautiful and immersive.
+
+The plants should have better models, natural growth and satisfying bloom animations.
+
+The Heaven's Garden should be a stunning vertical botanical sanctuary.
+
+The panoramic window should be extraordinary.
+
+The rendering, colour grading, lighting, textures, meshes, shadows and materials should be substantially improved.
+
+The letter should be physical, beautifully rendered, properly illuminated and immersive.
+
+The memories should feel dreamlike and emotional.
+
+The first-person interactions should be believable.
+
+The entire level should feel cohesive and polished.
+
+This is a substantial revamp of the existing Level 2, not a new implementation.
+
+Preserve the existing working features while significantly improving the environment, assets, graphics, interaction, architecture and gameplay quality.
+
+Do not declare the revamp complete until the actual Level 2 has been implemented, tested and its defects corrected.

@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import {
-  createAnimatedRoseRig,
   createRoseSharedResources,
   disposeObject3DTree,
   disposeRoseSharedResources,
   RoseSharedResources,
 } from '../experiences/utils/proceduralShapes';
-import { buildSpeciesSeedlingMesh } from './BotanicalSpecies';
+import {
+  buildSpeciesSeedlingMesh,
+  createLevel2HeroRoseRig,
+} from './BotanicalSpecies';
 import {
   BotanicalJournalEntry,
   FirstPersonHandAction,
@@ -215,47 +217,48 @@ export class FirstPersonHandsRig {
     const forearm = new THREE.Group();
     root.add(forearm);
 
-    const sleeveGeo = new THREE.CylinderGeometry(0.056, 0.068, 0.38, 16);
+    const sleeveGeo = new THREE.CylinderGeometry(0.056, 0.072, 0.42, 18);
     sleeveGeo.rotateX(Math.PI / 2);
     const sleeveMesh = new THREE.Mesh(sleeveGeo, this.whiteFabricMat);
-    sleeveMesh.position.set(0, 0, 0.2);
+    sleeveMesh.position.set(0, 0, 0.22);
     forearm.add(sleeveMesh);
 
-    const stripeGeo = new THREE.CylinderGeometry(0.058, 0.06, 0.022, 16);
+    const stripeGeo = new THREE.CylinderGeometry(0.058, 0.06, 0.022, 18);
     stripeGeo.rotateX(Math.PI / 2);
     const stripeMesh = new THREE.Mesh(stripeGeo, this.accentStripeMat);
-    stripeMesh.position.set(0, 0, 0.09);
+    stripeMesh.position.set(0, 0, 0.095);
     forearm.add(stripeMesh);
 
-    for (let r = 0; r < 3; r++) {
+    // 4-pleat articulated bellows wrist transition
+    for (let r = 0; r < 4; r++) {
       const rib = new THREE.Mesh(
-        new THREE.TorusGeometry(0.055, 0.008, 8, 18),
+        new THREE.TorusGeometry(0.052 + r * 0.0014, 0.007, 8, 18),
         this.flexBellowsMat
       );
-      rib.position.set(0, 0, 0.045 + r * 0.024);
+      rib.position.set(0, 0, 0.032 + r * 0.018);
       forearm.add(rib);
     }
 
     const wristRing = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.049, 0.052, 0.032, 18),
+      new THREE.CylinderGeometry(0.048, 0.052, 0.028, 18),
       this.jointMetalMat
     );
     wristRing.rotation.x = Math.PI / 2;
-    wristRing.position.set(0, 0, 0.014);
+    wristRing.position.set(0, 0, 0.012);
     forearm.add(wristRing);
 
     const cuffBadge = new THREE.Mesh(
       new THREE.BoxGeometry(0.028, 0.012, 0.042),
       this.jointMetalMat
     );
-    cuffBadge.position.set(sign * 0.01, 0.052, 0.055);
+    cuffBadge.position.set(sign * 0.01, 0.052, 0.058);
     forearm.add(cuffBadge);
 
     const cuffLed = new THREE.Mesh(
       new THREE.BoxGeometry(0.012, 0.004, 0.01),
       this.cuffLedMat
     );
-    cuffLed.position.set(sign * 0.01, 0.059, 0.055);
+    cuffLed.position.set(sign * 0.01, 0.059, 0.058);
     forearm.add(cuffLed);
 
     const wristJoint = new THREE.Group();
@@ -263,46 +266,52 @@ export class FirstPersonHandsRig {
     forearm.add(wristJoint);
 
     const wristSphere = new THREE.Mesh(
-      new THREE.SphereGeometry(0.041, 12, 10),
+      new THREE.SphereGeometry(0.041, 14, 10),
       this.flexBellowsMat
     );
-    wristSphere.scale.set(1.05, 0.72, 0.9);
+    wristSphere.scale.set(1.06, 0.68, 0.9);
     wristJoint.add(wristSphere);
 
     const palm = new THREE.Group();
     palm.position.set(0, 0, -0.02);
     wristJoint.add(palm);
 
-    const palmBody = new THREE.Mesh(
-      new THREE.BoxGeometry(0.082, 0.028, 0.088),
+    // Sculpted anatomical metacarpal palm shell (rounded organic EVA silhouette)
+    const palmCore = new THREE.Mesh(
+      new THREE.SphereGeometry(0.048, 16, 12),
       this.whiteFabricMat
     );
-    palmBody.position.set(0, 0, -0.044);
-    palm.add(palmBody);
+    palmCore.scale.set(0.92, 0.34, 1.02);
+    palmCore.position.set(0, 0, -0.044);
+    palm.add(palmCore);
 
     const knucklePlate = new THREE.Mesh(
-      new THREE.BoxGeometry(0.078, 0.012, 0.03),
+      new THREE.CapsuleGeometry(0.012, 0.058, 6, 10),
       this.flexBellowsMat
     );
-    knucklePlate.position.set(0, 0.013, -0.076);
+    knucklePlate.rotation.z = Math.PI / 2;
+    knucklePlate.position.set(0, 0.011, -0.076);
     palm.add(knucklePlate);
 
     const dorsalSeam = new THREE.Mesh(
-      new THREE.BoxGeometry(0.046, 0.007, 0.048),
+      new THREE.CapsuleGeometry(0.016, 0.03, 6, 10),
       this.jointMetalMat
     );
-    dorsalSeam.position.set(0, 0.015, -0.036);
+    dorsalSeam.rotation.x = Math.PI / 2;
+    dorsalSeam.scale.set(1.3, 0.35, 1.0);
+    dorsalSeam.position.set(0, 0.014, -0.036);
     palm.add(dorsalSeam);
 
     const palmPad = new THREE.Mesh(
-      new THREE.BoxGeometry(0.068, 0.008, 0.066),
+      new THREE.SphereGeometry(0.036, 14, 10),
       this.gripPadMat
     );
-    palmPad.position.set(0, -0.013, -0.046);
+    palmPad.scale.set(0.95, 0.24, 0.96);
+    palmPad.position.set(0, -0.011, -0.048);
     palm.add(palmPad);
 
     const gripMount = new THREE.Group();
-    gripMount.position.set(-sign * 0.01, -0.024, -0.056);
+    gripMount.position.set(-sign * 0.012, -0.022, -0.058);
     palm.add(gripMount);
 
     const makeFinger = (
@@ -465,9 +474,9 @@ export class FirstPersonHandsRig {
     soil.position.set(0, 0.058, 0);
     g.add(soil);
 
-    const rose = createAnimatedRoseRig(this.roseShared, 1, 0.3, 0.45);
+    const rose = createLevel2HeroRoseRig(this.roseShared);
     rose.setBloomProgress(1.0);
-    rose.root.position.set(0, 0.06, 0);
+    rose.root.position.set(0, 0.055, 0);
     rose.root.scale.setScalar(0.24);
     g.add(rose.root);
 

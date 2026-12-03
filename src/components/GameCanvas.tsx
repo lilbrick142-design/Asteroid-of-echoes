@@ -1547,7 +1547,10 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       dissolveMat.opacity = 0;
       if (bloomPass) {
         bloomPass.strength = 0.28;
+        bloomPass.radius = 0.48;
+        bloomPass.threshold = 0.78;
       }
+      renderer.toneMappingExposure = 0.98;
       verdantManager.resetToLocked();
       playerGroup.visible = true;
       playerPosRef.current.set(0, sampleAsteroid1GroundY(0, 0), 0);
@@ -2072,6 +2075,48 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         if (!completionOverlayShown && completionNotifyTimer >= 5.8 && stage === 'LEVEL1_GAMEPLAY') {
           completionOverlayShown = true;
           onAllCollectedRef.current();
+        }
+      }
+
+      // Level 2 Restrained Atmospheric Grading (leaves Level 1 100% untouched)
+      const mood = verdantManager.getRenderingMoodState(playerPosRef.current);
+      if (noActiveExp && (mood.isInsideGreenhouse || mood.isOnHavenExterior)) {
+        const targetExposure = mood.isInsideGreenhouse
+          ? THREE.MathUtils.lerp(0.89, 0.83, mood.spotlightAlpha)
+          : 0.94;
+        renderer.toneMappingExposure = THREE.MathUtils.damp(
+          renderer.toneMappingExposure,
+          targetExposure,
+          5,
+          delta
+        );
+        if (bloomPass) {
+          const targetStrength = mood.isInsideGreenhouse
+            ? THREE.MathUtils.lerp(0.11, 0.08, mood.spotlightAlpha)
+            : 0.16;
+          const targetThreshold = mood.isInsideGreenhouse
+            ? THREE.MathUtils.lerp(0.89, 0.93, mood.spotlightAlpha)
+            : 0.85;
+          const targetRadius = mood.isInsideGreenhouse ? 0.34 : 0.4;
+          bloomPass.strength = THREE.MathUtils.damp(bloomPass.strength, targetStrength, 5, delta);
+          bloomPass.threshold = THREE.MathUtils.damp(bloomPass.threshold, targetThreshold, 5, delta);
+          bloomPass.radius = THREE.MathUtils.damp(bloomPass.radius, targetRadius, 5, delta);
+        }
+      } else if (noActiveExp && !mood.isInsideGreenhouse && !mood.isOnHavenExterior) {
+        const isOrbitalDissolving =
+          collected.length === TOTAL_SONGS_COUNT && albumDissolveInitialized && !albumDissolveDone;
+        if (!isOrbitalDissolving) {
+          renderer.toneMappingExposure = THREE.MathUtils.damp(
+            renderer.toneMappingExposure,
+            0.98,
+            5,
+            delta
+          );
+          if (bloomPass) {
+            bloomPass.strength = THREE.MathUtils.damp(bloomPass.strength, 0.28, 5, delta);
+            bloomPass.threshold = THREE.MathUtils.damp(bloomPass.threshold, 0.78, 5, delta);
+            bloomPass.radius = THREE.MathUtils.damp(bloomPass.radius, 0.48, 5, delta);
+          }
         }
       }
 
