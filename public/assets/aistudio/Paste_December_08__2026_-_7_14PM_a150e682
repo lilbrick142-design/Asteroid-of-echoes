@@ -1,0 +1,1443 @@
+# ASTEROID OF ECHOES — COMPLETE MASTER REVAMP AND IMPLEMENTATION PROMPT
+
+## PROJECT
+**Asteroid of Echoes**
+
+Repository: `https://github.com/lilbrick142-design/Asteroid-of-echoes`
+
+Branch: `main`
+
+Technology: React 19, TypeScript, Vite, Three.js, WebGL, Tailwind CSS 4, Motion, Web Audio API.
+
+## YOUR ROLE
+
+Act as a senior 3D game engineer, Three.js specialist, technical artist, character animator, interaction designer, UI/UX designer and performance engineer.
+
+You are responsible for transforming the existing Asteroid of Echoes project into a polished, immersive, emotionally expressive 3D browser game.
+
+This is a major revamp of an existing game, NOT a recreation.
+
+You must work with the existing source code, architecture, assets, systems, mechanics and progression. Preserve the features that already work. Refactor where necessary, but do not casually replace entire systems simply because a new implementation seems easier.
+
+The result should feel like a complete, carefully crafted game rather than a technical prototype.
+
+---
+
+# PART 1 — MANDATORY REPOSITORY AUDIT
+
+Before modifying anything, inspect the current repository on `main`.
+
+Do not rely exclusively on this prompt's file descriptions. They identify important files and known architectural responsibilities, but you must inspect their current contents and follow their actual imports, exports, state flows and dependencies.
+
+Do not assume the code has remained unchanged since an earlier audit.
+
+## 1.1 Main application and game state
+
+### `src/App.tsx`
+
+Current responsibilities include:
+- Main game stage and progression.
+- Album collection state.
+- Active song experience subscription.
+- Player controls.
+- Jukebox visibility.
+- Level 2 UI snapshot and action references.
+- Audio initialization.
+- Mounting the game canvas and interface overlays.
+
+Inspect:
+- Every game stage and transition.
+- How Level 1 gameplay is entered and exited.
+- How albums are collected.
+- How song experiences are launched.
+- How the Level 2 manager and UI are connected.
+- How controls are passed to the game.
+- Which overlays are visible in each state.
+
+Changes required:
+- Introduce a properly organized UI state structure for menus, settings, wardrobe, pause and collection.
+- Avoid excessive React rerenders during continuous movement.
+- Add the redesigned Level 1 interface.
+- Apply the shared UI component system to Level 2.
+- Preserve existing game progression and album gating.
+- Make all overlay transitions smooth and responsive.
+- Ensure modals and menus properly suspend movement and interaction.
+- Prevent Level 1-specific UI or settings from accidentally changing Level 2 gameplay.
+
+Do not introduce unnecessary duplicate state when existing state managers can be extended.
+
+### `src/types.ts`
+
+Currently defines:
+- GameStage.
+- VisualQualityLevel.
+- ExperienceType.
+- SongExperienceConfig.
+- ActiveExperienceState.
+- CollectibleItem.
+- PlayerControls.
+
+Changes required:
+- Extend types for the new animation and interaction states.
+- Add avatar customization configuration.
+- Add settings and quality options where necessary.
+- Add appropriate input and interaction types.
+- Preserve compatibility with existing song configuration.
+- Keep Level 2's `PlayerControls` and first-person control architecture compatible.
+
+Do not turn this file into a dumping ground. Move specialized types into appropriate modules.
+
+### `src/main.tsx`
+
+Inspect application initialization and global styles.
+
+Ensure the new design system and responsive viewport configuration are initialized correctly.
+
+### `index.html`
+
+Improve:
+- Viewport configuration.
+- Mobile safe-area support.
+- Theme colour.
+- Font loading strategy.
+- Loading presentation.
+
+Support landscape mobile play and modern dynamic viewport dimensions.
+
+Do not introduce dependencies that are unnecessary for these changes.
+
+---
+
+# PART 2 — CENTRAL 3D WORLD AND PLAYER REVAMP
+
+## 2.1 `src/components/GameCanvas.tsx`
+
+This is one of the most important files in the repository.
+
+It is a large central Three.js implementation responsible for substantial portions of:
+- Scene creation.
+- Camera.
+- Renderer.
+- Environment.
+- Player.
+- Movement.
+- Album objects.
+- Lighting.
+- Particles.
+- Animation loop.
+- Song experience integration.
+- Level 2 integration.
+
+Do not blindly rewrite this entire file.
+
+First map its initialization, animation loop, input handlers, rendering lifecycle, event listeners, cleanup and Level 2 manager integration.
+
+### Required architectural improvements
+
+Gradually extract independent responsibilities into focused modules.
+
+Potential modules:
+
+- `src/level1/CameraRig.ts`
+- `src/level1/PlayerAvatar.ts`
+- `src/level1/PlayerAnimationController.ts`
+- `src/level1/IslandTerrain.ts`
+- `src/level1/RockField.ts`
+- `src/level1/StarfieldLayers.ts`
+- `src/level1/PlanetShaders.ts`
+- `src/level1/AlbumPresentation.ts`
+- `src/level1/LightingArc.ts`
+- `src/level1/Level1InteractionController.ts`
+
+Create them only where they meaningfully improve separation and maintainability.
+
+### Camera
+
+Current camera behaviour must be inspected carefully.
+
+The target is a free-orbit third-person camera:
+
+- Unlimited horizontal rotation.
+- True vertical look.
+- Pitch approximately -30 to +75 degrees, adjusted for collision and comfort.
+- Adjustable zoom.
+- Smooth camera follow.
+- Mouse drag and touch drag.
+- Optional pointer lock on supported desktop browsers.
+- Normal drag fallback.
+- Sensitivity setting.
+- Invert vertical look setting.
+- Smooth transitions into cinematic camera positions.
+- Camera collision prevention around terrain and major objects.
+
+Song-specific camera choreography must retain priority when appropriate, but the player should not become trapped in a scripted camera state.
+
+Provide an immediate way to regain normal camera control.
+
+Do not apply this third-person camera to Level 2.
+
+### Environment and 3D models
+
+Improve the quality of:
+- Main asteroid terrain.
+- Floating rocks.
+- Large boulders.
+- Crystals.
+- Moss and vegetation.
+- Planets.
+- Moon.
+- Starfield.
+- Nebulae.
+- Celestial structures.
+- Album pedestals and frames.
+
+The asteroid should have natural geological variation, believable terrain transitions, craters, mineral veins and carefully controlled emissive details.
+
+Use procedural terrain, shared materials, instancing and suitable existing assets.
+
+Improve the planets with:
+- Better surface detail.
+- Atmospheric rims.
+- Natural lighting transitions.
+- More convincing rings and shadows.
+- Rotational motion.
+- Better depth and scale.
+
+Avoid excessive glow as a substitute for geometry or material quality.
+
+### Lighting
+
+Build a coherent lighting system.
+
+The main environment should evolve subtly as albums are collected.
+
+Explore a seven-stage lighting progression:
+- Initial cool moonlight.
+- Gradual lavender warmth.
+- Rose-gold accents.
+- Brighter pearl highlights.
+- A more luminous celestial environment as collection progresses.
+
+Preserve song-specific lighting during individual experiences.
+
+Do not allow song lighting to permanently contaminate the main scene after an experience exits.
+
+---
+
+# PART 3 — A COMPLETE PLAYER CHARACTER AND WARDROBE
+
+## 3.1 Existing player implementation
+
+The current avatar is constructed within `GameCanvas.tsx` using primitive geometry.
+
+Improve it substantially.
+
+### Character model
+
+Create a cohesive astronaut with:
+- Proper torso and waist.
+- Detailed helmet.
+- Reflective visor.
+- Neck and shoulder structure.
+- Articulated upper arms and forearms.
+- Gloves and hands.
+- Thighs and lower legs.
+- Knees and boots.
+- Backpack.
+- Integrated chest core.
+- Suit seams, fasteners and mechanical details.
+
+Maintain a believable astronaut silhouette.
+
+Use procedural geometry or appropriately licensed assets.
+
+Avoid loading excessively large models.
+
+## 3.2 Complete walking and character animation
+
+This is a major priority.
+
+The character must no longer slide across the asteroid with only a small rotation.
+
+Implement a coordinated locomotion system:
+
+**Idle**
+- Subtle breathing.
+- Natural weight shifting.
+- Gentle head movement.
+- Small hand and shoulder adjustments.
+
+**Walking**
+- Alternating leg movement.
+- Proper knee bending.
+- Foot lift.
+- Foot placement.
+- Heel-to-toe motion where practical.
+- Weight transfer.
+- Opposing arm swing.
+- Torso rotation.
+- Head stabilization.
+- Backpack follow-through.
+
+**Turning**
+- Anticipatory torso rotation.
+- Head orientation.
+- Gradual foot repositioning.
+- Smooth movement into the new direction.
+
+**Stopping**
+- Gradual reduction in gait.
+- Natural weight settling.
+- No abrupt freezing.
+
+**Interactions**
+- Reach toward objects.
+- Pick up or inspect selected objects.
+- Gesture toward significant celestial events.
+- Subtle celebratory movement after album collection.
+
+Use delta-time animation and blended states.
+
+Do not use arbitrary frame-count-based animation.
+
+The character must remain properly grounded on the terrain.
+
+## 3.3 Extensive wardrobe system
+
+Create a detailed wardrobe with meaningful customization.
+
+### Suit
+- Pearl white.
+- Midnight navy.
+- Lavender.
+- Rose-gold accents.
+- Silver.
+- Custom colour combinations.
+- Multiple material finishes.
+
+### Helmet
+- Shell colours.
+- Reflective visor.
+- Different visor tints.
+- Helmet lights.
+- Antenna variations.
+- Communication attachments.
+- Constellation decals.
+- Engraved symbols.
+
+### Suit accessories
+- Mission patches.
+- Moon insignia.
+- Constellation embroidery.
+- Flower pin.
+- Rose-gold nameplate.
+- Wrist display.
+- Shoulder badges.
+- Decorative collar.
+- Utility pouches.
+- Small scarf.
+
+### Backpack
+- Multiple shell designs.
+- Small satellite attachment.
+- Decorative antenna.
+- Hanging charm.
+- Small flower accessory.
+- Illuminated panels.
+
+### Personal accessories
+- Flower sprig.
+- Moon pin.
+- Small celestial charm.
+- Wristband.
+- Different gloves.
+- Different boots.
+- Subtle ribbon or fabric detail.
+
+Add more creative accessories after examining the existing model and wardrobe architecture.
+
+Do not fill the character with random decorations. Maintain an elegant visual identity.
+
+### Wardrobe interface
+
+Create:
+- A rotating 3D character preview.
+- Smooth camera movement.
+- Category navigation.
+- Colour and material selection.
+- Accessory previews.
+- Preset outfits.
+- Randomize button.
+- Reset button.
+- Save appearance locally.
+
+Accessories must attach to appropriate rig anchors and remain correctly positioned during animation.
+
+Do not let accessories clip through the character during walking, turning or interaction.
+
+---
+
+# PART 4 — ALL SEVEN SONG EXPERIENCES MUST BE REBUILT AT THE ANIMATION AND INTERACTION LEVEL
+
+This is not a Beige-only improvement.
+
+Every experience needs a detailed animation audit and a meaningful interactive identity.
+
+The goal is for each song to feel like entering a different living universe.
+
+## 4.1 Architecture already present
+
+### `src/experiences/ExperienceSceneController.ts`
+
+Currently creates and manages the seven experience implementations.
+
+Preserve this architecture unless a specific limitation requires an improvement.
+
+Improve:
+- Experience transitions.
+- Lifecycle handling.
+- Camera override blending.
+- Pause behaviour.
+- Interaction dispatch.
+- Cleanup.
+- State restoration.
+
+### `src/experiences/types.ts`
+
+The existing `ISongExperience` contract already supports:
+- `enter()`
+- `update()`
+- `getCameraOverride()`
+- `onPointerClick()`
+- `onInteract()`
+- `dispose()`
+
+Extend this contract carefully to support richer interactions, animation state and environmental reactions.
+
+Do not build a duplicate interaction architecture when the existing contract can be extended.
+
+Every experience must:
+- Register its interactive objects.
+- Update animations through delta time.
+- Respond to appropriate player interactions.
+- Clean up its objects and listeners.
+- Restore shared scene state.
+- Avoid affecting other experiences.
+
+## 4.2 Experience: My Love Mine All Mine — Mitski
+
+File: `src/experiences/CelestialGardenExperience.ts`
+
+This is the Celestial Garden.
+
+Improve the existing rose and flower rigs substantially.
+
+### Visual improvements
+- Better petal geometry.
+- Natural petal curvature.
+- Layered petal arrangement.
+- More realistic leaves.
+- Better stems.
+- Natural bud shape.
+- Better material roughness and translucency.
+- Improved pollen.
+- Better floating petals.
+- More detailed comets.
+
+### Animation improvements
+
+Create distinct stages:
+1. Dormant flower.
+2. Subtle response to proximity.
+3. Stem growth.
+4. Leaf unfolding.
+5. Bud formation.
+6. Sepal separation.
+7. Petal unfurling.
+8. Full bloom.
+9. Gentle settling.
+10. Petal release.
+
+Each stage should have smooth transitions.
+
+Flowers should have controlled variations so they do not all move identically.
+
+### Interactivity
+
+Allow the player to:
+- Approach a flower.
+- Watch it turn gently toward them.
+- Stay nearby to encourage a bloom.
+- Interact with a fully bloomed rose.
+- Release a wave of petals.
+- Disturb pollen and floating particles through movement.
+- Trigger a gentle wind.
+- Discover rare celestial flower interactions.
+
+Introduce a rare effect where petals form a temporary constellation.
+
+Preserve the existing staggered bloom waves, proximity opening, pollen and comet mechanics.
+
+Do not turn the experience into a repetitive flower-clicking task.
+
+## 4.3 Experience: Lady — Avenoir
+
+File: `src/experiences/CosmicDanceExperience.ts`
+
+This is the Binary Neutron Merger.
+
+Improve:
+- Neutron star geometry.
+- Surface detail.
+- Magnetic fields.
+- Accretion effects.
+- Orbital motion.
+- Gravitational ripples.
+- Expanding matter.
+- Kilonova.
+- Final lighting.
+
+### Animation
+
+The stars should spiral toward one another with increasing orbital speed.
+
+The movement should feel gravitational rather than like two objects rotating mechanically around a fixed point.
+
+Build anticipation toward the merger.
+
+Use layered motion and environmental reactions.
+
+### Interactivity
+
+Allow the player to:
+- Observe the stars from different angles.
+- Approach and reveal magnetic-field details.
+- Activate a scientific visualization.
+- Observe gravitational ripples passing through nearby particles.
+- Trigger an optional close observation sequence.
+- Initiate the final cinematic moment when the experience is ready.
+
+Do not allow arbitrary interactions to break the intended sequence.
+
+## 4.4 Experience: Heather — Conan Gray
+
+File: `src/experiences/LavenderDreamExperience.ts`
+
+This is the Death of a Massive Star.
+
+Improve:
+- Supergiant surface.
+- Plasma.
+- Turbulence.
+- Internal glow.
+- Instability.
+- Collapse.
+- Shockwave.
+- Expanding gas.
+- Filamentary remnants.
+
+### Animation
+
+Create a gradual lifecycle.
+
+The star should become increasingly unstable rather than immediately exploding.
+
+Use layered surface activity, changing colour and controlled expansion.
+
+The collapse should feel powerful and dramatic.
+
+### Interactivity
+
+Allow the player to:
+- Approach the star.
+- Observe its surface.
+- Activate close observation.
+- Interact with selected floating remnants.
+- Trigger a cinematic collapse when the sequence reaches the appropriate stage.
+- Explore the expanding remnants afterward.
+
+Maintain the melancholic, beautiful atmosphere.
+
+## 4.5 Experience: Best Part — Daniel Caesar
+
+File: `src/experiences/StarTributeExperience.ts`
+
+This is the stellar nursery.
+
+Improve:
+- Nebula detail.
+- Gas and dust motion.
+- Protostar geometry.
+- Accretion.
+- Star ignition.
+- Light propagation.
+- Constellation formation.
+- Personal message presentation.
+
+### Animation
+
+Dust should swirl and gather into denser structures.
+
+Protostars should form gradually.
+
+New stars should brighten progressively and illuminate surrounding material.
+
+### Interactivity
+
+Allow the player to:
+- Approach nebula clouds.
+- Guide a nearby stream of particles.
+- Trigger a gentle gravitational attraction.
+- Influence a forming protostar.
+- Activate the final ignition when ready.
+- Interact with the resulting constellation.
+
+Preserve the existing personal message and improve its presentation.
+
+## 4.6 Experience: Midnight Sun — Zara Larsson
+
+File: `src/experiences/SolarCycleExperience.ts`
+
+Improve:
+- Solar surface.
+- Plasma motion.
+- Sunlight.
+- Atmospheric transitions.
+- Shadows.
+- Reflections.
+- Environmental lighting.
+
+### Animation
+
+Create a continuous celestial cycle with:
+- Sunrise.
+- Early morning.
+- Zenith.
+- Golden transition.
+- Sunset.
+- Final twilight.
+
+The world should respond to the changing sun position.
+
+### Interactivity
+
+Allow the player to:
+- Observe the sun from different positions.
+- Activate an astronomical instrument.
+- Trigger a short time-lapse.
+- Discover rare solar events.
+- Observe changing reflections and shadows.
+
+Do not simply animate a glowing sphere moving across the sky.
+
+## 4.7 Experience: Come Over and Love Me
+
+File: `src/experiences/MemoryGalleryExperience.ts`
+
+This is the Floating Memory Gallery.
+
+Improve:
+- Photo frames.
+- Physical depth.
+- Frame materials.
+- Spatial arrangement.
+- Lighting.
+- Camera presentation.
+- Movement.
+- Selection transitions.
+
+### Interactivity
+
+Allow the player to:
+- Approach photographs.
+- Select frames.
+- Rotate and inspect them.
+- Move between memories.
+- Trigger a memory presentation.
+- Arrange frames around the player temporarily.
+- Return naturally to the gallery.
+
+Preserve the existing memory manifest and user-provided photographs.
+
+Do not replace personal photographs with generated content.
+
+Do not modify original uploaded images.
+
+## 4.8 Experience: Beige — Yoke Lore
+
+File: `src/experiences/BeigeDanceExperience.ts`
+
+This experience already contains two articulated dancer rigs.
+
+Inspect the actual rig, pivot hierarchy, animation timeline, stage and camera before making changes.
+
+Do not discard the existing work.
+
+### Character improvements
+- Natural human proportions.
+- Better torso and waist.
+- More refined shoulders.
+- Improved arms and legs.
+- Better hands and feet.
+- Better clothing.
+- Natural fabric movement.
+- Better silhouettes.
+- Improved materials.
+- More refined hair and head shape.
+
+### Choreography
+
+Create a real partner-dance system.
+
+Improve:
+- Foot placement.
+- Weight transfer.
+- Knee bends.
+- Turns.
+- Pivots.
+- Arm positioning.
+- Partner spacing.
+- Coordinated body rotation.
+- Natural approach and separation.
+- Under-arm turns.
+- Clothing follow-through.
+
+Avoid repetitive sine-wave movement.
+
+The dancers must respond to each other rather than simply perform independent loops.
+
+### Choreography progression
+
+1. Two figures appear in the distance.
+2. They gradually approach.
+3. They acknowledge each other.
+4. They begin a gentle partner dance.
+5. The choreography becomes more expressive.
+6. They perform a graceful turning sequence.
+7. They briefly separate and mirror each other.
+8. They come together for a closing movement.
+9. The stage settles into a beautiful final composition.
+
+### Interactive stage
+
+- The player can approach the stage.
+- Dancers can subtly acknowledge the player's arrival.
+- The player can enter a cinematic viewing mode.
+- The camera can move between carefully composed angles.
+- Stars can respond to the dance rhythm.
+- Light trails can follow movement.
+- The player can trigger the closing sequence when appropriate.
+- After the dance, the player can explore the remaining light trails.
+
+Keep the dancers as the centre of the experience.
+
+---
+
+# PART 5 — A UNIFIED ANIMATION AND INTERACTION SYSTEM
+
+This applies to the astronaut, every song experience and the main environment.
+
+Do not treat animations as disconnected loops.
+
+Create a reusable system that allows the game to respond naturally to the player.
+
+## 5.1 Interaction types
+
+Support:
+
+**Proximity**
+- Nearby objects react.
+- Flowers turn.
+- Crystals brighten.
+- Album covers respond.
+- Dancers acknowledge arrival.
+
+**Gaze**
+- Looking toward an object can reveal a subtle focus state.
+- Important objects can display a contextual prompt.
+- Gaze should not force interactions automatically.
+
+**Direct interaction**
+- Press E or the contextual interaction button.
+- Touch the object on mobile.
+- Activate a selected action.
+
+**Movement influence**
+- Player movement can disturb petals, pollen, dust and nearby particles.
+- Floating objects can respond to gentle proximity forces.
+
+**Hold interaction**
+- Selected actions can be charged by holding a control.
+- Provide a visible progress indication.
+- Do not use hold interactions unnecessarily.
+
+## 5.2 Reusable interaction architecture
+
+Potential modules:
+
+- `InteractionController`
+- `InteractableObject`
+- `InteractionPrompt`
+- `AnimationStateController`
+- `EnvironmentalReactionSystem`
+
+Inspect the existing experience contract before deciding whether these should be separate files or extensions of existing classes.
+
+The system should support:
+- Proximity.
+- Gaze.
+- Interaction input.
+- Contextual prompts.
+- Cooldowns.
+- Animation transitions.
+- Audio feedback.
+- Camera focus.
+- Cancellation.
+- Cleanup.
+
+Each song experience should register its own behaviour.
+
+Do not create one enormous global interaction handler full of song-specific conditional statements.
+
+## 5.3 Make the world notice the player
+
+Add localized reactions:
+- Flowers turn toward the player.
+- Petals drift as the astronaut passes.
+- Crystals briefly illuminate.
+- Dust moves around footsteps.
+- Nearby floating rocks subtly react.
+- Album covers change their presentation with proximity.
+- Important objects reveal additional details when observed.
+- Light sources react to selected interactions.
+
+Only nearby objects should update at high detail.
+
+Distant objects should use simplified ambient animation.
+
+---
+
+# PART 6 — COMPLETE UI REDESIGN FOR BOTH LEVELS
+
+This requirement applies to Level 1 and Level 2.
+
+The entire UI must feel like one cohesive product.
+
+Do not redesign only the main HUD.
+
+## 6.1 Existing interface files
+
+Inspect:
+
+- `src/components/HUD.tsx`
+- `src/components/ExperienceHUD.tsx`
+- `src/components/VerdantHavenHUD.tsx`
+- `src/components/IntroOverlay.tsx`
+- `src/components/LevelBriefOverlay.tsx`
+- `src/components/AlbumJukeboxModal.tsx`
+- `src/components/CompletionOverlay.tsx`
+- `src/components/VictoryScreen.tsx`
+- `src/components/TypewriterText.tsx`
+- `src/App.tsx`
+
+Identify every information box, button, modal, interaction prompt, progress display, toast, letter-related panel and menu.
+
+## 6.2 Shared component system
+
+Create reusable components for:
+- Buttons.
+- Icon buttons.
+- Glass panels.
+- Information cards.
+- Dialogue boxes.
+- Interaction prompts.
+- Sliders.
+- Toggles.
+- Progress indicators.
+- Toast notifications.
+- Confirmation dialogs.
+- Menu panels.
+
+Use theme variants rather than duplicating the entire UI.
+
+## 6.3 Level 1 visual identity
+
+**Letters from the Moon**
+
+Palette:
+- Midnight navy.
+- Deep plum.
+- Lavender.
+- Moon pearl.
+- Champagne.
+- Restrained rose-gold.
+
+Visual direction:
+- Observatory instruments.
+- Constellation motifs.
+- Refined glass panels.
+- Elegant serif titles.
+- Clean readable controls.
+- Cinematic transitions.
+
+Use Cormorant Garamond, Plus Jakarta Sans and JetBrains Mono if they are already available.
+
+## 6.4 Level 2 visual identity
+
+**The Verdant Haven**
+
+Level 2 should retain its peaceful botanical character.
+
+Palette:
+- Warm ivory.
+- Pearl.
+- Muted sage.
+- Botanical green.
+- Soft champagne.
+- Restrained gold.
+
+Visual direction:
+- Botanical field notes.
+- Greenhouse instrumentation.
+- Elegant journal panels.
+- Subtle organic details.
+- Tactile buttons.
+- Calm transitions.
+
+The Level 2 UI must feel related to Level 1 but should not look like a recoloured version of the cosmic interface.
+
+## 6.5 UI interaction states
+
+Every button and control must have:
+- Default.
+- Hover.
+- Focus.
+- Pressed.
+- Disabled.
+- Loading where appropriate.
+
+Use subtle movement and light transitions.
+
+Animations must never delay the actual action.
+
+Make buttons accessible by keyboard and touch.
+
+Use appropriate focus indicators and readable contrast.
+
+## 6.6 Level 1 HUD
+
+Create:
+- Seven-star constellation progress.
+- Album collection indicator.
+- Location information.
+- Pause/menu control.
+- Audio control.
+- Contextual interaction prompt.
+- Touch controls.
+
+Allow HUD visibility to be toggled.
+
+## 6.7 Cosmic Signal Log
+
+Redesign the narrative transmission experience.
+
+It should feel like an intimate message arriving from distant space.
+
+Use:
+- Elegant typography.
+- Subtle signal animations.
+- Refined panels.
+- Readable text reveal.
+- Skip and advance.
+- Immediate reveal on first interaction.
+- Reduced-motion support.
+
+Do not force the player to wait through long text animations.
+
+## 6.8 Level 2 UI surfaces
+
+Redesign every visible UI surface in `VerdantHavenHUD.tsx` and any other Level 2 interface component.
+
+This includes:
+- Discovery banner.
+- Status notifications.
+- Interaction prompts.
+- Machine readouts.
+- Watering controls.
+- Flower interaction hints.
+- Letter controls.
+- Journal controls.
+- Navigation prompts.
+- Any information or confirmation panel.
+
+Preserve all existing callbacks and gameplay semantics.
+
+The letter must remain part of the physical in-world letter experience. Do not move the letter's contents into a generic floating UI box.
+
+### Important Level 2 boundary
+
+The UI redesign is allowed to modify Level 2 interface components.
+
+It is NOT permission to redesign Level 2's world or gameplay.
+
+Do not change:
+- Greenhouse geometry.
+- Garden.
+- Pathways.
+- Doors.
+- Collision.
+- First-person perspective.
+- Hands and gloves.
+- Planting.
+- Watering.
+- Flower growth mechanics.
+- Physical letter mechanics.
+- Narrative progression.
+
+Only change these if separately requested.
+
+---
+
+# PART 7 — MOBILE LANDSCAPE AND INPUT SYSTEM
+
+The game must work properly on desktop and mobile.
+
+## Desktop
+
+- WASD and arrow-key movement.
+- Mouse camera control.
+- E to interact.
+- Escape to pause.
+- Scroll wheel to zoom.
+- H to toggle HUD.
+
+Preserve click-to-walk if it works reliably.
+
+## Mobile
+
+Support landscape orientation.
+
+Implement:
+- Virtual joystick on the left.
+- Camera look region on the right.
+- Contextual interaction button.
+- Pause button.
+- Pinch zoom where supported.
+- Adjustable control size.
+- Adjustable control opacity.
+- Left-handed layout option.
+
+Use pointer capture and proper pointer IDs.
+
+Prevent touch gestures from unintentionally scrolling the page during gameplay.
+
+Use safe-area insets.
+
+Detect mobile devices using input capabilities, not only user-agent strings.
+
+Request fullscreen and landscape orientation only after a user gesture and only where supported.
+
+Handle unsupported APIs gracefully.
+
+Never make fullscreen mandatory.
+
+Provide a portrait-mode rotate-device prompt.
+
+Level 2 first-person controls must remain compatible.
+
+---
+
+# PART 8 — ALBUM PRESENTATION AND COLLECTION
+
+Inspect the album collection logic inside `GameCanvas.tsx`, `App.tsx` and `SongExperienceManager.ts`.
+
+Improve album presentation.
+
+When approaching an album:
+- Light intensifies gradually.
+- Album frame responds.
+- A spotlight reveals the cover.
+- The cover rotates subtly.
+- A contextual prompt appears.
+
+When collecting:
+- Camera focuses briefly.
+- Album receives a cinematic presentation.
+- A unique visual motif appears.
+- The cover moves into the collection.
+- The existing experience launch logic is triggered.
+
+The collection moment should be frame-rate independent and skippable where appropriate.
+
+Preserve album gating and the final seven-album completion sequence.
+
+Improve the jukebox:
+- Better cover artwork presentation.
+- Collected and uncollected states.
+- Smooth transitions.
+- Mobile-friendly layout.
+- Proper keyboard handling.
+- Focus management.
+- Clear close behaviour.
+
+---
+
+# PART 9 — AUDIO AND ANIMATION SYNCHRONIZATION
+
+## Files
+
+- `src/services/audioEngine.ts`
+- `src/services/SongExperienceManager.ts`
+- `src/data/songs.ts`
+
+Inspect how real song playback, fallback audio, progress and experience timing currently work.
+
+Preserve existing audio behaviour.
+
+Use the existing song BPM and progress information where appropriate.
+
+Improve synchronization between:
+- Dance choreography.
+- Flower blooms.
+- Celestial events.
+- Album presentations.
+- Environmental light changes.
+- Particle effects.
+
+Use musical phrasing and meaningful timing rather than making everything pulse to the audio waveform.
+
+Add spatially appropriate interaction sound effects.
+
+Do not interrupt the main song with unnecessary effects.
+
+Respect mute, pause, resume, seek and audio failure states.
+
+---
+
+# PART 10 — ASSET AND QUALITY SYSTEM
+
+## Files
+
+- `src/services/assetManager.ts`
+- `src/services/qualitySettings.ts`
+- `src/components/TextureGenerator.ts`
+- `ASSET_INVENTORY.md`
+
+Inspect the existing asset cache, model loading, texture generation and quality presets.
+
+Improve:
+- Reuse of geometry.
+- Reuse of materials.
+- Texture caching.
+- Model caching.
+- Disposal.
+- LOD.
+- Instancing.
+- Particle pooling.
+
+Create practical quality tiers:
+
+**Low**
+- Reduced pixel ratio.
+- Reduced particle count.
+- Simplified animation.
+- Bloom disabled or reduced.
+- Fewer dynamic effects.
+
+**Balanced**
+- Moderate detail.
+- Controlled bloom.
+- Moderate particles.
+- Simplified distant animations.
+
+**High**
+- Full intended visual quality.
+- Better lighting.
+- More detailed environmental effects.
+
+**Ultra**
+- Optional desktop-only enhanced settings if performance allows.
+
+Automatically choose a reasonable starting preset based on device capability.
+
+Do not assume all mobile phones can run the High preset.
+
+Maintain the existing software-renderer fallback.
+
+Do not increase the number of lights indiscriminately.
+
+---
+
+# PART 11 — FILE-BY-FILE IMPLEMENTATION PLAN
+
+Use the following as the starting file map. Verify every file and its current responsibilities before changing it.
+
+| File | Required work |
+|---|---|
+| `src/App.tsx` | Game state, pause/settings/wardrobe UI, shared theme selection, mobile entry flow, preserve Level 2 state |
+| `src/types.ts` | New avatar, settings, input and interaction types |
+| `src/components/GameCanvas.tsx` | Incremental extraction of player, camera, world, album and interaction responsibilities |
+| `src/components/HUD.tsx` | Preserve existing Level 2 compatibility; create or connect redesigned Level 1 HUD |
+| `src/components/ExperienceHUD.tsx` | Redesign experience controls with theme support |
+| `src/components/VerdantHavenHUD.tsx` | Apply botanical theme and shared components without changing gameplay callbacks |
+| `src/components/IntroOverlay.tsx` | Redesign narrative transmission |
+| `src/components/LevelBriefOverlay.tsx` | Redesign mission briefing |
+| `src/components/AlbumJukeboxModal.tsx` | Improve album artwork, presentation and modal behaviour |
+| `src/components/CompletionOverlay.tsx` | Redesign completion experience |
+| `src/components/VictoryScreen.tsx` | Redesign final presentation |
+| `src/components/TypewriterText.tsx` | Improve text reveal and reduced-motion handling; inspect Level 2 dependencies first |
+| `src/components/TextureGenerator.ts` | Improve generated cover art and texture caching |
+| `src/data/songs.ts` | Add optional song-specific interaction and presentation configuration without breaking existing song data |
+| `src/experiences/types.ts` | Extend the existing song experience contract |
+| `src/experiences/ExperienceSceneController.ts` | Interaction dispatch, lifecycle and camera transition improvements |
+| `src/experiences/CelestialGardenExperience.ts` | Rose animation, bloom stages and interactive garden |
+| `src/experiences/CosmicDanceExperience.ts` | Neutron merger animation and interaction |
+| `src/experiences/LavenderDreamExperience.ts` | Supernova animation and interaction |
+| `src/experiences/StarTributeExperience.ts` | Stellar nursery and star birth interaction |
+| `src/experiences/SolarCycleExperience.ts` | Solar cycle and environmental response |
+| `src/experiences/MemoryGalleryExperience.ts` | Interactive photo frames and memory presentation |
+| `src/experiences/BeigeDanceExperience.ts` | Human-like dancers, partner choreography and interactive stage |
+| `src/experiences/CelestialEnvironmentSystem.ts` | Shared environment animation and reaction improvements |
+| `src/services/SongExperienceManager.ts` | Preserve lifecycle and audio progress; expose appropriate interaction state if needed |
+| `src/services/audioEngine.ts` | Preserve playback; improve audio integration only where needed |
+| `src/services/assetManager.ts` | Cache, loading, LOD and disposal |
+| `src/services/qualitySettings.ts` | Expanded quality tiers and adaptive performance |
+| `src/level2/types.ts` | Only if needed for safe UI theme integration; preserve gameplay contracts |
+| `src/level2/*` | Do not modify world or gameplay files for this task |
+
+### Additional files to inspect
+
+Inspect the full `src/experiences/utils` directory.
+
+Inspect all actual imports of shared UI components.
+
+Inspect all files that create or dispose Three.js objects.
+
+Inspect all assets in `public`, including models, textures, audio and memory images.
+
+Inspect:
+- `package.json`
+- `vite.config.ts`
+- `tsconfig.json`
+- `index.css`
+- `ASSET_INVENTORY.md`
+
+Do not invent filenames or assume an asset exists.
+
+---
+
+# PART 12 — IMPLEMENTATION ORDER
+
+Implement in controlled phases.
+
+## Phase 1: Baseline and dependency audit
+
+- Read the full relevant source files.
+- Identify the existing systems.
+- Record current behaviour.
+- Identify shared dependencies.
+- Establish performance baselines.
+- Identify regressions that must be avoided.
+
+## Phase 2: Architecture and safe extraction
+
+- Extract camera logic.
+- Extract player rig and animation.
+- Organize interaction handling.
+- Preserve existing song experience lifecycle.
+- Establish shared UI primitives and theme variants.
+
+Do not combine every change into one enormous rewrite.
+
+## Phase 3: Player and camera
+
+- Improve avatar.
+- Add walking animation.
+- Add idle and turning animation.
+- Add wardrobe.
+- Add free-orbit camera.
+- Add mobile input.
+
+## Phase 4: UI system
+
+- Build shared UI components.
+- Redesign Level 1.
+- Redesign Level 2 UI.
+- Test all callbacks and state transitions.
+- Confirm Level 2 gameplay remains unchanged.
+
+## Phase 5: Song experience improvements
+
+Implement each experience separately.
+
+For every experience:
+- Improve models.
+- Improve animation.
+- Add meaningful interactions.
+- Improve camera choreography.
+- Improve audio integration.
+- Test cleanup and return to the main asteroid.
+
+Do not start all seven major rewrites simultaneously.
+
+## Phase 6: World and album presentation
+
+- Improve terrain.
+- Improve floating rocks.
+- Improve planets.
+- Improve starfield.
+- Improve lighting.
+- Improve album presentation.
+- Improve collection transitions.
+
+## Phase 7: Performance and polish
+
+- Optimize animated objects.
+- Add LOD.
+- Pool particles.
+- Reduce unnecessary lights.
+- Improve resource disposal.
+- Test mobile.
+- Fix visual and interaction regressions.
+
+---
+
+# PART 13 — PERFORMANCE AND ACCEPTANCE TESTING
+
+The game must remain playable.
+
+Do not use arbitrary performance targets without measuring the existing baseline.
+
+Establish actual frame-time and memory measurements first.
+
+Track:
+- FPS.
+- p95 frame time.
+- Draw calls.
+- Triangles.
+- Active lights.
+- Geometry count.
+- Texture count.
+- Memory growth.
+- Interaction latency.
+
+Test:
+- Main asteroid with no experience active.
+- Celestial Garden.
+- Binary Neutron Merger.
+- Supernova.
+- Stellar nursery.
+- Solar cycle.
+- Memory Gallery.
+- Beige dance.
+- Wardrobe preview.
+- Level 2 greenhouse.
+
+Test:
+- Desktop keyboard and mouse.
+- Touchscreen phone in landscape.
+- Tablet.
+- Different graphics presets.
+- Pause and resume.
+- Experience exit.
+- Re-entering experiences.
+- Context loss and restoration.
+- Reduced-motion mode.
+
+### Critical regression tests
+
+1. Collect all seven albums.
+2. Enter and exit every song experience.
+3. Confirm the main asteroid returns to its original lighting and materials.
+4. Confirm the camera returns to normal.
+5. Confirm all experience objects are disposed correctly.
+6. Confirm no duplicate animation loops remain active.
+7. Confirm Level 2 still opens correctly.
+8. Confirm Level 2 first-person controls still work.
+9. Confirm the greenhouse, garden, doors, collision and letter interactions are unchanged.
+10. Confirm Level 2 UI callbacks still work after restyling.
+11. Confirm mobile interaction works in both levels.
+12. Confirm settings and avatar appearance persist after refresh.
+
+Run:
+- `npm run lint`
+- `npm run build`
+
+Fix errors rather than hiding them with type assertions or suppressions.
+
+Do not claim a successful visual or runtime test unless it was actually performed.
+
+---
+
+# PART 14 — NON-NEGOTIABLE DESIGN PRINCIPLES
+
+1. Do not recreate the game.
+2. Do not remove working features.
+3. Do not make all seven experiences look alike.
+4. Do not make all animations repetitive sine-wave loops.
+5. Do not make every object glow excessively.
+6. Do not make the game look childish or cartoonish.
+7. Do not cover the interface with hearts or pink gradients.
+8. Do not add unnecessary inventory, crafting, XP or multiplayer systems.
+9. Do not allow cinematic camera sequences to permanently remove player control.
+10. Do not sacrifice gameplay to show an animation.
+11. Do not introduce excessive dependencies.
+12. Do not change Level 2's world or mechanics as part of this task.
+13. Do not make Level 1 camera, avatar or movement systems leak into Level 2.
+14. Do not replace existing systems without understanding their dependencies.
+15. Do not claim visual realism without testing the rendered result.
+
+---
+
+# PART 15 — FINAL EXPECTED RESULT
+
+The finished game should feel like a cinematic, emotionally immersive 3D adventure.
+
+The astronaut should feel like a real character.
+
+The asteroid should feel alive.
+
+Flowers should grow and react naturally.
+
+Celestial events should feel enormous and dynamic.
+
+Memories should feel tangible.
+
+Dancers should feel human and emotionally connected.
+
+The player should be able to influence the world rather than merely watch it.
+
+The interface should feel like a professionally designed game, with two distinct level identities connected by one coherent design system.
+
+Every song should feel like a unique world with its own visual language, animation style, interactions and emotional experience.
+
+The game should work on desktop and mobile without becoming laggy or sacrificing its important cinematic moments.
+
+## EXECUTION INSTRUCTIONS
+
+Do not stop after giving me a list of suggestions.
+
+First inspect the repository and create a detailed file-by-file audit. Then implement the revamp in controlled phases.
+
+Before changing a file, understand its imports, exports, dependencies and consumers.
+
+Preserve existing functionality and verify each phase before moving to the next.
+
+If a requested feature conflicts with existing architecture, explain the conflict and implement the safest compatible solution.
+
+Do not ask me to make dozens of small technical decisions. Use good engineering and design judgement, following the creative direction in this prompt.
+
+You may introduce additional creative ideas if they strengthen the experience, but do not add features that distract from the emotional identity of the game.
+
+At completion, provide:
+- Files changed.
+- Files created.
+- Systems refactored.
+- Features implemented.
+- Features not implemented and why.
+- Build and type-check results.
+- Actual runtime testing performed.
+- Performance measurements.
+- Any remaining issues.
+
+**The goal is not merely to make Asteroid of Echoes look better. The goal is to make it feel alive.**

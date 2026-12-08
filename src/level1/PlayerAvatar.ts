@@ -1,470 +1,1054 @@
 import * as THREE from 'three';
-import { AppearanceConfig } from '../types';
-import { disposeObject3DTree } from '../experiences/utils/proceduralShapes';
+import { GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import {
+  AppearanceConfig,
+  AvatarGesture,
+  ComponentMaterialKey,
+  HairClipId,
+  HairClipSlot,
+  WardrobePreviewAnim,
+} from '../types';
+import { PlayerAnimationController } from './PlayerAnimationController';
+import {
+  applyHueAndIntensity,
+  buildHairClipMesh,
+} from './AvatarAttachments';
+import { attachLuminanceTintShader, RegionTintUniforms } from './GlbMaterialTint';
+import {
+  buildModularGearRig,
+  ModularGearMaterials,
+  ModularGearRig,
+} from './AvatarModularGear';
+
+const ASTRONAUT_GLB_URL = '/models/astronaut.glb';
+/** Exact foot bone height in public/models/astronaut.glb (sole lies at Y = 0.000). */
+const FOOT_BONE_REST_Y = 0.125;
+
+export interface ModelInventory {
+  triangles: number;
+  bones: number;
+  regions: string[];
+  loaded: boolean;
+}
 
 export interface PlayerAvatarHandle {
   group: THREE.Group;
-  containerCoreMat: THREE.MeshStandardMaterial;
-  applyAppearance: (config: AppearanceConfig) => void;
-  update: (delta: number, elapsed: number, moveSpeedNorm: number, collectedRatio: number) => void;
+  applyAppearance: (cfg: AppearanceConfig) => void;
+  triggerGesture: (gesture: AvatarGesture, durationSec?: number) => void;
+  setLookOffset: (yawRad: number, pitchRad: number) => void;
+  /** Shows/hides the sleek circular wardrobe studio pedestal underneath the boots. */
+  setWardrobeMode: (active: boolean) => void;
+  /** Overrides locomotion preview speed while inside the customisation studio. */
+  setPreviewAnimation: (mode: WardrobePreviewAnim | null) => void;
+  /** Returns true once the skinned GLB astronaut model is attached. */
+  isModelLoaded: () => boolean;
+  /** Returns triangle count, bone count, and semantic region names of the live GLB. */
+  getModelInventory: () => ModelInventory;
+  /** Returns total triangle count of the active skinned GLB + visible modular attachments. */
+  getTriangleCount: () => number;
+  /** Allows attaching an already-parsed GLTF (used by offline/headless verification). */
+  attachParsedGltf: (gltf: GLTF) => void;
+  /** Returns -1 (left foot), +1 (right foot), or 0 when a lunar step plants this frame. */
+  update: (
+    delta: number,
+    elapsed: number,
+    moveSpeedNorm: number,
+    angularVelY: number,
+    collectedRatio: number
+  ) => -1 | 0 | 1;
   dispose: () => void;
 }
 
+type TripoRegionName =
+  | 'mat_face'
+  | 'mat_hair'
+  | 'mat_helmet_ring'
+  | 'mat_orig_clip'
+  | 'mat_suit_main'
+  | 'mat_suit_trim'
+  | 'mat_gloves'
+  | 'mat_kneepads'
+  | 'mat_boots';
+
+interface RegionBinding {
+  mesh: THREE.SkinnedMesh;
+  material: THREE.MeshStandardMaterial;
+  uniforms: RegionTintUniforms;
+  baseRoughness: number;
+  baseMetalness: number;
+}
+
+const REGION_BASE_LUM: Record<TripoRegionName, { lum: number; skinMaskOnly: boolean }> = {
+  mat_face: { lum: 0.36, skinMaskOnly: true },
+  mat_hair: { lum: 0.08, skinMaskOnly: false },
+  mat_helmet_ring: { lum: 0.68, skinMaskOnly: false },
+  mat_orig_clip: { lum: 0.78, skinMaskOnly: false },
+  mat_suit_main: { lum: 0.72, skinMaskOnly: false },
+  mat_suit_trim: { lum: 0.32, skinMaskOnly: false },
+  mat_gloves: { lum: 0.72, skinMaskOnly: false },
+  mat_kneepads: { lum: 0.56, skinMaskOnly: false },
+  mat_boots: { lum: 0.68, skinMaskOnly: false },
+};
+
+// Hair clip anchor positions in HairCrown bone local space (HairCrown rest = [0, 1.48, -0.04])
+// Facing +Z, +X = character LEFT (viewer right), -X = character RIGHT (viewer left)
+const HAIR_CLIP_ANCHORS: Record<
+  HairClipSlot,
+  { pos: [number, number, number]; rot: [number, number, number]; scale: number }
+> = {
+  hairLeft: { pos: [0.265, 0.23, 0.165], rot: [-0.22, 0.52, -0.32], scale: 1.15 },
+  hairRight: { pos: [-0.265, 0.23, 0.165], rot: [-0.22, -0.52, 0.32], scale: 1.15 },
+  hairTop: { pos: [0, 0.405, 0.06], rot: [-0.12, 0, 0], scale: 1.18 },
+};
+
+// Singleton GLTF template cache so repeated mounts never re-fetch or duplicate 2K GPU textures
+let cachedGltfPromise: Promise<GLTF> | null = null;
+let cachedGltfTemplate: GLTF | null = null;
+
+function getSharedAstronautGltf(): Promise<GLTF> {
+  if (cachedGltfTemplate) return Promise.resolve(cachedGltfTemplate);
+  if (cachedGltfPromise) return cachedGltfPromise;
+  const loader = new GLTFLoader();
+  cachedGltfPromise = new Promise<GLTF>((resolve, reject) => {
+    loader.load(
+      ASTRONAUT_GLB_URL,
+      (gltf) => {
+        // Mark embedded shared textures & base geometries so instance disposal preserves cache
+        gltf.scene.traverse((obj) => {
+          const mesh = obj as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          if (mesh.geometry) {
+            mesh.geometry.userData.sharedAsset = true;
+          }
+          const matList = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          for (const m of matList) {
+            const std = m as THREE.MeshStandardMaterial;
+            if (!std) continue;
+            for (const tex of [
+              std.map,
+              std.normalMap,
+              std.roughnessMap,
+              std.metalnessMap,
+              std.aoMap,
+              std.emissiveMap,
+            ]) {
+              if (tex) {
+                tex.userData.sharedAsset = true;
+                tex.anisotropy = 4;
+              }
+            }
+            if (std.map) {
+              std.map.colorSpace = THREE.SRGBColorSpace;
+            }
+          }
+        });
+        cachedGltfTemplate = gltf;
+        resolve(gltf);
+      },
+      undefined,
+      (err) => {
+        cachedGltfPromise = null;
+        reject(err);
+      }
+    );
+  });
+  return cachedGltfPromise;
+}
+
+function createContactShadowTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const g = ctx.createRadialGradient(
+      size * 0.5,
+      size * 0.5,
+      size * 0.08,
+      size * 0.5,
+      size * 0.5,
+      size * 0.49
+    );
+    g.addColorStop(0, 'rgba(6, 9, 20, 0.58)');
+    g.addColorStop(0.58, 'rgba(6, 9, 20, 0.24)');
+    g.addColorStop(1, 'rgba(6, 9, 20, 0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function dampAngle(cur: number, target: number, lambda: number, dt: number): number {
+  return THREE.MathUtils.lerp(cur, target, 1 - Math.exp(-lambda * Math.max(0.0001, dt)));
+}
+
 /**
- * Detailed stylized astronaut (~1,900 tris total) with articulated limbs, magnetic boots,
- * recessed curved reflective visor, dual-cell backpack with glowing echo core, chest beacon,
- * and 3 optional toggleable accessories (moon pin, helmet flower sprig, waving scarf ribbon).
- * applyAppearance() only updates material properties & visibility — zero geometry rebuilds.
+ * Builds the playable Level 1 astronaut character from the supplied, optimized,
+ * semantically segmented 31-bone skinned Tripo PBR GLB (`/models/astronaut.glb`).
+ *
+ * ZERO primitive-geometry fallback astronaut is created. While the local GLB streams in,
+ * only the soft ground contact shadow and a minimalist loading ring appear on the ground.
  */
-export function createPlayerAvatar(initialConfig: AppearanceConfig): PlayerAvatarHandle {
+export function createPlayerAvatar(
+  initialConfig: AppearanceConfig,
+  isSoftwareGl = false
+): PlayerAvatarHandle {
   const group = new THREE.Group();
-  group.name = 'player_astronaut_avatar';
+  group.name = 'PlayerAvatarRoot';
 
-  // Inner body pivot allows subtle breathing/bob without shifting ground contact root
-  const bodyPivot = new THREE.Group();
-  group.add(bodyPivot);
+  const visualRoot = new THREE.Group();
+  visualRoot.name = 'AstronautVisualRoot';
+  group.add(visualRoot);
 
-  // Shared editable materials
-  const suitMat = new THREE.MeshStandardMaterial({
-    color: initialConfig.suitColor,
-    roughness: 0.42,
-    metalness: 0.14,
-  });
+  const ownedGeometries: THREE.BufferGeometry[] = [];
+  const ownedMaterials: THREE.Material[] = [];
+  const ownedTextures: THREE.Texture[] = [];
 
-  const suitSecondaryMat = new THREE.MeshStandardMaterial({
-    color: initialConfig.suitColor,
-    roughness: 0.58,
-    metalness: 0.1,
-  });
-
-  const helmetMat = new THREE.MeshStandardMaterial({
-    color: initialConfig.helmetColor,
-    roughness: 0.18,
-    metalness: 0.25,
-  });
-
-  const visorMat = new THREE.MeshPhysicalMaterial({
-    color: initialConfig.visorTint,
-    roughness: 0.06,
-    metalness: 0.88,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.05,
-    emissive: new THREE.Color(initialConfig.visorTint),
-    emissiveIntensity: 0.18,
-  });
-
-  const trimMat = new THREE.MeshStandardMaterial({
-    color: initialConfig.trimAccent,
-    roughness: 0.26,
-    metalness: 0.78,
-  });
-
-  const bootMat = new THREE.MeshStandardMaterial({
-    color: '#2c253d',
-    roughness: 0.55,
-    metalness: 0.35,
-  });
-
-  const containerCoreMat = new THREE.MeshStandardMaterial({
-    color: initialConfig.coreGlow,
-    emissive: new THREE.Color(initialConfig.coreGlow),
-    emissiveIntensity: 0.42,
-    roughness: 0.18,
-    metalness: 0.25,
-  });
-
-  const chestLightMat = new THREE.MeshStandardMaterial({
-    color: '#f3eef8',
-    emissive: new THREE.Color(initialConfig.coreGlow),
-    emissiveIntensity: 0.9,
-    roughness: 0.15,
-  });
-
-  // ── Legs & Magnetic Boots (root y = 0 sits cleanly at boot soles) ──────────
-  const buildLeg = (side: -1 | 1) => {
-    const hip = new THREE.Group();
-    hip.position.set(side * 0.2, 0.72, 0);
-
-    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.125, 0.34, 6, 12), suitMat);
-    thigh.position.y = -0.26;
-    thigh.castShadow = true;
-    hip.add(thigh);
-
-    const kneeBand = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.02, 6, 14), trimMat);
-    kneeBand.rotation.x = Math.PI / 2;
-    kneeBand.position.y = -0.34;
-    hip.add(kneeBand);
-
-    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.36), bootMat);
-    boot.position.set(0, -0.61, 0.05);
-    boot.castShadow = true;
-    hip.add(boot);
-
-    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.05, 0.39), trimMat);
-    sole.position.set(0, -0.695, 0.05);
-    hip.add(sole);
-
-    return hip;
+  const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
+    ownedGeometries.push(g);
+    return g;
+  };
+  const trackMat = <T extends THREE.Material>(m: T): T => {
+    ownedMaterials.push(m);
+    return m;
   };
 
-  const leftLeg = buildLeg(-1);
-  const rightLeg = buildLeg(1);
-  bodyPivot.add(leftLeg, rightLeg);
-
-  // ── Torso, Waist Ring & Collar ──────────────────────────────────────────────
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.41, 0.62, 8, 16), suitMat);
-  torso.position.set(0, 1.16, 0);
-  torso.scale.set(1.02, 1.0, 0.84);
-  torso.castShadow = true;
-  torso.receiveShadow = true;
-  bodyPivot.add(torso);
-
-  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.39, 0.055, 8, 22), trimMat);
-  belt.rotation.x = Math.PI / 2;
-  belt.scale.set(1.02, 0.86, 1);
-  belt.position.set(0, 0.82, 0);
-  bodyPivot.add(belt);
-
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.055, 8, 22), trimMat);
-  collar.rotation.x = Math.PI / 2;
-  collar.position.set(0, 1.62, 0);
-  bodyPivot.add(collar);
-
-  // Chest control plate + soft beacon light
-  const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.24, 0.1), suitSecondaryMat);
-  chestPlate.position.set(0, 1.24, 0.33);
-  chestPlate.castShadow = true;
-  bodyPivot.add(chestPlate);
-
-  const chestBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.03, 14), chestLightMat);
-  chestBeacon.rotation.x = Math.PI / 2;
-  chestBeacon.position.set(0.08, 1.26, 0.38);
-  bodyPivot.add(chestBeacon);
-
-  const chestBar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.02), trimMat);
-  chestBar.position.set(-0.06, 1.26, 0.385);
-  bodyPivot.add(chestBar);
-
-  // ── Arms & Gloved Hands ─────────────────────────────────────────────────────
-  const buildArm = (side: -1 | 1) => {
-    const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.46, 1.44, 0);
-
-    const pad = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), suitSecondaryMat);
-    pad.castShadow = true;
-    shoulder.add(pad);
-
-    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.44, 6, 12), suitMat);
-    upper.position.set(side * 0.06, -0.28, 0.02);
-    upper.rotation.z = side * 0.16;
-    upper.castShadow = true;
-    shoulder.add(upper);
-
-    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.098, 0.022, 6, 14), trimMat);
-    cuff.rotation.x = Math.PI / 2;
-    cuff.position.set(side * 0.1, -0.5, 0.04);
-    shoulder.add(cuff);
-
-    const glove = new THREE.Mesh(new THREE.SphereGeometry(0.105, 10, 8), bootMat);
-    glove.scale.set(0.95, 1.15, 1.1);
-    glove.position.set(side * 0.11, -0.6, 0.06);
-    glove.castShadow = true;
-    shoulder.add(glove);
-
-    return shoulder;
-  };
-
-  const leftArm = buildArm(-1);
-  const rightArm = buildArm(1);
-  bodyPivot.add(leftArm, rightArm);
-
-  // ── Helmet & Curved Recessed Visor ──────────────────────────────────────────
-  const headGroup = new THREE.Group();
-  headGroup.position.set(0, 1.98, 0);
-  bodyPivot.add(headGroup);
-
-  const helmetShell = new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 18), helmetMat);
-  helmetShell.castShadow = true;
-  helmetShell.receiveShadow = true;
-  headGroup.add(helmetShell);
-
-  const visorRim = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.032, 10, 24), trimMat);
-  visorRim.position.set(0, 0.01, 0.25);
-  visorRim.scale.set(1.06, 0.86, 0.6);
-  headGroup.add(visorRim);
-
-  const visor = new THREE.Mesh(
-    new THREE.SphereGeometry(0.355, 22, 16, -Math.PI * 0.36, Math.PI * 0.72, Math.PI * 0.28, Math.PI * 0.44),
-    visorMat
-  );
-  visor.position.set(0, 0.01, 0.095);
-  visor.rotation.y = Math.PI / 2;
-  headGroup.add(visor);
-
-  // Small ear comm pods
-  for (const side of [-1, 1] as const) {
-    const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.07, 12), trimMat);
-    pod.rotation.z = Math.PI / 2;
-    pod.position.set(side * 0.41, 0.0, -0.02);
-    headGroup.add(pod);
-  }
-
-  // Subtle antenna on right helmet pod
-  const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.015, 0.24, 6), trimMat);
-  antenna.position.set(0.43, 0.16, -0.06);
-  antenna.rotation.z = -0.14;
-  headGroup.add(antenna);
-
-  const antennaTip = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), chestLightMat);
-  antennaTip.position.set(0.45, 0.28, -0.06);
-  headGroup.add(antennaTip);
-
-  // ── Dual-Cell Backpack & Glowing Echo Core ──────────────────────────────────
-  const packGroup = new THREE.Group();
-  packGroup.position.set(0, 1.24, -0.44);
-  bodyPivot.add(packGroup);
-
-  const packBody = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.72, 0.28), suitSecondaryMat);
-  packBody.castShadow = true;
-  packGroup.add(packBody);
-
-  const packCapTop = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.07, 0.31), trimMat);
-  packCapTop.position.y = 0.36;
-  packGroup.add(packCapTop);
-
-  const packCapBottom = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.3), trimMat);
-  packCapBottom.position.y = -0.35;
-  packGroup.add(packCapBottom);
-
-  for (const side of [-1, 1] as const) {
-    const cell = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.62, 12), suitMat);
-    cell.position.set(side * 0.24, 0, -0.03);
-    cell.castShadow = true;
-    packGroup.add(cell);
-  }
-
-  // Exposed luminous Echo Core cylinder (driven externally via containerCoreMat)
-  const coreHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.46, 14), containerCoreMat);
-  coreHousing.position.set(0, 0.01, -0.12);
-  packGroup.add(coreHousing);
-
-  const coreGlass = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.145, 0.145, 0.48, 14, 1, true),
-    new THREE.MeshPhysicalMaterial({
-      color: '#f3eef8',
+  // Ground contact shadow (always visible under boots)
+  const shadowTex = createContactShadowTexture();
+  if (shadowTex) ownedTextures.push(shadowTex);
+  const contactShadowMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      map: shadowTex ?? undefined,
+      color: shadowTex ? 0xffffff : 0x090c18,
       transparent: true,
-      opacity: 0.26,
-      roughness: 0.08,
-      metalness: 0.1,
+      opacity: shadowTex ? 0.85 : 0.34,
+      depthWrite: false,
+    })
+  );
+  const contactShadow = new THREE.Mesh(
+    trackGeo(new THREE.CircleGeometry(0.62, 28)),
+    contactShadowMat
+  );
+  contactShadow.rotation.x = -Math.PI / 2;
+  contactShadow.position.y = 0.014;
+  contactShadow.renderOrder = 1;
+  group.add(contactShadow);
+
+  // Subtle ground ring shown ONLY while /models/astronaut.glb finishes loading
+  const loadingRing = new THREE.Group();
+  loadingRing.name = 'AstronautLoadingRing';
+  const loadArcMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: 0x9ae4ff,
+      transparent: true,
+      opacity: 0.55,
       side: THREE.DoubleSide,
       depthWrite: false,
     })
   );
-  coreGlass.position.set(0, 0.01, -0.12);
-  packGroup.add(coreGlass);
-
-  // ── Optional Accessory 1: Crescent Moon Pin on Chest ────────────────────────
-  const moonPinGroup = new THREE.Group();
-  moonPinGroup.position.set(-0.22, 1.42, 0.33);
-  moonPinGroup.rotation.z = 0.35;
-  const moonShape = new THREE.Shape();
-  moonShape.absarc(0, 0, 0.065, 0.4, Math.PI * 2 - 0.4, false);
-  moonShape.absarc(0.03, 0.008, 0.052, Math.PI * 2 - 0.55, 0.55, true);
-  const moonPinMat = new THREE.MeshStandardMaterial({
-    color: '#f1dfb4',
-    emissive: new THREE.Color('#e3b29c'),
-    emissiveIntensity: 0.35,
-    metalness: 0.85,
-    roughness: 0.18,
-  });
-  const moonPin = new THREE.Mesh(
-    new THREE.ExtrudeGeometry(moonShape, { depth: 0.014, bevelEnabled: false }),
-    moonPinMat
+  const loadArc = new THREE.Mesh(
+    trackGeo(new THREE.RingGeometry(0.36, 0.41, 32, 1, 0, Math.PI * 1.4)),
+    loadArcMat
   );
-  moonPinGroup.add(moonPin);
-  bodyPivot.add(moonPinGroup);
+  loadArc.rotation.x = -Math.PI / 2;
+  loadArc.position.y = 0.03;
+  loadingRing.add(loadArc);
+  group.add(loadingRing);
 
-  // ── Optional Accessory 2: Helmet Flower Sprig ───────────────────────────────
-  const flowerSprigGroup = new THREE.Group();
-  flowerSprigGroup.position.set(-0.37, 0.17, 0.1);
-  flowerSprigGroup.rotation.set(0.2, -0.35, 0.48);
-
-  const stemMat = new THREE.MeshStandardMaterial({ color: '#5c8f6f', roughness: 0.7 });
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.012, 0.16, 6), stemMat);
-  stem.position.y = 0.08;
-  flowerSprigGroup.add(stem);
-
-  const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.038, 6, 6), stemMat);
-  leaf.scale.set(0.55, 1.35, 0.25);
-  leaf.position.set(-0.025, 0.08, 0.01);
-  leaf.rotation.z = 0.7;
-  flowerSprigGroup.add(leaf);
-
-  const petalMat = new THREE.MeshStandardMaterial({
-    color: '#f2b8c6',
-    emissive: new THREE.Color('#d94e75'),
-    emissiveIntensity: 0.28,
-    roughness: 0.45,
-  });
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2;
-    const p = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 6), petalMat);
-    p.scale.set(0.85, 1.25, 0.35);
-    p.position.set(Math.cos(a) * 0.036, 0.17 + Math.sin(a) * 0.025, 0.015);
-    p.rotation.z = a;
-    flowerSprigGroup.add(p);
-  }
-  const bud = new THREE.Mesh(
-    new THREE.SphereGeometry(0.022, 6, 6),
-    new THREE.MeshStandardMaterial({ color: '#f1dfb4', emissive: '#f1dfb4', emissiveIntensity: 0.4 })
-  );
-  bud.position.set(0, 0.17, 0.028);
-  flowerSprigGroup.add(bud);
-  headGroup.add(flowerSprigGroup);
-
-  // ── Optional Accessory 3: Waving Scarf Ribbon (vertex-shader wind) ──────────
-  const scarfGroup = new THREE.Group();
-  scarfGroup.position.set(0, 1.6, 0);
-
-  const scarfUniforms = {
-    uTime: { value: 0 },
-    uSpeed: { value: 0 },
-    uColor: { value: new THREE.Color(initialConfig.trimAccent) },
-  };
-
-  const scarfNeck = new THREE.Mesh(
-    new THREE.TorusGeometry(0.325, 0.048, 8, 20),
+  // Sleek circular studio pedestal (visible strictly in Wardrobe mode)
+  const pedestalGroup = new THREE.Group();
+  pedestalGroup.name = 'WardrobeStudioPedestal';
+  pedestalGroup.visible = false;
+  const pedTopMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: initialConfig.trimAccent,
-      roughness: 0.78,
-      metalness: 0.05,
+      color: 0xe7ebf2,
+      roughness: 0.34,
+      metalness: 0.08,
     })
   );
-  scarfNeck.rotation.x = Math.PI / 2;
-  scarfGroup.add(scarfNeck);
+  const pedBodyMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xc9d1e0,
+      roughness: 0.46,
+      metalness: 0.16,
+    })
+  );
+  const pedRimMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xf0d698,
+      emissive: 0x9ae4ff,
+      emissiveIntensity: 0.25,
+      roughness: 0.28,
+      metalness: 0.55,
+    })
+  );
+  const pedDisc = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.84, 0.88, 0.085, 48)),
+    pedBodyMat
+  );
+  pedDisc.position.y = -0.043;
+  pedDisc.receiveShadow = !isSoftwareGl;
+  pedestalGroup.add(pedDisc);
+  const pedCap = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.81, 0.81, 0.012, 48)),
+    pedTopMat
+  );
+  pedCap.position.y = -0.005;
+  pedCap.receiveShadow = !isSoftwareGl;
+  pedestalGroup.add(pedCap);
+  const pedRim = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.835, 0.011, 10, 56)),
+    pedRimMat
+  );
+  pedRim.rotation.x = Math.PI / 2;
+  pedRim.position.y = -0.004;
+  pedestalGroup.add(pedRim);
+  const pedPlinth = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.96, 1.0, 0.036, 48)),
+    trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x1b1e33,
+        roughness: 0.58,
+        metalness: 0.22,
+      })
+    )
+  );
+  pedPlinth.position.y = -0.102;
+  pedestalGroup.add(pedPlinth);
+  group.add(pedestalGroup);
 
-  const ribbonGeo = new THREE.PlaneGeometry(0.19, 1.05, 4, 16);
-  ribbonGeo.translate(0, -0.525, 0); // anchor top at neck
-  const ribbonMat = new THREE.ShaderMaterial({
-    uniforms: scarfUniforms,
-    side: THREE.DoubleSide,
-    transparent: false,
-    vertexShader: `
-      uniform float uTime;
-      uniform float uSpeed;
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        vec3 p = position;
-        float dist = 1.0 - uv.y; // 0 at collar, 1 at tail tip
-        float waveAmp = (0.09 + uSpeed * 0.16) * dist * dist;
-        float sway = sin(uTime * (3.2 + uSpeed * 4.5) - dist * 5.2) * waveAmp;
-        float lift = (0.28 + uSpeed * 0.42) * dist;
-        p.x += sway + cos(uTime * 2.1 - dist * 3.0) * 0.04 * dist;
-        p.z -= lift + sin(uTime * 2.7 - dist * 4.1) * waveAmp * 0.65;
-        p.y += uSpeed * 0.18 * dist;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 uColor;
-      varying vec2 vUv;
-      void main() {
-        float stripe = smoothstep(0.08, 0.11, vUv.y) * (1.0 - smoothstep(0.14, 0.17, vUv.y));
-        vec3 col = mix(uColor * (0.76 + 0.24 * vUv.y), vec3(0.95, 0.88, 0.72), stripe * 0.7);
-        gl_FragColor = vec4(col, 1.0);
-      }
-    `,
+  // Shared materials for bone-mounted 3D modular gear
+  const gearMats: ModularGearMaterials = {
+    helmetShell: trackMat(
+      new THREE.MeshStandardMaterial({ color: 0xeef2fa, roughness: 0.36, metalness: 0.16 })
+    ),
+    helmetGlass: trackMat(
+      new THREE.MeshPhysicalMaterial({
+        color: 0xdff4ff,
+        roughness: 0.08,
+        metalness: 0.0,
+        transparent: true,
+        opacity: 0.18,
+        reflectivity: 0.85,
+        clearcoat: isSoftwareGl ? 0 : 0.85,
+        clearcoatRoughness: 0.08,
+        depthWrite: false,
+      })
+    ),
+    visorDark: trackMat(
+      new THREE.MeshPhysicalMaterial({
+        color: 0x1b2342,
+        emissive: 0x0f1a36,
+        emissiveIntensity: 0.24,
+        roughness: 0.1,
+        metalness: 0.72,
+        clearcoat: isSoftwareGl ? 0 : 1.0,
+        clearcoatRoughness: 0.06,
+      })
+    ),
+    trim: trackMat(
+      new THREE.MeshStandardMaterial({ color: 0x6cc5ea, roughness: 0.42, metalness: 0.24 })
+    ),
+    pack: trackMat(
+      new THREE.MeshStandardMaterial({ color: 0xe9edf5, roughness: 0.52, metalness: 0.14 })
+    ),
+    secondary: trackMat(
+      new THREE.MeshStandardMaterial({ color: 0xd7e2ec, roughness: 0.56, metalness: 0.12 })
+    ),
+    core: trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x9ae4ff,
+        emissive: 0x9ae4ff,
+        emissiveIntensity: 1.15,
+        roughness: 0.2,
+        metalness: 0.1,
+      })
+    ),
+    gold: trackMat(
+      new THREE.MeshStandardMaterial({ color: 0xf0d698, roughness: 0.28, metalness: 0.72 })
+    ),
+    leather: trackMat(
+      new THREE.MeshStandardMaterial({ color: 0x7b543a, roughness: 0.76, metalness: 0.05 })
+    ),
+    glove: trackMat(
+      new THREE.MeshStandardMaterial({ color: 0xe9edf5, roughness: 0.62, metalness: 0.08 })
+    ),
+    knee: trackMat(
+      new THREE.MeshStandardMaterial({ color: 0xd4dce8, roughness: 0.5, metalness: 0.16 })
+    ),
+    boot: trackMat(
+      new THREE.MeshStandardMaterial({ color: 0xe9edf5, roughness: 0.58, metalness: 0.1 })
+    ),
+    sole: trackMat(
+      new THREE.MeshStandardMaterial({ color: 0x6cc5ea, roughness: 0.68, metalness: 0.08 })
+    ),
+    blossom: trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xf5d6e0,
+        emissive: 0xf29eb6,
+        emissiveIntensity: 0.12,
+        roughness: 0.55,
+      })
+    ),
+    scarf: trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x6cc5ea,
+        roughness: 0.78,
+        metalness: 0.02,
+        side: THREE.DoubleSide,
+      })
+    ),
+    leaf: trackMat(
+      new THREE.MeshStandardMaterial({ color: 0x7fa889, roughness: 0.62, metalness: 0.04 })
+    ),
+  };
+
+  // Shared materials for the 21 lazy-cached sculpted 3D hair clips (satisfies ClipSharedMaterials)
+  const clipMats = {
+    metalMat: trackMat(
+      new THREE.MeshStandardMaterial({ color: 0xf0d698, roughness: 0.26, metalness: 0.76 })
+    ),
+    accentMat: trackMat(
+      new THREE.MeshStandardMaterial({ color: 0xf0d698, roughness: 0.34, metalness: 0.58 })
+    ),
+    pearlMat: trackMat(
+      new THREE.MeshStandardMaterial({ color: 0xf8f3ee, roughness: 0.22, metalness: 0.18 })
+    ),
+    petalMat: trackMat(
+      new THREE.MeshStandardMaterial({ color: 0xfaf2f5, roughness: 0.5, metalness: 0.04 })
+    ),
+    leafMat: trackMat(
+      new THREE.MeshStandardMaterial({ color: 0x82b08d, roughness: 0.58, metalness: 0.04 })
+    ),
+    crystalMat: trackMat(
+      new THREE.MeshPhysicalMaterial({
+        color: 0xc9b8f5,
+        emissive: 0x9b86d6,
+        emissiveIntensity: 0.28,
+        roughness: 0.14,
+        metalness: 0.12,
+        transparent: true,
+        opacity: 0.88,
+      })
+    ),
+    ribbonMat: trackMat(
+      new THREE.MeshStandardMaterial({ color: 0xf2a8bc, roughness: 0.64, metalness: 0.06 })
+    ),
+    glowMat: trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xf8e7b8,
+        emissive: 0xf0d698,
+        emissiveIntensity: 0.85,
+        roughness: 0.2,
+      })
+    ),
+    wingMat: trackMat(
+      new THREE.MeshPhysicalMaterial({
+        color: 0xd8ecff,
+        emissive: 0x9ec8ff,
+        emissiveIntensity: 0.22,
+        roughness: 0.16,
+        metalness: 0.15,
+        transparent: true,
+        opacity: 0.78,
+        side: THREE.DoubleSide,
+      })
+    ),
+  };
+
+  // Build modular 3D gear rig (mounted onto real bones once GLB attaches)
+  const gearRig: ModularGearRig = buildModularGearRig(gearMats, trackGeo);
+
+  // Lazy-cached hair clip slot groups mounted directly to HairCrown bone
+  const hairClipSlotGroups: Record<HairClipSlot, THREE.Group> = {
+    hairLeft: new THREE.Group(),
+    hairRight: new THREE.Group(),
+    hairTop: new THREE.Group(),
+  };
+  hairClipSlotGroups.hairLeft.name = 'HairLeftAttachment';
+  hairClipSlotGroups.hairRight.name = 'HairRightAttachment';
+  hairClipSlotGroups.hairTop.name = 'HairTopAttachment';
+  (Object.keys(HAIR_CLIP_ANCHORS) as HairClipSlot[]).forEach((slot) => {
+    const t = HAIR_CLIP_ANCHORS[slot];
+    const g = hairClipSlotGroups[slot];
+    g.position.set(t.pos[0], t.pos[1], t.pos[2]);
+    g.rotation.set(t.rot[0], t.rot[1], t.rot[2]);
+    g.scale.setScalar(t.scale);
   });
-  const ribbonMesh = new THREE.Mesh(ribbonGeo, ribbonMat);
-  ribbonMesh.position.set(0.24, -0.02, -0.22);
-  ribbonMesh.rotation.set(0.28, 0.25, -0.15);
-  scarfGroup.add(ribbonMesh);
-  bodyPivot.add(scarfGroup);
 
-  const tmpColor = new THREE.Color();
-  let stridePhase = 0;
-
-  const applyAppearance = (config: AppearanceConfig) => {
-    suitMat.color.set(config.suitColor);
-    tmpColor.set(config.suitColor).multiplyScalar(0.84);
-    suitSecondaryMat.color.copy(tmpColor);
-
-    helmetMat.color.set(config.helmetColor);
-    if (config.helmetFinish === 'pearl') {
-      helmetMat.roughness = 0.14;
-      helmetMat.metalness = 0.34;
-    } else if (config.helmetFinish === 'rose_gold') {
-      helmetMat.roughness = 0.16;
-      helmetMat.metalness = 0.82;
-    } else {
-      // satin
-      helmetMat.roughness = 0.38;
-      helmetMat.metalness = 0.18;
-    }
-
-    visorMat.color.set(config.visorTint);
-    visorMat.emissive.set(config.visorTint);
-
-    trimMat.color.set(config.trimAccent);
-    (scarfNeck.material as THREE.MeshStandardMaterial).color.set(config.trimAccent);
-    scarfUniforms.uColor.value.set(config.trimAccent);
-
-    containerCoreMat.color.set(config.coreGlow);
-    containerCoreMat.emissive.set(config.coreGlow);
-    chestLightMat.emissive.set(config.coreGlow);
-
-    moonPinGroup.visible = config.accessories.moonPin;
-    flowerSprigGroup.visible = config.accessories.flowerSprig;
-    scarfGroup.visible = config.accessories.scarf;
+  const clipMeshCache: Record<HairClipSlot, Map<HairClipId, THREE.Group>> = {
+    hairLeft: new Map(),
+    hairRight: new Map(),
+    hairTop: new Map(),
+  };
+  const activeClipIds: Record<HairClipSlot, HairClipId> = {
+    hairLeft: 'none',
+    hairRight: 'none',
+    hairTop: 'none',
   };
 
-  applyAppearance(initialConfig);
+  // Runtime state for bound GLB skeleton & 9 segmented SkinnedMesh regions
+  let glbInstance: THREE.Object3D | null = null;
+  let glbTriangles = 0;
+  let isDisposed = false;
+  let isWardrobe = false;
+  let previewAnim: WardrobePreviewAnim | null = null;
+  let currentConfig: AppearanceConfig = initialConfig;
 
-  const update = (delta: number, elapsed: number, moveSpeedNorm: number, collectedRatio: number) => {
-    const s = Math.max(0, Math.min(1, moveSpeedNorm));
-    if (s > 0.03) {
-      stridePhase += delta * (7.2 + s * 2.8);
+  const bones = new Map<string, THREE.Bone>();
+  const boneRestPos = new Map<string, THREE.Vector3>();
+  const regions = new Map<TripoRegionName, RegionBinding>();
+
+  const animController = new PlayerAnimationController();
+  const tmpAccent = new THREE.Color();
+  const tmpCore = new THREE.Color();
+  const tmpTint = new THREE.Color();
+  const tmpClipAccent = new THREE.Color();
+
+  // Gentle dynamic head-follow & footstep polish
+  let smoothedPelvisY = 0;
+
+  const syncHairClipSlot = (slot: HairClipSlot, clipId: HairClipId, visible: boolean): void => {
+    const slotGroup = hairClipSlotGroups[slot];
+    slotGroup.visible = visible && clipId !== 'none';
+    if (activeClipIds[slot] === clipId) return;
+    const prev = clipMeshCache[slot].get(activeClipIds[slot]);
+    if (prev) prev.visible = false;
+    activeClipIds[slot] = clipId;
+    if (clipId === 'none') return;
+    let meshGroup = clipMeshCache[slot].get(clipId);
+    if (!meshGroup) {
+      meshGroup = buildHairClipMesh(clipId, clipMats, trackGeo);
+      clipMeshCache[slot].set(clipId, meshGroup);
+      slotGroup.add(meshGroup);
+    }
+    meshGroup.visible = true;
+  };
+
+  const applyRegionMaterial = (
+    regionName: TripoRegionName,
+    matKey: ComponentMaterialKey,
+    hexColor: string,
+    cfg: AppearanceConfig,
+    sheenBias = 0
+  ): void => {
+    const binding = regions.get(regionName);
+    if (!binding) return;
+    const mc = cfg.materials[matKey];
+    tmpTint.set(hexColor);
+    binding.uniforms.uTintColor.value.copy(tmpTint);
+    binding.uniforms.uTintStrength.value = THREE.MathUtils.clamp(mc.tintStrength, 0, 1);
+
+    const roughness = THREE.MathUtils.clamp(mc.roughness - sheenBias * 0.14, 0.08, 1.0);
+    const metalness = THREE.MathUtils.clamp(mc.metalness, 0.0, 1.0);
+    // When untouched (tintStrength === 0) and roughness near default, keep close to baked ORM response
+    binding.material.roughness = roughness;
+    binding.material.metalness = metalness;
+
+    if (mc.emissiveIntensity > 0.004) {
+      binding.material.emissive.copy(tmpTint);
+      binding.material.emissiveIntensity = mc.emissiveIntensity * 0.55;
     } else {
-      // Smoothly return legs/arms toward rest
-      stridePhase = THREE.MathUtils.lerp(stridePhase, Math.round(stridePhase / Math.PI) * Math.PI, Math.min(1, delta * 8));
+      binding.material.emissive.setHex(0x000000);
+      binding.material.emissiveIntensity = 0;
+    }
+  };
+
+  const applyAppearanceInternal = (cfg: AppearanceConfig): void => {
+    currentConfig = cfg;
+
+    const shiftedTrimHex = applyHueAndIntensity(
+      cfg.trimAccent,
+      cfg.sliders.accentHueShift,
+      cfg.sliders.accentIntensity
+    );
+    const shiftedClipHex = applyHueAndIntensity(
+      cfg.clipAccentColor,
+      cfg.sliders.accentHueShift * 0.35,
+      1.0
+    );
+    tmpAccent.set(shiftedTrimHex);
+    tmpCore.set(cfg.coreGlow);
+    tmpClipAccent.set(shiftedClipHex);
+
+    // Update hair clip shared materials
+    clipMats.accentMat.color.copy(tmpClipAccent);
+    clipMats.metalMat.color.copy(tmpClipAccent).lerp(new THREE.Color('#f7e8be'), 0.32);
+    clipMats.ribbonMat.color.copy(tmpClipAccent);
+    clipMats.crystalMat.color.copy(tmpClipAccent).lerp(new THREE.Color('#ffffff'), 0.18);
+    clipMats.crystalMat.emissive.copy(tmpClipAccent);
+    clipMats.glowMat.color.copy(tmpCore);
+    clipMats.glowMat.emissive.copy(tmpCore);
+    clipMats.wingMat.color.copy(tmpClipAccent).lerp(new THREE.Color('#eaf4ff'), 0.5);
+    clipMats.wingMat.emissive.copy(tmpClipAccent);
+
+    // Update modular 3D gear materials from independent per-component PBR settings
+    const sheenDelta = (cfg.sliders.materialSheen - 0.35) * 0.4;
+    gearMats.helmetShell.color.set(cfg.helmetColor);
+    gearMats.helmetShell.roughness = THREE.MathUtils.clamp(
+      cfg.helmetFinish === 'rose_gold'
+        ? cfg.materials.helmet.roughness * 0.72
+        : cfg.helmetFinish === 'pearl'
+          ? cfg.materials.helmet.roughness * 0.85
+          : cfg.materials.helmet.roughness,
+      0.1,
+      0.95
+    );
+    gearMats.helmetShell.metalness = THREE.MathUtils.clamp(
+      cfg.helmetFinish === 'rose_gold'
+        ? Math.max(cfg.materials.helmet.metalness, 0.52)
+        : cfg.materials.helmet.metalness,
+      0,
+      1
+    );
+    if (cfg.helmetFinish === 'rose_gold' && cfg.materials.helmet.tintStrength < 0.05) {
+      gearMats.helmetShell.color.lerp(new THREE.Color('#e3b29c'), 0.45);
+    }
+    gearMats.helmetShell.emissive.set(cfg.helmetColor);
+    gearMats.helmetShell.emissiveIntensity = cfg.materials.helmet.emissiveIntensity * 0.45;
+
+    gearMats.visorDark.color.set(cfg.visorTint);
+    gearMats.visorDark.emissive.set(cfg.visorTint);
+    gearMats.visorDark.emissiveIntensity = 0.22 + cfg.materials.helmet.emissiveIntensity * 0.35;
+
+    gearMats.trim.roughness = cfg.materials.trim.roughness;
+    gearMats.trim.metalness = cfg.materials.trim.metalness;
+    gearMats.trim.emissive.copy(tmpAccent);
+    gearMats.trim.emissiveIntensity = cfg.materials.trim.emissiveIntensity * 0.5;
+
+    gearMats.pack.color.set(cfg.packColor);
+    gearMats.pack.roughness = cfg.materials.backpack.roughness;
+    gearMats.pack.metalness = cfg.materials.backpack.metalness;
+    gearMats.pack.emissive.set(cfg.packColor);
+    gearMats.pack.emissiveIntensity = cfg.materials.backpack.emissiveIntensity * 0.45;
+
+    gearMats.secondary.color.set(cfg.secondaryColor);
+    gearMats.secondary.roughness = cfg.materials.suit.roughness;
+    gearMats.secondary.metalness = cfg.materials.suit.metalness;
+
+    gearMats.glove.color.set(cfg.gloveColor);
+    gearMats.glove.roughness = cfg.materials.gloves.roughness;
+    gearMats.glove.metalness = cfg.materials.gloves.metalness;
+    gearMats.glove.emissive.set(cfg.gloveColor);
+    gearMats.glove.emissiveIntensity = cfg.materials.gloves.emissiveIntensity * 0.45;
+
+    gearMats.knee.color.set(cfg.kneePadColor);
+    gearMats.knee.roughness = cfg.materials.kneepads.roughness;
+    gearMats.knee.metalness = cfg.materials.kneepads.metalness;
+    gearMats.knee.emissive.set(cfg.kneePadColor);
+    gearMats.knee.emissiveIntensity = cfg.materials.kneepads.emissiveIntensity * 0.45;
+
+    gearMats.boot.color.set(cfg.bootColor);
+    gearMats.boot.roughness = cfg.materials.boots.roughness;
+    gearMats.boot.metalness = cfg.materials.boots.metalness;
+    gearMats.boot.emissive.set(cfg.bootColor);
+    gearMats.boot.emissiveIntensity = cfg.materials.boots.emissiveIntensity * 0.45;
+
+    gearMats.sole.color.set(cfg.soleColor);
+    gearMats.scarf.color.copy(tmpAccent);
+    gearMats.blossom.color.copy(tmpClipAccent).lerp(new THREE.Color('#fff0f5'), 0.48);
+
+    // Apply all modular 3D attachment toggles & backpack X/Y/Z dimensions
+    gearRig.applyConfig(cfg, tmpAccent, tmpCore);
+
+    // Apply independent material tints & visibility to all 9 Tripo SkinnedMesh regions
+    const faceVisible = cfg.helmetMode !== 'tinted_visor';
+    const hairVisible = cfg.showHair && faceVisible;
+    const origRingVisible = cfg.helmetMode === 'open_ring' || cfg.helmetMode === 'clear_dome';
+    const origClipVisible = cfg.showOrigHairClip && hairVisible;
+
+    const rFace = regions.get('mat_face');
+    if (rFace) rFace.mesh.visible = faceVisible;
+    const rHair = regions.get('mat_hair');
+    if (rHair) rHair.mesh.visible = hairVisible;
+    const rHelmet = regions.get('mat_helmet_ring');
+    if (rHelmet) rHelmet.mesh.visible = origRingVisible;
+    const rOrigClip = regions.get('mat_orig_clip');
+    if (rOrigClip) rOrigClip.mesh.visible = origClipVisible;
+
+    applyRegionMaterial('mat_suit_main', 'suit', cfg.suitColor, cfg, sheenDelta);
+    applyRegionMaterial('mat_suit_trim', 'trim', shiftedTrimHex, cfg, sheenDelta * 0.6);
+    applyRegionMaterial('mat_helmet_ring', 'helmet', cfg.helmetColor, cfg, sheenDelta * 0.5);
+    applyRegionMaterial('mat_gloves', 'gloves', cfg.gloveColor, cfg, 0);
+    applyRegionMaterial('mat_kneepads', 'kneepads', cfg.kneePadColor, cfg, 0);
+    applyRegionMaterial('mat_boots', 'boots', cfg.bootColor, cfg, 0);
+    applyRegionMaterial('mat_hair', 'hair', cfg.hairColor, cfg, 0);
+    applyRegionMaterial('mat_face', 'face', cfg.skinTone, cfg, 0);
+
+    // Keep the original baked white daisy clip faithful unless player shifts clip accent noticeably
+    const origClipBinding = regions.get('mat_orig_clip');
+    if (origClipBinding) {
+      origClipBinding.uniforms.uTintColor.value.copy(tmpClipAccent);
+      origClipBinding.uniforms.uTintStrength.value = 0.0;
     }
 
-    const legSwing = Math.sin(stridePhase) * 0.42 * s;
-    const armSwing = Math.sin(stridePhase) * 0.34 * s;
-    leftLeg.rotation.x = legSwing;
-    rightLeg.rotation.x = -legSwing;
-    leftArm.rotation.x = -armSwing;
-    rightArm.rotation.x = armSwing;
+    // Apply hair clips mounted on HairCrown bone
+    syncHairClipSlot('hairLeft', cfg.hairSlots.hairLeft, hairVisible);
+    syncHairClipSlot('hairRight', cfg.hairSlots.hairRight, hairVisible);
+    syncHairClipSlot('hairTop', cfg.hairSlots.hairTop, hairVisible);
 
-    // Gentle idle breath & walk bob while keeping root grounded
-    const idleBreath = Math.sin(elapsed * 2.1) * 0.016 * (1 - s * 0.6);
-    const walkBob = Math.abs(Math.sin(stridePhase)) * 0.055 * s;
-    bodyPivot.position.y = idleBreath + walkBob;
-    headGroup.rotation.y = Math.sin(elapsed * 0.65) * 0.05 * (1 - s);
+    // Apply TRUE independent dimensional scaling on dedicated GLB skeleton bones
+    const dim = cfg.dimensions;
+    const helmetBone = bones.get('HelmetRing');
+    if (helmetBone) {
+      helmetBone.scale.set(dim.helmetWidth, dim.helmetHeight, dim.helmetDepth);
+    }
+    const leftFoot = bones.get('LeftFoot');
+    const rightFoot = bones.get('RightFoot');
+    if (leftFoot) leftFoot.scale.setScalar(dim.bootSize);
+    if (rightFoot) rightFoot.scale.setScalar(dim.bootSize);
+    // Automatic boot-sole grounding compensation so enlarged/shrunk boots never sink or hover!
+    visualRoot.position.y = (dim.bootSize - 1.0) * FOOT_BONE_REST_Y;
 
-    // Subtle chest beacon pulse scaling with recovered fragments
-    chestLightMat.emissiveIntensity = 0.72 + collectedRatio * 0.7 + Math.sin(elapsed * 2.8) * 0.16;
+    const leftKneePad = bones.get('LeftKneePad');
+    const rightKneePad = bones.get('RightKneePad');
+    if (leftKneePad) leftKneePad.scale.setScalar(dim.kneePadSize);
+    if (rightKneePad) rightKneePad.scale.setScalar(dim.kneePadSize);
 
-    // Scarf shader uniforms
-    if (scarfGroup.visible) {
-      scarfUniforms.uTime.value = elapsed;
-      scarfUniforms.uSpeed.value = THREE.MathUtils.lerp(
-        scarfUniforms.uSpeed.value,
-        s,
-        Math.min(1, delta * 6)
+    const leftHand = bones.get('LeftHand');
+    const rightHand = bones.get('RightHand');
+    if (leftHand) leftHand.scale.setScalar(dim.gloveSize);
+    if (rightHand) rightHand.scale.setScalar(dim.gloveSize);
+
+    const torsoScale = bones.get('TorsoScale');
+    if (torsoScale) {
+      torsoScale.scale.set(dim.torsoWidth, 1.0, 1.0 + (dim.torsoWidth - 1.0) * 0.7);
+    }
+
+    const headBone = bones.get('Head');
+    if (headBone) {
+      headBone.scale.setScalar(dim.headScale);
+    }
+
+    const hairCrown = bones.get('HairCrown');
+    if (hairCrown) {
+      hairCrown.scale.setScalar(dim.hairVolume);
+    }
+  };
+
+  const attachParsedGltf = (gltf: GLTF): void => {
+    if (isDisposed) return;
+
+    // Clean any previously attached GLB clone
+    if (glbInstance) {
+      visualRoot.remove(glbInstance);
+      glbInstance = null;
+    }
+    bones.clear();
+    boneRestPos.clear();
+    regions.clear();
+    glbTriangles = 0;
+
+    const cloned = SkeletonUtils.clone(gltf.scene);
+    cloned.name = 'AstronautSkinnedScene';
+
+    cloned.traverse((obj) => {
+      const asBone = obj as THREE.Bone;
+      if (asBone.isBone && asBone.name) {
+        bones.set(asBone.name, asBone);
+        boneRestPos.set(asBone.name, asBone.position.clone());
+      }
+
+      const sk = obj as THREE.SkinnedMesh;
+      if (!sk.isSkinnedMesh) return;
+
+      sk.castShadow = !isSoftwareGl;
+      sk.receiveShadow = !isSoftwareGl;
+      sk.frustumCulled = false;
+
+      if (sk.geometry) {
+        const idx = sk.geometry.index;
+        const pos = sk.geometry.attributes.position;
+        glbTriangles += idx ? Math.floor(idx.count / 3) : pos ? Math.floor(pos.count / 3) : 0;
+      }
+
+      const origMat = Array.isArray(sk.material) ? sk.material[0] : sk.material;
+      const stdOrig = origMat as THREE.MeshStandardMaterial | undefined;
+      if (!stdOrig) return;
+
+      const regionName = stdOrig.name as TripoRegionName;
+      const clonedMat = stdOrig.clone();
+      clonedMat.name = stdOrig.name;
+      // Ensure shared textures are tagged so disposal never frees singleton GPU maps
+      for (const tex of [
+        clonedMat.map,
+        clonedMat.normalMap,
+        clonedMat.roughnessMap,
+        clonedMat.metalnessMap,
+        clonedMat.aoMap,
+        clonedMat.emissiveMap,
+      ]) {
+        if (tex) {
+          tex.userData.sharedAsset = true;
+          tex.anisotropy = 4;
+        }
+      }
+      if (clonedMat.map) {
+        clonedMat.map.colorSpace = THREE.SRGBColorSpace;
+      }
+
+      const meta = REGION_BASE_LUM[regionName] ?? { lum: 0.55, skinMaskOnly: false };
+      const uniforms = attachLuminanceTintShader(clonedMat, meta.lum, meta.skinMaskOnly);
+      sk.material = clonedMat;
+      ownedMaterials.push(clonedMat);
+
+      if (regionName in REGION_BASE_LUM) {
+        regions.set(regionName, {
+          mesh: sk,
+          material: clonedMat,
+          uniforms,
+          baseRoughness: clonedMat.roughness,
+          baseMetalness: clonedMat.metalness,
+        });
+      }
+    });
+
+    // Mount all bone-parented modular 3D gear anchors directly onto real skeleton bones
+    const mountOnBone = (boneName: string, child: THREE.Object3D) => {
+      const target = bones.get(boneName);
+      if (target) target.add(child);
+      else cloned.add(child);
+    };
+
+    mountOnBone('HelmetRing', gearRig.helmetMount);
+    mountOnBone('Chest', gearRig.backpackMount);
+    mountOnBone('Chest', gearRig.chestMount);
+    mountOnBone('Chest', gearRig.companionAnchor);
+    mountOnBone('Neck', gearRig.neckMount);
+    mountOnBone('Hips', gearRig.waistMount);
+    mountOnBone('LeftShoulder', gearRig.leftShoulderMount);
+    mountOnBone('RightShoulder', gearRig.rightShoulderMount);
+    mountOnBone('LeftUpperArm', gearRig.leftArmMount);
+    mountOnBone('RightUpperArm', gearRig.rightArmMount);
+    mountOnBone('LeftForearm', gearRig.leftWristMount);
+    mountOnBone('RightForearm', gearRig.rightWristMount);
+    mountOnBone('LeftHand', gearRig.leftHandMount);
+    mountOnBone('RightHand', gearRig.rightHandMount);
+    mountOnBone('LeftKneePad', gearRig.leftKneeMount);
+    mountOnBone('RightKneePad', gearRig.rightKneeMount);
+    mountOnBone('LeftFoot', gearRig.leftBootMount);
+    mountOnBone('RightFoot', gearRig.rightBootMount);
+
+    // Mount the 3 hair clip slots onto HairCrown bone
+    mountOnBone('HairCrown', hairClipSlotGroups.hairLeft);
+    mountOnBone('HairCrown', hairClipSlotGroups.hairRight);
+    mountOnBone('HairCrown', hairClipSlotGroups.hairTop);
+
+    visualRoot.add(cloned);
+    glbInstance = cloned;
+    loadingRing.visible = false;
+
+    // Immediately sync appearance, dimensions, tints & clips onto newly attached skeleton
+    applyAppearanceInternal(currentConfig);
+  };
+
+  // Start async load in browser environments (headless Node tests call attachParsedGltf directly)
+  if (typeof window !== 'undefined' && typeof fetch === 'function') {
+    getSharedAstronautGltf()
+      .then((gltf) => attachParsedGltf(gltf))
+      .catch((err) => {
+        console.error('[PlayerAvatar] Failed to load /models/astronaut.glb:', err);
+      });
+  }
+
+  // Apply initial gear material state immediately
+  applyAppearanceInternal(initialConfig);
+
+  const setBoneRot = (name: string, x: number, y: number, z: number): void => {
+    const b = bones.get(name);
+    if (b) b.rotation.set(x, y, z);
+  };
+
+  const update = (
+    delta: number,
+    elapsed: number,
+    moveSpeedNorm: number,
+    angularVelY: number,
+    collectedRatio: number
+  ): -1 | 0 | 1 => {
+    const dt = Math.min(Math.max(delta, 0.0001), 0.1);
+
+    // Subtle spinner only while GLB is streaming
+    if (loadingRing.visible) {
+      loadArc.rotation.z = elapsed * 2.2;
+    }
+
+    // Resolve effective speed (studio preview anim overrides when active)
+    const effectiveSpeed =
+      previewAnim === 'run'
+        ? 1.08
+        : previewAnim === 'walk'
+          ? 0.58
+          : previewAnim === 'idle'
+            ? 0
+            : moveSpeedNorm;
+    const effectiveAngVel = previewAnim !== null ? 0 : angularVelY;
+
+    const pose = animController.update(dt, elapsed, effectiveSpeed, effectiveAngVel);
+
+    // Subtle album-progress warmth on luminous core elements
+    const corePulse =
+      1 +
+      Math.sin(elapsed * (1.8 + collectedRatio * 1.4)) * (0.08 + collectedRatio * 0.12);
+    gearMats.core.emissiveIntensity =
+      THREE.MathUtils.clamp(currentConfig.sliders.coreGlowIntensity * 1.12, 0.25, 2.4) *
+      corePulse;
+
+    if (glbInstance) {
+      // Hips position (keep strictly grounded; gentle chibi bounce)
+      const hips = bones.get('Hips');
+      const hipsRest = boneRestPos.get('Hips');
+      if (hips && hipsRest) {
+        const targetOffset = THREE.MathUtils.clamp(pose.pelvisYOffset * 0.72, -0.026, 0.09);
+        smoothedPelvisY = dampAngle(smoothedPelvisY, targetOffset, 18, dt);
+        hips.position.set(hipsRest.x, hipsRest.y + smoothedPelvisY, hipsRest.z);
+        hips.rotation.set(
+          pose.pelvisPitch * 0.65,
+          pose.pelvisYaw * 0.78,
+          pose.pelvisRoll * 0.72
+        );
+      }
+
+      // Spine & Chest articulation
+      setBoneRot('Spine', pose.spinePitch * 0.68, pose.spineYaw * 0.78, pose.spineRoll * 0.72);
+      setBoneRot('Chest', pose.chestPitch * 0.78, pose.chestYaw * 0.82, 0);
+
+      // Gentle neck stabilization + expressive oversized chibi head
+      setBoneRot('Neck', pose.headPitch * 0.28, pose.headYaw * 0.3, pose.headRoll * 0.25);
+      setBoneRot('Head', pose.headPitch * 0.72, pose.headYaw * 0.7, pose.headRoll * 0.75);
+
+      // Legs (Right-hand rule: -X swings thigh forward +Z; +X >= 0 bends knee backward -Z!)
+      const lKnee = Math.max(0, pose.leftKneeX * 0.72);
+      const rKnee = Math.max(0, pose.rightKneeX * 0.72);
+      setBoneRot('LeftUpperLeg', pose.leftHipX * 0.78, 0, pose.leftHipZ * 0.5);
+      setBoneRot('RightUpperLeg', pose.rightHipX * 0.78, 0, pose.rightHipZ * 0.5);
+      setBoneRot('LeftLowerLeg', lKnee, 0, 0);
+      setBoneRot('RightLowerLeg', rKnee, 0, 0);
+      setBoneRot('LeftFoot', THREE.MathUtils.clamp(pose.leftAnkleX * 0.68, -0.32, 0.32), 0, 0);
+      setBoneRot('RightFoot', THREE.MathUtils.clamp(pose.rightAnkleX * 0.68, -0.32, 0.32), 0, 0);
+
+      // Counter-tilt knee pads slightly so circular plates hug the kneecap cleanly on bend
+      setBoneRot('LeftKneePad', -lKnee * 0.35, 0, 0);
+      setBoneRot('RightKneePad', -rKnee * 0.35, 0, 0);
+
+      // Arms (subtract controller's 0.2 resting flare because Tripo bind pose already has relaxed arms!)
+      const lArmZ = THREE.MathUtils.clamp((pose.leftShoulderZ - 0.2) * 0.78, -0.18, 0.72);
+      const rArmZ = THREE.MathUtils.clamp((pose.rightShoulderZ + 0.2) * 0.78, -0.72, 0.18);
+      setBoneRot('LeftShoulder', 0, 0, lArmZ * 0.18);
+      setBoneRot('RightShoulder', 0, 0, rArmZ * 0.18);
+      setBoneRot('LeftUpperArm', pose.leftShoulderX * 0.82, 0, lArmZ);
+      setBoneRot('RightUpperArm', pose.rightShoulderX * 0.82, 0, rArmZ);
+
+      // Elbows bend strictly forward/up (<= 0 around +X)
+      const lElbow = Math.min(0, pose.leftElbowX * 0.76);
+      const rElbow = Math.min(0, pose.rightElbowX * 0.76);
+      setBoneRot('LeftForearm', lElbow, 0, 0);
+      setBoneRot('RightForearm', rElbow, 0, 0);
+      setBoneRot('LeftHand', THREE.MathUtils.clamp(pose.leftWristX * 0.7, -0.32, 0.32), 0, 0);
+      setBoneRot('RightHand', THREE.MathUtils.clamp(pose.rightWristX * 0.7, -0.32, 0.32), 0, 0);
+
+      // Spring-damped secondary wavy hair motion (clamped softly to prevent torso clipping)
+      const hairX = THREE.MathUtils.clamp(pose.hairSwayX * 0.82, -0.14, 0.24);
+      const hairZ = THREE.MathUtils.clamp(pose.hairSwayZ * 0.76, -0.2, 0.2);
+      const waveRipple = Math.sin(elapsed * 2.1) * (0.015 + effectiveSpeed * 0.025);
+      setBoneRot('HairBackC', Math.max(-0.04, hairX), 0, hairZ * 0.85);
+      setBoneRot('HairBackL', Math.max(-0.04, hairX * 0.92 + waveRipple), 0, hairZ + 0.015);
+      setBoneRot('HairBackR', Math.max(-0.04, hairX * 0.92 - waveRipple), 0, hairZ - 0.015);
+      setBoneRot('HairLockL', hairX * 0.42, 0, hairZ * 0.55 + waveRipple * 0.6);
+      setBoneRot('HairLockR', hairX * 0.42, 0, hairZ * 0.55 - waveRipple * 0.6);
+
+      // Soft backpack lag spring
+      if (gearRig.backpackMount.visible) {
+        gearRig.backpackMount.rotation.set(pose.packLagX * 0.55, 0, pose.packLagZ * 0.55);
+      }
+
+      // Subtle contact shadow breathing with jump/celebrate hop
+      const shadowScale = 1 - Math.max(0, smoothedPelvisY) * 1.4;
+      contactShadow.scale.setScalar(
+        THREE.MathUtils.clamp(shadowScale * (0.92 + currentConfig.dimensions.bootSize * 0.08), 0.72, 1.25)
       );
+      contactShadow.visible = !isWardrobe;
+
+      // Update dynamic scarf, pack charm & floating Echo companion mini-bot
+      gearRig.updateDynamic(elapsed, effectiveSpeed, effectiveAngVel, pose.hairSwayX, pose.hairSwayZ);
     }
+
+    return previewAnim !== null ? 0 : pose.footstepEvent;
   };
 
-  const dispose = () => {
-    disposeObject3DTree(group);
+  const getTriangleCount = (): number => {
+    let extra = 0;
+    const countObj = (root: THREE.Object3D) => {
+      root.traverse((o) => {
+        if (!o.visible) return;
+        const m = o as THREE.Mesh;
+        if (m.isMesh && !(m as THREE.SkinnedMesh).isSkinnedMesh && m.geometry) {
+          const idx = m.geometry.index;
+          const pos = m.geometry.attributes.position;
+          extra += idx ? Math.floor(idx.count / 3) : pos ? Math.floor(pos.count / 3) : 0;
+        }
+      });
+    };
+    countObj(gearRig.helmetMount);
+    if (gearRig.backpackMount.visible) countObj(gearRig.backpackMount);
+    countObj(gearRig.chestMount);
+    countObj(gearRig.waistMount);
+    countObj(gearRig.leftShoulderMount);
+    countObj(gearRig.rightShoulderMount);
+    if (gearRig.companionAnchor.visible) countObj(gearRig.companionAnchor);
+    return glbTriangles + extra;
+  };
+
+  const dispose = (): void => {
+    isDisposed = true;
+    for (const g of ownedGeometries) {
+      if (!g.userData.sharedAsset) g.dispose();
+    }
+    ownedGeometries.length = 0;
+    for (const m of ownedMaterials) {
+      m.dispose();
+    }
+    ownedMaterials.length = 0;
+    for (const t of ownedTextures) {
+      if (!t.userData.sharedAsset) t.dispose();
+    }
+    ownedTextures.length = 0;
+    bones.clear();
+    boneRestPos.clear();
+    regions.clear();
   };
 
   return {
     group,
-    containerCoreMat,
-    applyAppearance,
+    applyAppearance: applyAppearanceInternal,
+    triggerGesture: (gesture, durationSec = 1.0) => {
+      animController.triggerGesture(gesture, durationSec);
+    },
+    setLookOffset: (yawRad, pitchRad) => {
+      animController.setLookOffset(yawRad, pitchRad);
+    },
+    setWardrobeMode: (active) => {
+      isWardrobe = active;
+      pedestalGroup.visible = active;
+      contactShadow.visible = !active;
+    },
+    setPreviewAnimation: (mode) => {
+      previewAnim = mode;
+    },
+    isModelLoaded: () => glbInstance !== null,
+    getModelInventory: () => ({
+      triangles: glbTriangles,
+      bones: bones.size,
+      regions: Array.from(regions.keys()),
+      loaded: glbInstance !== null,
+    }),
+    getTriangleCount,
+    attachParsedGltf,
     update,
     dispose,
   };

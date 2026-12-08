@@ -238,29 +238,63 @@ export class Level1CameraRig {
   }
 
   /**
-   * Close-up 3/4 portrait camera for the Avatar Wardrobe panel (docked on the right side).
+   * Capture current spherical gameplay orbit so opening/closing wardrobe restores it cleanly.
+   */
+  public getOrbitState(): { yaw: number; pitch: number; distance: number } {
+    return { yaw: this.yaw, pitch: this.pitch, distance: this.distance };
+  }
+
+  public restoreOrbitState(
+    state: { yaw: number; pitch: number; distance: number },
+    playerPos: THREE.Vector3
+  ): void {
+    const clamped = clampSphericalOrbit(state.pitch, state.distance, this.cfg);
+    this.yaw = state.yaw;
+    this.pitch = clamped.pitchRad;
+    this.distance = clamped.distance;
+    this.currentArmDist = clamped.distance;
+    this.smoothedTarget.set(
+      playerPos.x,
+      playerPos.y + this.cfg.followTargetHeight,
+      playerPos.z
+    );
+    this.computeOrbitPosition(this.smoothedTarget, this.distance, this.smoothedPos);
+    this.initialized = true;
+  }
+
+  /**
+   * Centered live studio portrait camera for the 3-column Character Customisation console.
+   * Compensates slightly for asymmetric left/right rails on wide desktop screens so the
+   * astronaut sits cleanly inside the transparent middle frame.
    */
   public updateWardrobeView(
     camera: THREE.PerspectiveCamera,
     playerPos: THREE.Vector3,
     playerRotY: number,
     delta: number,
-    elapsed: number
+    elapsed: number,
+    wardrobeYawOffset = 0,
+    wardrobeZoom = 1.0,
+    wardrobeFocusY = 0.98
   ): void {
-    const angle = playerRotY + 0.42 + Math.sin(elapsed * 0.32) * 0.08;
-    const dist = 4.65;
-    // Slight right offset of lookAt shifts astronaut slightly left of center so right-side panel stays clear
+    const safeZoom = THREE.MathUtils.clamp(wardrobeZoom, 0.55, 1.75);
+    const gentleSway = Math.abs(wardrobeYawOffset) < 0.001 ? Math.sin(elapsed * 0.34) * 0.045 : 0;
+    const angle = playerRotY + wardrobeYawOffset + gentleSway;
+    const dist = 3.85 / safeZoom;
+
     const camX = playerPos.x + Math.sin(angle) * dist;
     const camZ = playerPos.z + Math.cos(angle) * dist;
-    const camY = playerPos.y + 2.05;
+    const camY = playerPos.y + wardrobeFocusY + 0.16 / safeZoom;
 
+    // Slight right lookAt bias on wide screens centers character between 215px left rail and 375px right panel
+    const hBias = camera.aspect > 1.28 ? 0.2 / safeZoom : 0;
     const rightX = Math.cos(angle);
     const rightZ = -Math.sin(angle);
-    const lookX = playerPos.x + rightX * 0.85;
-    const lookY = playerPos.y + 1.48;
-    const lookZ = playerPos.z + rightZ * 0.85;
+    const lookX = playerPos.x + rightX * hBias;
+    const lookY = playerPos.y + wardrobeFocusY;
+    const lookZ = playerPos.z + rightZ * hBias;
 
-    const a = 1 - Math.exp(-5.5 * Math.max(0.001, delta));
+    const a = 1 - Math.exp(-8.5 * Math.max(0.001, delta));
     camera.position.lerp(this.tmpVec.set(camX, camY, camZ), a);
     this.lookAtPoint.lerp(this.desiredPos.set(lookX, lookY, lookZ), a);
     camera.lookAt(this.lookAtPoint);
@@ -282,14 +316,28 @@ export class Level1CameraRig {
   }
 
   /**
-   * Sync internal smoothed position when handing back from a cutscene/override.
+   * Sync internal smoothed target and (when provided) recover clamped spherical yaw/pitch/distance
+   * from the live camera position so handoffs from song-world overrides or wardrobe never snap.
    */
-  public syncFromCamera(playerPos: THREE.Vector3): void {
+  public syncFromCamera(playerPos: THREE.Vector3, camera?: THREE.PerspectiveCamera): void {
     this.smoothedTarget.set(
       playerPos.x,
       playerPos.y + this.cfg.followTargetHeight,
       playerPos.z
     );
+    if (camera) {
+      this.tmpVec.subVectors(camera.position, this.smoothedTarget);
+      const dist = this.tmpVec.length();
+      if (dist > 0.25) {
+        const rawPitch = Math.asin(THREE.MathUtils.clamp(this.tmpVec.y / dist, -0.98, 0.98));
+        const clamped = clampSphericalOrbit(rawPitch, dist, this.cfg);
+        this.yaw = Math.atan2(this.tmpVec.x, this.tmpVec.z);
+        this.pitch = clamped.pitchRad;
+        this.distance = clamped.distance;
+        this.currentArmDist = THREE.MathUtils.clamp(dist, 4.5, this.cfg.maxDistance);
+        this.smoothedPos.copy(camera.position);
+      }
+    }
     this.initialized = true;
   }
 }

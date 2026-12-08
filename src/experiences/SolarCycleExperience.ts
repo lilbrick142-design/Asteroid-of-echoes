@@ -3,10 +3,12 @@ import { SongItem } from '../types';
 import {
   CameraOverrideTarget,
   ExperienceFrameState,
+  ExperiencePromptInfo,
   ExperienceSceneHandles,
   ISongExperience,
 } from './types';
 import { disposeObject3DTree } from './utils/proceduralShapes';
+import { audioEngine } from '../services/audioEngine';
 
 // Pre-allocated colors for continuous sunrise -> midday -> sunset -> twilight interpolation
 const _sunriseSkyTop = new THREE.Color(0x1e2b5e);
@@ -25,6 +27,16 @@ const _tmpFog = new THREE.Color();
 const _tmpSunCol = new THREE.Color();
 const _tmpIslandCol = new THREE.Color();
 const _tmpCloudCol = new THREE.Color();
+const _cSunRise = new THREE.Color(0xffb36b);
+const _cSunNoon = new THREE.Color(0xfff1c9);
+const _cSunGold = new THREE.Color(0xffbe55);
+const _cSunSet = new THREE.Color(0xff5d8f);
+const _cSunDusk = new THREE.Color(0x9d4edd);
+const _cCloudRise = new THREE.Color(0xffcdb2);
+const _cCloudNoon = new THREE.Color(0xf2f4f8);
+const _cCloudGold = new THREE.Color(0xffd6a5);
+const _cCloudSet = new THREE.Color(0xff8fab);
+const _cCloudDusk = new THREE.Color(0x6d597a);
 
 const _camGoalPos = new THREE.Vector3();
 const _camGoalLook = new THREE.Vector3();
@@ -50,6 +62,22 @@ export class SolarCycleExperience implements ISongExperience {
   private clouds: CloudCluster[] = [];
   private solarMotes: THREE.Points | null = null;
   private distantPlanet: THREE.Mesh | null = null;
+  private coronaMat: THREE.MeshBasicMaterial | null = null;
+  private prominenceRing: THREE.Mesh | null = null;
+  private prominenceMat: THREE.MeshBasicMaterial | null = null;
+  private astrolabeGroup: THREE.Group | null = null;
+  private astroOuterRing: THREE.Mesh | null = null;
+  private astroInnerRing: THREE.Mesh | null = null;
+  private astroPointer: THREE.Mesh | null = null;
+  private astroGemMat: THREE.MeshStandardMaterial | null = null;
+
+  private flarePulse = 0;
+  private phasePreviewActive = false;
+  private phaseOffset = 0;
+  private cameraAngleIdx = 0;
+  private readonly cameraAngleLabels = ['Horizon Arc', 'Astrolabe View', 'Solar Zenith'] as const;
+  private lastSunPhaseName = 'Sunrise';
+  private isNearAstrolabe = false;
 
   constructor(song: SongItem) {
     this.song = song;
@@ -173,14 +201,29 @@ export class SolarCycleExperience implements ISongExperience {
     this.sunGroup.add(new THREE.Mesh(sunCoreGeo, this.sunSurfaceMat));
 
     const coronaGeo = new THREE.SphereGeometry(9.0, 24, 24);
-    const coronaMat = new THREE.MeshBasicMaterial({
+    this.coronaMat = new THREE.MeshBasicMaterial({
       color: 0xff9f1c,
       transparent: true,
       opacity: 0.32,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
-    this.sunGroup.add(new THREE.Mesh(coronaGeo, coronaMat));
+    this.sunGroup.add(new THREE.Mesh(coronaGeo, this.coronaMat));
+
+    // Expanding solar prominence / eclipse halo triggered via interaction
+    this.prominenceMat = new THREE.MeshBasicMaterial({
+      color: 0xffe4a0,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.prominenceRing = new THREE.Mesh(
+      new THREE.RingGeometry(7.2, 8.6, 48),
+      this.prominenceMat
+    );
+    this.sunGroup.add(this.prominenceRing);
 
     const rayGeo = new THREE.ConeGeometry(2.4, 24, 8, 1, true);
     rayGeo.translate(0, 12, 0);
@@ -275,11 +318,71 @@ export class SolarCycleExperience implements ISongExperience {
     );
     this.rootGroup.add(this.solarMotes);
 
+    // 6. Interactive Brass & Champagne Celestial Astrolabe on the asteroid plaza
+    const astro = new THREE.Group();
+    astro.position.set(0, 0.02, -5.4);
+    astro.userData.isAstrolabe = true;
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: 0xe3c28d,
+      roughness: 0.28,
+      metalness: 0.84,
+      emissive: 0x452d14,
+      emissiveIntensity: 0.18,
+    });
+    const plinthMat = new THREE.MeshStandardMaterial({
+      color: 0x3b2c4a,
+      roughness: 0.72,
+      metalness: 0.22,
+    });
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 1.18, 0.34, 24), plinthMat);
+    plinth.position.y = 0.17;
+    plinth.userData.isAstrolabe = true;
+    astro.add(plinth);
+    const dialPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 0.06, 24), brassMat);
+    dialPlate.position.y = 0.36;
+    dialPlate.userData.isAstrolabe = true;
+    astro.add(dialPlate);
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.18, 1.25, 16), brassMat);
+    pedestal.position.y = 0.98;
+    pedestal.userData.isAstrolabe = true;
+    astro.add(pedestal);
+
+    this.astroOuterRing = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.042, 12, 48), brassMat);
+    this.astroOuterRing.position.y = 2.05;
+    this.astroOuterRing.userData.isAstrolabe = true;
+    astro.add(this.astroOuterRing);
+
+    this.astroInnerRing = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.032, 10, 40), brassMat);
+    this.astroInnerRing.position.y = 2.05;
+    this.astroInnerRing.rotation.x = Math.PI * 0.28;
+    this.astroInnerRing.userData.isAstrolabe = true;
+    astro.add(this.astroInnerRing);
+
+    this.astroPointer = new THREE.Mesh(new THREE.ConeGeometry(0.055, 1.48, 8), brassMat);
+    this.astroPointer.position.y = 2.05;
+    this.astroPointer.userData.isAstrolabe = true;
+    astro.add(this.astroPointer);
+
+    this.astroGemMat = new THREE.MeshStandardMaterial({
+      color: 0xffe49e,
+      emissive: 0xffb347,
+      emissiveIntensity: 1.4,
+      roughness: 0.12,
+      metalness: 0.1,
+    });
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), this.astroGemMat);
+    gem.position.y = 2.05;
+    gem.userData.isAstrolabe = true;
+    astro.add(gem);
+
+    this.astrolabeGroup = astro;
+    this.rootGroup.add(astro);
+
     handles.scene.add(this.rootGroup);
   }
 
   public update(frame: ExperienceFrameState, handles: ExperienceSceneHandles): void {
-    const { delta, elapsed, songProgress, transitionAlpha } = frame;
+    const { delta, elapsed, songProgress, transitionAlpha, beatPulse } = frame;
     const {
       baseline,
       fog,
@@ -292,9 +395,21 @@ export class SolarCycleExperience implements ISongExperience {
       pathMesh,
       renderer,
       celestialSystem,
+      playerPosRef,
     } = handles;
 
-    const t = THREE.MathUtils.clamp(songProgress, 0, 1);
+    // Optional player-driven gentle time-lapse sweep (returns cleanly to live song phase when off)
+    if (this.phasePreviewActive) {
+      this.phaseOffset = (this.phaseOffset + delta * 0.11) % 1;
+    } else if (Math.abs(this.phaseOffset) > 0.0005) {
+      const wrapped = this.phaseOffset > 0.5 ? this.phaseOffset - 1 : this.phaseOffset;
+      this.phaseOffset = THREE.MathUtils.damp(wrapped, 0, 3.6, delta);
+      if (this.phaseOffset < 0) this.phaseOffset += 1;
+      if (Math.min(this.phaseOffset, 1 - this.phaseOffset) < 0.002) this.phaseOffset = 0;
+    }
+    this.flarePulse = Math.max(0, this.flarePulse - delta * 0.65);
+
+    const t = (THREE.MathUtils.clamp(songProgress, 0, 1) + this.phaseOffset) % 1;
 
     // Arc angle from East horizon -> Zenith -> West horizon
     const sunAngle = THREE.MathUtils.lerp(-0.08, Math.PI + 0.08, t);
@@ -304,45 +419,88 @@ export class SolarCycleExperience implements ISongExperience {
     const sunZ = -44 - Math.sin(sunAngle) * 14;
 
     this.sunGroup.position.set(sunX, sunY, sunZ);
-    this.sunGroup.scale.setScalar(Math.max(0.001, transitionAlpha));
+    const flareScale = 1 + this.flarePulse * 0.12 + beatPulse * 0.025;
+    this.sunGroup.scale.setScalar(Math.max(0.001, transitionAlpha * flareScale));
+
+    if (this.coronaMat) {
+      this.coronaMat.opacity = (0.32 + this.flarePulse * 0.42 + beatPulse * 0.08) * transitionAlpha;
+    }
+    if (this.prominenceRing && this.prominenceMat) {
+      this.prominenceRing.lookAt(handles.camera.position);
+      const waveT = 1 - this.flarePulse;
+      this.prominenceRing.scale.setScalar(1 + waveT * 2.45);
+      this.prominenceMat.opacity = this.flarePulse > 0.01 ? Math.sin(this.flarePulse * Math.PI) * 0.78 * transitionAlpha : 0;
+    }
 
     for (let i = 0; i < this.lightRays.length; i++) {
-      this.lightRays[i].rotation.z += delta * 0.08;
+      this.lightRays[i].rotation.z += delta * (0.08 + this.flarePulse * 0.55);
+      const rMat = this.lightRays[i].material as THREE.MeshBasicMaterial;
+      rMat.opacity = (0.16 + this.flarePulse * 0.34 + beatPulse * 0.05) * transitionAlpha;
     }
     if (this.sunSurfaceMat) {
-      this.sunSurfaceMat.uniforms.uTime.value = elapsed;
+      this.sunSurfaceMat.uniforms.uTime.value = elapsed + this.flarePulse * 1.4;
     }
 
-    // Color phases & dynamic star visibility across solar cycle
+    // Color phases & dynamic star visibility across solar cycle (zero allocations)
     let starVis = 0.7;
     if (t < 0.28) {
       const k = t / 0.28;
+      this.lastSunPhaseName = 'Sunrise';
       _tmpTop.copy(_sunriseSkyTop).lerp(_middaySkyTop, k);
       _tmpHorizon.copy(_sunriseSkyHorizon).lerp(_middaySkyHorizon, k);
-      _tmpSunCol.setHex(0xffb36b).lerp(new THREE.Color(0xfff1c9), k);
-      _tmpCloudCol.setHex(0xffcdb2).lerp(new THREE.Color(0xf2f4f8), k);
+      _tmpSunCol.copy(_cSunRise).lerp(_cSunNoon, k);
+      _tmpCloudCol.copy(_cCloudRise).lerp(_cCloudNoon, k);
       starVis = THREE.MathUtils.lerp(0.68, 0.14, k);
     } else if (t < 0.62) {
       const k = (t - 0.28) / 0.34;
+      this.lastSunPhaseName = k < 0.45 ? 'High Noon' : 'Golden Hour';
       _tmpTop.copy(_middaySkyTop).lerp(_sunsetSkyTop, k * 0.35);
       _tmpHorizon.copy(_middaySkyHorizon).lerp(_sunsetMidGlow, k * 0.55);
-      _tmpSunCol.setHex(0xfff1c9).lerp(new THREE.Color(0xffbe55), k);
-      _tmpCloudCol.setHex(0xf2f4f8).lerp(new THREE.Color(0xffd6a5), k);
+      _tmpSunCol.copy(_cSunNoon).lerp(_cSunGold, k);
+      _tmpCloudCol.copy(_cCloudNoon).lerp(_cCloudGold, k);
       starVis = THREE.MathUtils.lerp(0.14, 0.28, k);
     } else if (t < 0.9) {
       const k = (t - 0.62) / 0.28;
+      this.lastSunPhaseName = 'Crimson Sunset';
       _tmpTop.copy(_middaySkyTop).lerp(_sunsetSkyTop, 0.35 + k * 0.65);
       _tmpHorizon.copy(_sunsetMidGlow).lerp(_sunsetSkyHorizon, k);
-      _tmpSunCol.setHex(0xffbe55).lerp(new THREE.Color(0xff5d8f), k);
-      _tmpCloudCol.setHex(0xffd6a5).lerp(new THREE.Color(0xff8fab), k);
+      _tmpSunCol.copy(_cSunGold).lerp(_cSunSet, k);
+      _tmpCloudCol.copy(_cCloudGold).lerp(_cCloudSet, k);
       starVis = THREE.MathUtils.lerp(0.28, 1.05, k);
     } else {
       const k = (t - 0.9) / 0.1;
+      this.lastSunPhaseName = 'Midnight Twilight';
       _tmpTop.copy(_sunsetSkyTop).lerp(_duskSkyTop, k);
       _tmpHorizon.copy(_sunsetSkyHorizon).lerp(_duskSkyHorizon, k);
-      _tmpSunCol.setHex(0xff5d8f).lerp(new THREE.Color(0x9d4edd), k);
-      _tmpCloudCol.setHex(0xff8fab).lerp(new THREE.Color(0x6d597a), k);
+      _tmpSunCol.copy(_cSunSet).lerp(_cSunDusk, k);
+      _tmpCloudCol.copy(_cCloudSet).lerp(_cCloudDusk, k);
       starVis = THREE.MathUtils.lerp(1.05, 1.28, k);
+    }
+
+    // Update brass astrolabe rings tracking live sun elevation & proximity glow
+    if (this.astrolabeGroup) {
+      this.astrolabeGroup.scale.setScalar(Math.max(0.001, transitionAlpha));
+      const dAstro = Math.hypot(
+        playerPosRef.current.x - this.astrolabeGroup.position.x,
+        playerPosRef.current.z - this.astrolabeGroup.position.z
+      );
+      this.isNearAstrolabe = dAstro < 5.5;
+      if (this.astroOuterRing) {
+        this.astroOuterRing.rotation.y = sunAngle * 0.65 + elapsed * (this.phasePreviewActive ? 0.6 : 0.14);
+      }
+      if (this.astroInnerRing) {
+        this.astroInnerRing.rotation.z = sunAngle - Math.PI * 0.5;
+        this.astroInnerRing.rotation.x = Math.PI * 0.28 + Math.sin(elapsed * 0.7) * 0.12 + this.flarePulse * 0.8;
+      }
+      if (this.astroPointer) {
+        this.astroPointer.rotation.z = Math.PI * 0.5 - sunAngle;
+      }
+      if (this.astroGemMat) {
+        this.astroGemMat.color.copy(_tmpSunCol);
+        this.astroGemMat.emissive.copy(_tmpSunCol);
+        this.astroGemMat.emissiveIntensity =
+          1.15 + (this.isNearAstrolabe ? 0.65 : 0) + this.flarePulse * 1.9 + beatPulse * 0.35;
+      }
     }
 
     if (this.sunSurfaceMat) {
@@ -427,16 +585,77 @@ export class SolarCycleExperience implements ISongExperience {
   }
 
   public getCameraOverride(): CameraOverrideTarget | null {
-    _camGoalPos.set(0, 7.6, 17.5);
-    _camGoalLook.set(
-      this.sunGroup.position.x * 0.24,
-      Math.max(5.5, this.sunGroup.position.y * 0.38),
-      -26
-    );
+    if (this.cameraAngleIdx === 1) {
+      // Astrolabe View framing the brass dial with the sun arcing behind it
+      _camGoalPos.set(3.8, 3.15, 0.8);
+      _camGoalLook.set(
+        this.sunGroup.position.x * 0.08,
+        2.6 + Math.max(0, this.sunGroup.position.y * 0.16),
+        -12
+      );
+    } else if (this.cameraAngleIdx === 2) {
+      // Elevated Solar Zenith panorama
+      _camGoalPos.set(-10.5, 14.5, 18.5);
+      _camGoalLook.set(
+        this.sunGroup.position.x * 0.18,
+        Math.max(4.5, this.sunGroup.position.y * 0.32),
+        -18
+      );
+    } else {
+      // Horizon Arc (default)
+      _camGoalPos.set(0, 7.6, 17.5);
+      _camGoalLook.set(
+        this.sunGroup.position.x * 0.24,
+        Math.max(5.5, this.sunGroup.position.y * 0.38),
+        -26
+      );
+    }
     return {
       position: _camGoalPos,
       lookAt: _camGoalLook,
       weight: 1.0,
+    };
+  }
+
+  public onInteract(): boolean {
+    this.flarePulse = 1.0;
+    audioEngine.playInteractionChime(this.isNearAstrolabe ? 1.28 : 1.12);
+    return true;
+  }
+
+  public onSecondaryInteract(): boolean {
+    this.phasePreviewActive = !this.phasePreviewActive;
+    audioEngine.playInteractionChime(this.phasePreviewActive ? 1.18 : 0.88);
+    return true;
+  }
+
+  public onPointerClick(raycaster: THREE.Raycaster): boolean {
+    if (!this.astrolabeGroup) return false;
+    const hits = raycaster.intersectObject(this.astrolabeGroup, true);
+    if (hits.length > 0) {
+      return this.onInteract();
+    }
+    return false;
+  }
+
+  public cycleCameraAngle(): boolean {
+    this.cameraAngleIdx = (this.cameraAngleIdx + 1) % this.cameraAngleLabels.length;
+    audioEngine.playInteractionChime(1.04);
+    return true;
+  }
+
+  public getCameraModeLabel(): string {
+    return this.cameraAngleLabels[this.cameraAngleIdx];
+  }
+
+  public getContextualPrompt(): ExperiencePromptInfo {
+    return {
+      label: this.isNearAstrolabe ? 'Align Astrolabe & Flare' : 'Pulse Solar Flare',
+      objectName: this.lastSunPhaseName,
+      keyHint: 'E',
+      secondaryLabel: this.phasePreviewActive ? 'Sync to Song Sun' : 'Sweep Solar Phase',
+      secondaryKeyHint: 'F',
+      cameraModeLabel: this.getCameraModeLabel(),
     };
   }
 
@@ -445,6 +664,14 @@ export class SolarCycleExperience implements ISongExperience {
     disposeObject3DTree(this.rootGroup);
     this.skyDomeMat = null;
     this.sunSurfaceMat = null;
+    this.coronaMat = null;
+    this.prominenceRing = null;
+    this.prominenceMat = null;
+    this.astrolabeGroup = null;
+    this.astroOuterRing = null;
+    this.astroInnerRing = null;
+    this.astroPointer = null;
+    this.astroGemMat = null;
     this.lightRays = [];
     this.clouds = [];
     this.solarMotes = null;

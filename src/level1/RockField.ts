@@ -23,7 +23,7 @@ export interface RockFieldHandle {
   group: THREE.Group;
   primaryInstanced: THREE.InstancedMesh;
   setActiveCount: (count: number) => void;
-  update: (delta: number, elapsed: number) => void;
+  update: (delta: number, elapsed: number, playerPos?: THREE.Vector3) => void;
   dispose: () => void;
 }
 
@@ -238,7 +238,11 @@ export function createRockField(scene: THREE.Scene, initialRockCount = 42): Rock
     applyCounts();
   };
 
-  const update = (delta: number, elapsed: number) => {
+  const update = (delta: number, elapsed: number, playerPos?: THREE.Vector3) => {
+    const hasPlayer = Boolean(playerPos);
+    const px = playerPos ? playerPos.x : 0;
+    const pz = playerPos ? playerPos.z : 0;
+
     for (let v = 0; v < 3; v++) {
       const list = bucketIndices[v];
       const mesh = variantMeshes[v];
@@ -246,13 +250,30 @@ export function createRockField(scene: THREE.Scene, initialRockCount = 42): Rock
       for (let localIdx = 0; localIdx < limit; localIdx++) {
         const spec = specs[list[localIdx]];
         const angle = spec.orbitAngle + elapsed * spec.orbitSpeed;
-        tmpPos.set(
-          Math.cos(angle) * spec.orbitRadius,
-          spec.baseY + Math.sin(elapsed * spec.bobSpeed + spec.phase) * spec.bobAmp,
-          Math.sin(angle) * spec.orbitRadius
-        );
+        let rx = Math.cos(angle) * spec.orbitRadius;
+        let ry = spec.baseY + Math.sin(elapsed * spec.bobSpeed + spec.phase) * spec.bobAmp;
+        let rz = Math.sin(angle) * spec.orbitRadius;
+
+        // Subtle low-gravity wake nudge when the astronaut approaches the outer rim near a rock
+        let extraSpin = 0;
+        if (hasPlayer) {
+          const dx = rx - px;
+          const dz = rz - pz;
+          const dSq = dx * dx + dz * dz;
+          if (dSq < 400 && dSq > 0.01) {
+            // Within 20 m -> soft buoyant rise & outward drift
+            const d = Math.sqrt(dSq);
+            const push = (1 - d / 20) * (1 - d / 20);
+            rx += (dx / d) * push * 1.45;
+            rz += (dz / d) * push * 1.45;
+            ry += push * 0.95;
+            extraSpin = push * 0.45;
+          }
+        }
+
+        tmpPos.set(rx, ry, rz);
         tmpQuat.setFromEuler(spec.initRot);
-        tmpSpin.setFromAxisAngle(spec.rotAxis, elapsed * spec.rotSpeed);
+        tmpSpin.setFromAxisAngle(spec.rotAxis, elapsed * spec.rotSpeed + extraSpin);
         tmpQuat.multiply(tmpSpin);
         tmpScale.set(spec.scaleX, spec.scaleY, spec.scaleZ);
         tmpMat.compose(tmpPos, tmpQuat, tmpScale);

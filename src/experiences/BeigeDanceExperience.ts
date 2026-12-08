@@ -3,9 +3,11 @@ import { SongItem } from '../types';
 import {
   CameraOverrideTarget,
   ExperienceFrameState,
+  ExperiencePromptInfo,
   ExperienceSceneHandles,
   ISongExperience,
 } from './types';
+import { audioEngine } from '../services/audioEngine';
 import { createSoftGlowTexture, disposeObject3DTree } from './utils/proceduralShapes';
 
 // Deep atmospheric navy-indigo palette with warm beige, champagne gold & twilight lavender accents
@@ -28,6 +30,12 @@ const _camGoalPos = new THREE.Vector3();
 const _camGoalLook = new THREE.Vector3();
 const _wristWorldA = new THREE.Vector3();
 const _wristWorldB = new THREE.Vector3();
+const _handMid = new THREE.Vector3();
+const _handDelta = new THREE.Vector3();
+const _upAxis = new THREE.Vector3(0, 1, 0);
+const _bridgeQuat = new THREE.Quaternion();
+
+const CAMERA_ANGLE_LABELS = ['Intimate Waltz', 'Wide Stage', 'Overhead Spin', 'Silhouettes'] as const;
 
 interface HumanoidDancerRig {
   root: THREE.Group;
@@ -44,6 +52,7 @@ interface HumanoidDancerRig {
   rightHip: THREE.Group;
   rightKnee: THREE.Group;
   drapeMesh: THREE.Mesh;
+  drapeMat: THREE.MeshPhysicalMaterial;
   leftWristTip: THREE.Object3D;
   rightWristTip: THREE.Object3D;
 }
@@ -305,6 +314,7 @@ function createSculptedHumanoid(palette: DancerPalette): HumanoidDancerRig {
     rightHip: rightLeg.hip,
     rightKnee: rightLeg.knee,
     drapeMesh,
+    drapeMat,
     leftWristTip: leftArm.wristTip,
     rightWristTip: rightArm.wristTip,
   };
@@ -335,7 +345,21 @@ export class BeigeDanceExperience implements ISongExperience {
   private trailCount = 72;
 
   private ambientDust: THREE.Points | null = null;
+  private handBridgeMesh: THREE.Mesh | null = null;
+  private handBridgeMat: THREE.MeshBasicMaterial | null = null;
+  private handClaspSprite: THREE.Sprite | null = null;
+  private surgeHaloRing: THREE.Mesh | null = null;
+  private surgeHaloMat: THREE.MeshBasicMaterial | null = null;
+  private spotlightCone: THREE.Mesh | null = null;
+  private spotlightConeMat: THREE.MeshBasicMaterial | null = null;
+
   private stageOrbitAngle = 0;
+  private surgePulse = 0;
+  private bowPulse = 0;
+  private spotlightBoost = false;
+  private spotlightBlend = 0;
+  private cameraAngleIndex = 0;
+  private latestEmbraceWeight = 0;
 
   constructor(song: SongItem) {
     this.song = song;
@@ -344,6 +368,12 @@ export class BeigeDanceExperience implements ISongExperience {
 
   public enter(handles: ExperienceSceneHandles): void {
     this.stageOrbitAngle = 0;
+    this.surgePulse = 0;
+    this.bowPulse = 0;
+    this.spotlightBoost = false;
+    this.spotlightBlend = 0;
+    this.cameraAngleIndex = 0;
+    this.latestEmbraceWeight = 0;
     this.glowTexture = createSoftGlowTexture(96);
     this.glowTexture.userData.sharedAsset = false;
 
@@ -516,6 +546,63 @@ export class BeigeDanceExperience implements ISongExperience {
     );
     this.stageGroup.add(this.ambientDust);
 
+    // 5. Joined-hand starlight clasp bridge connecting partners cleanly during waltz & embrace
+    const bridgeGeo = new THREE.CylinderGeometry(0.018, 0.018, 1.0, 8, 1, true);
+    this.handBridgeMat = new THREE.MeshBasicMaterial({
+      color: 0xffe6c7,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.handBridgeMesh = new THREE.Mesh(bridgeGeo, this.handBridgeMat);
+    this.handBridgeMesh.visible = false;
+    this.rootGroup.add(this.handBridgeMesh);
+
+    this.handClaspSprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: this.glowTexture,
+        color: 0xffe2ba,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    this.handClaspSprite.scale.setScalar(0.56);
+    this.handClaspSprite.visible = false;
+    this.rootGroup.add(this.handClaspSprite);
+
+    // 6. Interactive Golden Duet Starlight Surge Halo Ring
+    const surgeGeo = new THREE.RingGeometry(0.84, 1.0, 64).rotateX(-Math.PI / 2);
+    this.surgeHaloMat = new THREE.MeshBasicMaterial({
+      color: 0xffe0b5,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.surgeHaloRing = new THREE.Mesh(surgeGeo, this.surgeHaloMat);
+    this.surgeHaloRing.position.y = 0.03;
+    this.surgeHaloRing.visible = false;
+    this.stageGroup.add(this.surgeHaloRing);
+
+    // 7. Subtle Overhead Volumetric Spotlight Cone (toggled via F)
+    const coneGeo = new THREE.CylinderGeometry(1.1, stageRadius * 0.84, 9.8, 32, 1, true);
+    coneGeo.translate(0, 4.9, 0);
+    this.spotlightConeMat = new THREE.MeshBasicMaterial({
+      color: 0xffe8cc,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.spotlightCone = new THREE.Mesh(coneGeo, this.spotlightConeMat);
+    this.spotlightCone.visible = false;
+    this.stageGroup.add(this.spotlightCone);
+
     handles.scene.add(this.rootGroup);
   }
 
@@ -526,20 +613,26 @@ export class BeigeDanceExperience implements ISongExperience {
     waltzWeight: number,
     mirrorWeight: number,
     embraceWeight: number,
-    spinAngle: number
+    spinAngle: number,
+    beatPulse: number,
+    bowAmount: number,
+    ackYaw: number
   ) {
     const dir = isLead ? 1 : -1;
 
-    // Graceful waltz rise-and-fall & breathing
+    // Graceful waltz rise-and-fall & breathing modulated by song beat
     const stride = Math.sin(phase);
-    const bounce = Math.abs(Math.sin(phase)) * 0.08 * (1 - embraceWeight * 0.7);
-    rig.pelvisPivot.position.y = 1.06 + bounce;
+    const bounce =
+      (Math.abs(Math.sin(phase)) * 0.08 + beatPulse * 0.025) * (1 - embraceWeight * 0.7);
+    rig.pelvisPivot.position.y = 1.06 + bounce - bowAmount * 0.06;
 
-    // Subtle body sway & chest arch
+    // Subtle body sway, chest arch & optional final bow inclination
     rig.spinePivot.rotation.z = Math.sin(phase * 0.5) * 0.09 * dir * (1 - embraceWeight * 0.5);
-    rig.spinePivot.rotation.x = THREE.MathUtils.lerp(0.06, -0.05, mirrorWeight) + embraceWeight * 0.08;
+    rig.spinePivot.rotation.x =
+      THREE.MathUtils.lerp(0.06, -0.05, mirrorWeight) + embraceWeight * 0.08 + bowAmount * 0.24;
     rig.chestPivot.rotation.y = Math.cos(phase * 0.5) * 0.14 * dir + spinAngle * 0.08;
-    rig.neckPivot.rotation.x = embraceWeight * 0.12 - mirrorWeight * 0.08;
+    rig.neckPivot.rotation.x = embraceWeight * 0.12 - mirrorWeight * 0.08 + bowAmount * 0.16;
+    rig.neckPivot.rotation.y = ackYaw;
     rig.neckPivot.rotation.z = embraceWeight * 0.14 * dir;
 
     // Synchronized legs: stepping smoothly through waltz & poised turns
@@ -551,22 +644,22 @@ export class BeigeDanceExperience implements ISongExperience {
     rig.leftKnee.rotation.x = Math.max(0, -legSwing * 0.65) + 0.08;
     rig.rightKnee.rotation.x = Math.max(0, legSwing * 0.65) + 0.08;
 
-    // Coordinated expressive arm choreography
+    // Coordinated expressive arm choreography with cleaner hand-contact alignment
     if (embraceWeight > 0.5) {
       // Gentle partner embrace
       const t = (embraceWeight - 0.5) * 2;
       rig.leftShoulder.rotation.set(
-        THREE.MathUtils.lerp(-0.9, -1.15, t),
+        THREE.MathUtils.lerp(-0.96, -1.14, t),
         0,
-        THREE.MathUtils.lerp(0.35, -0.25, t)
+        THREE.MathUtils.lerp(0.28, -0.18, t)
       );
-      rig.leftElbow.rotation.set(-0.95, 0, 0);
+      rig.leftElbow.rotation.set(-0.92, 0, 0);
       rig.rightShoulder.rotation.set(
-        THREE.MathUtils.lerp(-0.85, -1.05, t),
+        THREE.MathUtils.lerp(-0.92, -1.08, t),
         0,
-        THREE.MathUtils.lerp(-0.35, 0.25, t)
+        THREE.MathUtils.lerp(-0.28, 0.18, t)
       );
-      rig.rightElbow.rotation.set(-1.0, 0, 0);
+      rig.rightElbow.rotation.set(-0.96, 0, 0);
     } else if (mirrorWeight > 0.25) {
       // Sweeping mirror reach arms weaving trails across the sky
       const waveA = Math.sin(phase * 0.5);
@@ -578,24 +671,24 @@ export class BeigeDanceExperience implements ISongExperience {
     } else {
       // Classic cosmic waltz frame: joined lead/follow hands + graceful outer sweep
       rig.leftShoulder.rotation.set(
-        isLead ? -1.05 : -0.78,
+        isLead ? -1.12 : -0.82,
         0,
-        isLead ? 0.38 : 0.72 + Math.sin(phase * 0.5) * 0.16
+        isLead ? 0.18 : 0.68 + Math.sin(phase * 0.5) * 0.16
       );
-      rig.leftElbow.rotation.set(isLead ? -0.85 : -0.62, 0, 0);
+      rig.leftElbow.rotation.set(isLead ? -0.68 : -0.62, 0, 0);
 
       rig.rightShoulder.rotation.set(
-        isLead ? -0.82 : -1.08,
+        isLead ? -0.84 : -1.12,
         0,
-        isLead ? -0.68 - Math.sin(phase * 0.5) * 0.16 : -0.38
+        isLead ? -0.66 - Math.sin(phase * 0.5) * 0.16 : -0.18
       );
-      rig.rightElbow.rotation.set(isLead ? -0.65 : -0.88, 0, 0);
+      rig.rightElbow.rotation.set(isLead ? -0.64 : -0.68, 0, 0);
     }
 
-    // Flowing chiffon skirt / cape sway reacting to turns & waltz rhythm
-    rig.drapeMesh.rotation.z = Math.sin(phase) * 0.08;
+    // Flowing chiffon skirt / cape sway reacting to turns, waltz rhythm & beat
+    rig.drapeMesh.rotation.z = Math.sin(phase) * (0.08 + beatPulse * 0.03);
     rig.drapeMesh.rotation.x = -0.06 - waltzWeight * 0.06;
-    const flare = 1.0 + waltzWeight * 0.12 + Math.abs(Math.sin(spinAngle)) * 0.14;
+    const flare = 1.0 + waltzWeight * 0.12 + Math.abs(Math.sin(spinAngle)) * 0.16 + beatPulse * 0.04;
     rig.drapeMesh.scale.set(flare, 1.0, flare);
   }
 
@@ -631,9 +724,19 @@ export class BeigeDanceExperience implements ISongExperience {
     const pathMat = pathMesh.material as THREE.MeshStandardMaterial;
     pathMat.color.copy(baseline.pathColor).lerp(_beigePath, transitionAlpha);
 
+    const beat = frame.beatPulse || 0;
+    this.surgePulse = Math.max(0, this.surgePulse - delta * 0.65);
+    this.bowPulse = Math.max(0, this.bowPulse - delta * 0.45);
+    this.spotlightBlend = THREE.MathUtils.damp(
+      this.spotlightBlend,
+      this.spotlightBoost ? 1 : 0,
+      3.8,
+      delta
+    );
+
     celestialSystem?.blendModulation(transitionAlpha, {
-      starBrightness: 1.04,
-      nebulaOpacity: 0.46,
+      starBrightness: 1.04 + this.surgePulse * 0.28 + beat * 0.05,
+      nebulaOpacity: 0.46 + this.spotlightBlend * 0.06,
       nebulaA: _nebulaA,
       nebulaB: _nebulaB,
       nebulaC: _nebulaC,
@@ -644,12 +747,29 @@ export class BeigeDanceExperience implements ISongExperience {
     if (this.stageRingInner && this.stageRingOuter) {
       this.stageRingInner.rotation.z = elapsed * 0.12;
       this.stageRingOuter.rotation.z = -elapsed * 0.08;
-      (this.stageRingInner.material as THREE.MeshBasicMaterial).opacity = 0.65 * transitionAlpha;
-      (this.stageRingOuter.material as THREE.MeshBasicMaterial).opacity = 0.72 * transitionAlpha;
+      (this.stageRingInner.material as THREE.MeshBasicMaterial).opacity =
+        Math.min(1, (0.58 + beat * 0.14 + this.spotlightBlend * 0.22 + this.surgePulse * 0.28) * transitionAlpha);
+      (this.stageRingOuter.material as THREE.MeshBasicMaterial).opacity =
+        Math.min(1, (0.64 + beat * 0.12 + this.spotlightBlend * 0.22 + this.surgePulse * 0.24) * transitionAlpha);
     }
     if (this.astrolabeRingA && this.astrolabeRingB) {
-      this.astrolabeRingA.rotation.z = elapsed * 0.09;
-      this.astrolabeRingB.rotation.y = -elapsed * 0.07;
+      this.astrolabeRingA.rotation.z = elapsed * (0.09 + this.surgePulse * 0.12);
+      this.astrolabeRingB.rotation.y = -elapsed * (0.07 + this.surgePulse * 0.1);
+    }
+    if (this.surgeHaloRing && this.surgeHaloMat) {
+      if (this.surgePulse > 0.01) {
+        const u = 1 - this.surgePulse;
+        this.surgeHaloRing.visible = true;
+        this.surgeHaloRing.scale.setScalar(1.0 + u * 6.8);
+        this.surgeHaloMat.opacity = Math.sin(u * Math.PI) * 0.68 * transitionAlpha;
+      } else {
+        this.surgeHaloRing.visible = false;
+      }
+    }
+    if (this.spotlightCone && this.spotlightConeMat) {
+      const coneOpacity = (0.02 + this.spotlightBlend * 0.11 + this.surgePulse * 0.06) * transitionAlpha;
+      this.spotlightCone.visible = coneOpacity > 0.005;
+      this.spotlightConeMat.opacity = coneOpacity;
     }
 
     // Choreography weights across songProgress (0 -> 1)
@@ -661,9 +781,10 @@ export class BeigeDanceExperience implements ISongExperience {
       THREE.MathUtils.smoothstep(songProgress, 0.5, 0.62) *
       (1.0 - THREE.MathUtils.smoothstep(songProgress, 0.8, 0.9));
     const embraceWeight = THREE.MathUtils.smoothstep(songProgress, 0.82, 0.94);
+    this.latestEmbraceWeight = embraceWeight;
 
     // Pair separation smoothly transitions through each choreography movement
-    const baseSep = THREE.MathUtils.lerp(2.2, 1.08, approachT);
+    const baseSep = THREE.MathUtils.lerp(2.2, 1.06, approachT);
     const mirrorSep = THREE.MathUtils.lerp(baseSep, 1.75, mirrorWeight);
     const pairSep = THREE.MathUtils.lerp(mirrorSep, 0.64, embraceWeight);
 
@@ -675,6 +796,15 @@ export class BeigeDanceExperience implements ISongExperience {
     const spinB = turnCycle < 1.2 ? THREE.MathUtils.smoothstep(turnCycle, 0, 1.2) * Math.PI * 2 : 0;
 
     const dancePhase = elapsed * 2.4;
+
+    // Subtle viewer acknowledgment when astronaut lingers near stage
+    const pDist = Math.hypot(
+      handles.playerPosRef.current.x - _stageCenter.x,
+      handles.playerPosRef.current.z - _stageCenter.z
+    );
+    const viewerNear = pDist < 10.5 ? 1 - pDist / 10.5 : 0;
+    const bowAmt = Math.sin(this.bowPulse * Math.PI) * 0.85;
+    const ackWeight = viewerNear * (1 - embraceWeight) * 0.22;
 
     if (this.dancerA && this.dancerB) {
       const cosO = Math.cos(this.stageOrbitAngle);
@@ -701,6 +831,10 @@ export class BeigeDanceExperience implements ISongExperience {
       );
       this.dancerB.root.rotateY(spinB);
 
+      const shimmer = 0.22 + beat * 0.08 + this.surgePulse * 0.32 + this.spotlightBlend * 0.14;
+      this.dancerA.drapeMat.emissiveIntensity = shimmer;
+      this.dancerB.drapeMat.emissiveIntensity = shimmer * 1.12;
+
       this.animateDancerPose(
         this.dancerA,
         dancePhase,
@@ -708,7 +842,10 @@ export class BeigeDanceExperience implements ISongExperience {
         waltzWeight,
         mirrorWeight,
         embraceWeight,
-        0
+        0,
+        beat,
+        bowAmt,
+        ackWeight * Math.sin(this.stageOrbitAngle)
       );
       this.animateDancerPose(
         this.dancerB,
@@ -717,14 +854,48 @@ export class BeigeDanceExperience implements ISongExperience {
         waltzWeight,
         mirrorWeight,
         embraceWeight,
-        spinB
+        spinB,
+        beat,
+        bowAmt,
+        -ackWeight * Math.sin(this.stageOrbitAngle)
       );
 
-      // Record flowing wrist ribbon trails
+      // Record flowing wrist ribbon trails & update joined-hand starlight clasp bridge
       this.dancerA.root.updateMatrixWorld(true);
       this.dancerB.root.updateMatrixWorld(true);
       this.dancerA.leftWristTip.getWorldPosition(_wristWorldA);
       this.dancerB.rightWristTip.getWorldPosition(_wristWorldB);
+
+      const isJoined =
+        (waltzWeight > 0.22 && spinB < 0.15) || embraceWeight > 0.35;
+      if (this.handBridgeMesh && this.handBridgeMat && this.handClaspSprite) {
+        _handDelta.subVectors(_wristWorldB, _wristWorldA);
+        const gap = _handDelta.length();
+        const joinAlpha = isJoined && gap < 1.35 ? Math.max(waltzWeight, embraceWeight) : 0;
+        if (joinAlpha > 0.05 && gap > 0.005) {
+          _handMid.addVectors(_wristWorldA, _wristWorldB).multiplyScalar(0.5);
+          this.handBridgeMesh.visible = true;
+          this.handBridgeMesh.position.copy(_handMid);
+          this.handBridgeMesh.scale.set(1, gap, 1);
+          _handDelta.divideScalar(gap);
+          _bridgeQuat.setFromUnitVectors(_upAxis, _handDelta);
+          this.handBridgeMesh.quaternion.copy(_bridgeQuat);
+          this.handBridgeMat.opacity =
+            Math.min(0.82, joinAlpha * (0.48 + this.surgePulse * 0.38 + beat * 0.12) * transitionAlpha);
+
+          this.handClaspSprite.visible = true;
+          this.handClaspSprite.position.copy(_handMid);
+          this.handClaspSprite.scale.setScalar(0.46 + beat * 0.12 + this.surgePulse * 0.34);
+          (this.handClaspSprite.material as THREE.SpriteMaterial).opacity =
+            Math.min(0.85, joinAlpha * (0.52 + this.surgePulse * 0.4) * transitionAlpha);
+        } else {
+          this.handBridgeMesh.visible = false;
+          this.handClaspSprite.visible = false;
+        }
+      }
+
+      const trailOpacity = Math.min(1, (0.76 + this.surgePulse * 0.28 + beat * 0.1) * transitionAlpha);
+      const trailSize = 0.52 + this.surgePulse * 0.28;
 
       if (this.trailPointsA && this.trailPosA) {
         for (let i = this.trailCount - 1; i > 0; i--) {
@@ -736,7 +907,9 @@ export class BeigeDanceExperience implements ISongExperience {
         this.trailPosA[1] = _wristWorldA.y;
         this.trailPosA[2] = _wristWorldA.z;
         this.trailPointsA.geometry.attributes.position.needsUpdate = true;
-        (this.trailPointsA.material as THREE.PointsMaterial).opacity = 0.8 * transitionAlpha;
+        const matA = this.trailPointsA.material as THREE.PointsMaterial;
+        matA.opacity = trailOpacity;
+        matA.size = trailSize;
       }
 
       if (this.trailPointsB && this.trailPosB) {
@@ -749,18 +922,24 @@ export class BeigeDanceExperience implements ISongExperience {
         this.trailPosB[1] = _wristWorldB.y;
         this.trailPosB[2] = _wristWorldB.z;
         this.trailPointsB.geometry.attributes.position.needsUpdate = true;
-        (this.trailPointsB.material as THREE.PointsMaterial).opacity = 0.8 * transitionAlpha;
+        const matB = this.trailPointsB.material as THREE.PointsMaterial;
+        matB.opacity = trailOpacity;
+        matB.size = trailSize;
       }
     }
 
     if (this.keyLight && this.rimLight) {
-      this.keyLight.intensity = 3.4 * transitionAlpha;
-      this.rimLight.intensity = 3.2 * transitionAlpha;
+      this.keyLight.intensity =
+        (3.4 + viewerNear * 0.45 + this.spotlightBlend * 1.15 + this.surgePulse * 1.1) * transitionAlpha;
+      this.rimLight.intensity =
+        (3.2 + this.spotlightBlend * 0.65 + beat * 0.28) * transitionAlpha;
     }
 
     if (this.ambientDust) {
-      this.ambientDust.rotation.y = elapsed * 0.04;
-      (this.ambientDust.material as THREE.PointsMaterial).opacity = 0.82 * transitionAlpha;
+      this.ambientDust.rotation.y = elapsed * (0.04 + this.surgePulse * 0.06);
+      const dMat = this.ambientDust.material as THREE.PointsMaterial;
+      dMat.opacity = Math.min(1, (0.76 + this.spotlightBlend * 0.22 + this.surgePulse * 0.15) * transitionAlpha);
+      dMat.size = 0.28 + this.spotlightBlend * 0.14 + this.surgePulse * 0.1;
     }
     handles.renderer.toneMappingExposure = THREE.MathUtils.lerp(
       handles.baseline.exposure,
@@ -772,17 +951,88 @@ export class BeigeDanceExperience implements ISongExperience {
   public getCameraOverride(handles: ExperienceSceneHandles): CameraOverrideTarget | null {
     const t = handles.camera.userData.expTime || 0;
     const camOrbit = t * 0.14;
-    const radius = 8.8;
-    _camGoalPos.set(
-      _stageCenter.x + Math.sin(camOrbit) * radius,
-      _stageCenter.y + 2.55,
-      _stageCenter.z + Math.cos(camOrbit) * radius
-    );
-    _camGoalLook.set(_stageCenter.x, _stageCenter.y + 1.45, _stageCenter.z);
+    if (this.cameraAngleIndex === 1) {
+      const radius = 13.8;
+      _camGoalPos.set(
+        _stageCenter.x + Math.sin(camOrbit) * radius,
+        _stageCenter.y + 4.4,
+        _stageCenter.z + Math.cos(camOrbit) * radius
+      );
+      _camGoalLook.set(_stageCenter.x, _stageCenter.y + 1.5, _stageCenter.z);
+    } else if (this.cameraAngleIndex === 2) {
+      _camGoalPos.set(
+        _stageCenter.x + Math.sin(camOrbit * 0.5) * 4.2,
+        _stageCenter.y + 13.5,
+        _stageCenter.z + Math.cos(camOrbit * 0.5) * 4.2
+      );
+      _camGoalLook.set(_stageCenter.x, _stageCenter.y + 0.6, _stageCenter.z);
+    } else if (this.cameraAngleIndex === 3) {
+      const radius = 9.4;
+      _camGoalPos.set(
+        _stageCenter.x + Math.sin(camOrbit + 0.8) * radius,
+        _stageCenter.y + 0.85,
+        _stageCenter.z + Math.cos(camOrbit + 0.8) * radius
+      );
+      _camGoalLook.set(_stageCenter.x, _stageCenter.y + 1.95, _stageCenter.z);
+    } else {
+      const radius = 8.8;
+      _camGoalPos.set(
+        _stageCenter.x + Math.sin(camOrbit) * radius,
+        _stageCenter.y + 2.55,
+        _stageCenter.z + Math.cos(camOrbit) * radius
+      );
+      _camGoalLook.set(_stageCenter.x, _stageCenter.y + 1.45, _stageCenter.z);
+    }
     return {
       position: _camGoalPos,
       lookAt: _camGoalLook,
       weight: 1.0,
+    };
+  }
+
+  public onInteract(): boolean {
+    this.surgePulse = 1.0;
+    if (this.latestEmbraceWeight > 0.6) {
+      this.bowPulse = 1.0;
+      audioEngine.playInteractionChime(0.95);
+    } else {
+      audioEngine.playInteractionChime(1.14);
+    }
+    return true;
+  }
+
+  public onSecondaryInteract(): boolean {
+    this.spotlightBoost = !this.spotlightBoost;
+    audioEngine.playInteractionChime(this.spotlightBoost ? 1.26 : 0.88);
+    return true;
+  }
+
+  public onPointerClick(raycaster: THREE.Raycaster): boolean {
+    if (raycaster.ray.distanceToPoint(_stageCenter) < 6.0) {
+      return this.onInteract();
+    }
+    return false;
+  }
+
+  public cycleCameraAngle(): boolean {
+    this.cameraAngleIndex = (this.cameraAngleIndex + 1) % CAMERA_ANGLE_LABELS.length;
+    return true;
+  }
+
+  public getCameraModeLabel(): string {
+    return CAMERA_ANGLE_LABELS[this.cameraAngleIndex];
+  }
+
+  public getContextualPrompt(): ExperiencePromptInfo {
+    const isFinale = this.latestEmbraceWeight > 0.6;
+    return {
+      objectName: 'Cosmic Duet Stage',
+      label: isFinale ? 'Curtain Light & Bow' : 'Starlight Surge',
+      keyHint: 'E',
+      interactionType: 'tap',
+      secondaryLabel: this.spotlightBoost ? 'Dim Spotlight' : 'Stage Spotlight',
+      secondaryKeyHint: 'F',
+      cameraModeLabel: CAMERA_ANGLE_LABELS[this.cameraAngleIndex],
     };
   }
 
@@ -806,5 +1056,12 @@ export class BeigeDanceExperience implements ISongExperience {
     this.trailPointsB = null;
     this.trailPosB = null;
     this.ambientDust = null;
+    this.handBridgeMesh = null;
+    this.handBridgeMat = null;
+    this.handClaspSprite = null;
+    this.surgeHaloRing = null;
+    this.surgeHaloMat = null;
+    this.spotlightCone = null;
+    this.spotlightConeMat = null;
   }
 }

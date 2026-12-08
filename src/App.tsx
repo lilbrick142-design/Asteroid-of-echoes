@@ -8,15 +8,21 @@ import {
 } from 'react';
 import {
   ActiveExperienceState,
+  AvatarGesture,
   ContextualPromptInfo,
   GameStage,
   PerfMetrics,
   PlayerControls,
   SongItem,
   ToastMessage,
+  WardrobePreviewAnim,
 } from './types';
 import { SONGS_DATA, TOTAL_SONGS_COUNT } from './data/songs';
-import { GameCanvas, VerdantCanvasActions } from './components/GameCanvas';
+import {
+  ExperienceCameraStatus,
+  GameCanvas,
+  VerdantCanvasActions,
+} from './components/GameCanvas';
 import { TitleScreen } from './components/TitleScreen';
 import { IntroOverlay } from './components/IntroOverlay';
 import { LevelBriefOverlay } from './components/LevelBriefOverlay';
@@ -26,7 +32,7 @@ import { TouchControls } from './components/TouchControls';
 import { RotateDevicePrompt } from './components/RotateDevicePrompt';
 import { PauseMenu } from './components/PauseMenu';
 import { SettingsPanel } from './components/SettingsPanel';
-import { AvatarCustomizer } from './components/AvatarCustomizer';
+import { AvatarCustomizer, WardrobeFocus } from './components/AvatarCustomizer';
 import { PerfOverlay } from './components/PerfOverlay';
 import { ExperienceHUD } from './components/ExperienceHUD';
 import { VerdantHavenHUD } from './components/VerdantHavenHUD';
@@ -78,6 +84,23 @@ export default function App() {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [inkWashKey, setInkWashKey] = useState<number>(0);
   const [perfMetrics, setPerfMetrics] = useState<PerfMetrics | null>(null);
+  const [wardrobeYawDeg, setWardrobeYawDeg] = useState<number>(0);
+  const [wardrobeZoom, setWardrobeZoom] = useState<number>(1.0);
+  const [wardrobeFocus, setWardrobeFocus] = useState<WardrobeFocus>('full');
+  const [wardrobePreviewAnim, setWardrobePreviewAnim] = useState<WardrobePreviewAnim>('idle');
+  const [dynamicPrompt, setDynamicPrompt] = useState<ContextualPromptInfo | null>(null);
+
+  useEffect(() => {
+    if (!isAvatarOpen) {
+      setWardrobePreviewAnim('idle');
+    }
+  }, [isAvatarOpen]);
+  const [expCameraStatus, setExpCameraStatus] = useState<ExperienceCameraStatus>({
+    isFreeCamera: false,
+    angleLabel: null,
+    hasScriptedCamera: false,
+    hasMultipleCameraAngles: false,
+  });
 
   const [verdantSnapshot, setVerdantSnapshot] = useState<VerdantHavenUiSnapshot>(
     INITIAL_VERDANT_UI_SNAPSHOT
@@ -409,20 +432,73 @@ export default function App() {
     []
   );
 
-  // Single contextual prompt for Level 1 (both desktop prompt line & mobile 72px action button)
+  const handleWardrobeYawDrag = useCallback((deltaDeg: number) => {
+    setWardrobeYawDeg((prev) => {
+      const next = (prev + deltaDeg) % 360;
+      return next < 0 ? next + 360 : next;
+    });
+  }, []);
+
+  const handleWardrobeZoomDelta = useCallback((delta: number) => {
+    setWardrobeZoom((prev) =>
+      Math.max(0.62, Math.min(1.65, Number((prev + delta).toFixed(3))))
+    );
+  }, []);
+
+  const handleOpenAvatar = useCallback(() => {
+    if (!isInLevel1Zone) return;
+    setWardrobeYawDeg(0);
+    setWardrobeZoom(1.0);
+    setWardrobeFocus('full');
+    setIsAvatarOpen(true);
+  }, [isInLevel1Zone]);
+
+  const handleTriggerPreviewGesture = useCallback(
+    (gesture: AvatarGesture, durationSec?: number) => {
+      verdantActionsRef.current?.triggerAvatarGesture(gesture, durationSec);
+    },
+    []
+  );
+
+  const handleWardrobeSavedToast = useCallback(() => {
+    addToast('Suit saved', 'Astronaut wardrobe updated', '#f1dfb4');
+  }, [addToast]);
+
+  const handleToggleFreeCamera = useCallback(() => {
+    verdantActionsRef.current?.toggleExperienceFreeCamera();
+  }, []);
+
+  const handleCycleCameraAngle = useCallback(() => {
+    verdantActionsRef.current?.cycleExperienceCamera();
+  }, []);
+
+  const handleStepMemory = useCallback((dir: -1 | 1) => {
+    verdantActionsRef.current?.stepMemory(dir);
+  }, []);
+
+  // Single contextual prompt for Level 1 (both desktop prompt line & mobile touch action cluster)
   const level1Prompt = useMemo<ContextualPromptInfo | null>(() => {
     if (!isInLevel1Zone || gameStage !== 'LEVEL1_GAMEPLAY' || isPaused || isAnyModalOpen) {
       return null;
     }
     if (activeExperience.selectedMemory) {
-      return {
-        label: 'Close memory',
-        keyHint: 'Esc',
-        actionId: 'close_memory',
-      };
+      return dynamicPrompt && dynamicPrompt.actionId === 'experience_primary'
+        ? dynamicPrompt
+        : {
+            objectName: activeExperience.selectedMemory.caption,
+            label: 'Close memory',
+            keyHint: 'Esc',
+            secondaryLabel: 'Tilt Frame',
+            secondaryKeyHint: 'F',
+            actionId: 'close_memory',
+          };
+    }
+    if (dynamicPrompt) {
+      return dynamicPrompt;
     }
     if (activeExperience.nearbyMemory) {
       return {
+        objectName: activeExperience.nearbyMemory.caption,
         label: 'Inspect memory',
         keyHint: 'E',
         actionId: 'inspect_memory',
@@ -436,13 +512,20 @@ export default function App() {
     isAnyModalOpen,
     activeExperience.selectedMemory,
     activeExperience.nearbyMemory,
+    dynamicPrompt,
   ]);
 
   const handlePromptAction = useCallback((actionId: ContextualPromptInfo['actionId']) => {
     if (actionId === 'close_memory') {
       songExperienceManager.setSelectedMemory(null);
-    } else if (actionId === 'inspect_memory') {
+    } else if (actionId === 'inspect_memory' || actionId === 'experience_primary') {
       verdantActionsRef.current?.triggerExperienceInteract();
+    } else if (actionId === 'experience_secondary') {
+      verdantActionsRef.current?.triggerExperienceSecondaryInteract();
+    } else if (actionId === 'toggle_camera') {
+      verdantActionsRef.current?.cycleExperienceCamera();
+    } else if (actionId === 'collect_album') {
+      verdantActionsRef.current?.collectNearestAlbum();
     } else if (actionId === 'open_collection') {
       setIsJukeboxOpen(true);
     }
@@ -465,7 +548,14 @@ export default function App() {
       ]
         .filter(Boolean)
         .join(' ')
-    : '';
+    : [
+        'theme-verdant',
+        settings.highContrast ? 'vh-hc' : '',
+        settings.textSize === 'large' ? 'vh-text-large' : '',
+        settings.reducedMotion ? 'vh-reduced-motion' : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
 
   const showTouchControls =
     isInLevel1Zone &&
@@ -486,12 +576,20 @@ export default function App() {
         activeExperience={activeExperience}
         isModalOpen={isAnyModalOpen}
         isPaused={isPaused}
-        isWardrobeOpen={isAvatarOpen}
+        isWardrobeOpen={isAvatarOpen && isInLevel1Zone}
+        wardrobeYawRad={(wardrobeYawDeg * Math.PI) / 180}
+        wardrobeZoom={wardrobeZoom}
+        wardrobeFocus={wardrobeFocus}
+        wardrobePreviewAnim={wardrobePreviewAnim}
+        onWardrobeYawDrag={handleWardrobeYawDrag}
+        onWardrobeZoomDelta={handleWardrobeZoomDelta}
         enablePerfMetrics={device.isPerfFlag}
         onCollectSong={handleCollectSong}
         onCollectingSongChange={setCollectingSong}
         onAllCollectedSequenceDone={handleAllCollectedSequenceDone}
         onPerfMetrics={setPerfMetrics}
+        onExperiencePromptChange={setDynamicPrompt}
+        onExperienceCameraChange={setExpCameraStatus}
         playerControls={playerControls}
         onVerdantSnapshot={setVerdantSnapshot}
         verdantActionsRef={verdantActionsRef}
@@ -501,7 +599,7 @@ export default function App() {
       {gameStage === 'TITLE' && !isSettingsOpen && !isAvatarOpen && (
         <TitleScreen
           onPlay={handlePlayFromTitle}
-          onOpenAvatar={() => setIsAvatarOpen(true)}
+          onOpenAvatar={handleOpenAvatar}
           onOpenSettings={() => setIsSettingsOpen(true)}
           isIosSafari={device.isIosSafari}
           isStandalone={device.isStandalone}
@@ -584,9 +682,20 @@ export default function App() {
 
           <ExperienceHUD
             experience={activeExperience}
-            theme={isInLevel1Zone ? 'l1' : 'legacy'}
+            theme={isInLevel1Zone ? 'l1' : 'verdant'}
             isSmallPhone={device.isSmallPhone}
             isHidden={isInLevel1Zone && (isHudHidden || isAvatarOpen)}
+            isFreeCamera={expCameraStatus.isFreeCamera}
+            cameraAngleLabel={expCameraStatus.angleLabel}
+            hasScriptedCamera={expCameraStatus.hasScriptedCamera}
+            hasMultipleCameraAngles={expCameraStatus.hasMultipleCameraAngles}
+            onToggleFreeCamera={handleToggleFreeCamera}
+            onCycleCameraAngle={handleCycleCameraAngle}
+            onStepMemory={
+              activeExperience.song?.experienceType === 'MEMORY_GALLERY'
+                ? handleStepMemory
+                : undefined
+            }
           />
 
           {!isAnyModalOpen && !isPaused && gameStage === 'LEVEL1_GAMEPLAY' && (
@@ -656,7 +765,7 @@ export default function App() {
             setIsPaused(false);
             setIsJukeboxOpen(true);
           }}
-          onOpenAvatar={() => setIsAvatarOpen(true)}
+          onOpenAvatar={handleOpenAvatar}
           onOpenSettings={() => setIsSettingsOpen(true)}
           onReplayLevel1={handleReplayLevel1}
         />
@@ -669,7 +778,7 @@ export default function App() {
           activeSongId={activeExperience.song?.id ?? null}
           onClose={() => setIsJukeboxOpen(false)}
           onExperienceSong={handleRevisitExperience}
-          theme={isInLevel1Zone ? 'l1' : 'legacy'}
+          theme={isInLevel1Zone ? 'l1' : 'verdant'}
           isSmallPhone={device.isSmallPhone}
           reducedMotion={settings.reducedMotion}
         />
@@ -684,11 +793,22 @@ export default function App() {
         />
       )}
 
-      {/* Right-Docked Avatar Customizer (live 3/4 portrait preview) */}
-      {isAvatarOpen && (
+      {/* 3-Column Character Customisation Outfitting Console (Level 1 only) */}
+      {isAvatarOpen && isInLevel1Zone && (
         <AvatarCustomizer
           appearance={appearance}
           onClose={() => setIsAvatarOpen(false)}
+          previewYawDeg={wardrobeYawDeg}
+          onChangePreviewYaw={setWardrobeYawDeg}
+          previewZoom={wardrobeZoom}
+          onChangePreviewZoom={setWardrobeZoom}
+          previewFocus={wardrobeFocus}
+          onChangePreviewFocus={setWardrobeFocus}
+          previewAnim={wardrobePreviewAnim}
+          onChangePreviewAnim={setWardrobePreviewAnim}
+          onTriggerPreviewGesture={handleTriggerPreviewGesture}
+          onSavedToast={handleWardrobeSavedToast}
+          theme="l1"
         />
       )}
 

@@ -4,6 +4,7 @@ import { loadMemoryGalleryItems } from '../data/memories';
 import {
   CameraOverrideTarget,
   ExperienceFrameState,
+  ExperiencePromptInfo,
   ExperienceSceneHandles,
   ISongExperience,
 } from './types';
@@ -11,6 +12,7 @@ import {
   createMemoryPlaceholderTexture,
   disposeObject3DTree,
 } from './utils/proceduralShapes';
+import { audioEngine } from '../services/audioEngine';
 
 // Pre-allocated math helpers — calibrated romantic twilight museum palette
 const _galleryFog = new THREE.Color(0x110918);
@@ -34,12 +36,15 @@ interface GalleryFrameNode {
   frameHitMesh: THREE.Mesh;
   photoMesh: THREE.Mesh;
   borderMeshes: THREE.Mesh[];
+  lampHood: THREE.Mesh;
+  lampBulbMat: THREE.MeshStandardMaterial;
   glowMesh: THREE.Mesh;
-  pointLight: THREE.PointLight;
   baseAngle: number;
   baseRadius: number;
   baseHeight: number;
   bobPhase: number;
+  currentX: number;
+  currentZ: number;
   currentScale: number;
   currentLift: number;
   aspectRatio: number;
@@ -56,6 +61,11 @@ export class MemoryGalleryExperience implements ISongExperience {
   private selectedFrame: GalleryFrameNode | null = null;
   private lastReportedNearbyId: string | null = null;
   private maxAniso = 4;
+  private gatheredMode = false;
+  private inspectTiltSign = 0;
+  private smoothedInspectTilt = 0;
+  private cameraAngleIdx = 0;
+  private readonly cameraAngleLabels = ['Free Gallery', 'Curator Wide', 'Halo Overview'] as const;
 
   constructor(song: SongItem) {
     this.song = song;
@@ -177,8 +187,29 @@ export class MemoryGalleryExperience implements ISongExperience {
 
       group.add(topRail, bottomRail, leftRail, rightRail);
 
+      // Museum brass picture-light fixture overhead (replaces per-frame PointLights to keep light count <= 4)
+      const lampHood = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.036, 0.046, Math.min(1.4, baseWidth * 0.56), 10),
+        frameOuterMat
+      );
+      lampHood.rotation.z = Math.PI / 2;
+      lampHood.position.set(0, baseHeight / 2 + 0.34, 0.24);
+      const lampBulbMat = new THREE.MeshStandardMaterial({
+        color: 0xffe8c8,
+        emissive: 0xffcfa3,
+        emissiveIntensity: 1.25,
+        roughness: 0.2,
+      });
+      const bulbStrip = new THREE.Mesh(
+        new THREE.BoxGeometry(Math.min(1.22, baseWidth * 0.48), 0.024, 0.028),
+        lampBulbMat
+      );
+      bulbStrip.position.set(0, -0.025, -0.01);
+      lampHood.add(bulbStrip);
+      group.add(lampHood);
+
       // Soft warm halo behind frame
-      const glowGeo = new THREE.PlaneGeometry(baseWidth + 1.0, baseHeight + 1.0);
+      const glowGeo = new THREE.PlaneGeometry(baseWidth + 1.15, baseHeight + 1.15);
       const glowMat = new THREE.MeshBasicMaterial({
         color: 0xffcdb2,
         transparent: true,
@@ -191,20 +222,14 @@ export class MemoryGalleryExperience implements ISongExperience {
       glowMesh.position.z = -0.08;
       group.add(glowMesh);
 
-      const pLight = new THREE.PointLight(0xffcdb2, 0.72, 6);
-      pLight.position.set(0, 0, 1.3);
-      group.add(pLight);
-
       const total = items.length;
       const baseAngle = (idx / total) * Math.PI * 2;
       const baseRadius = 7.4 + (idx % 3) * 2.6;
       const heightY = 2.1 + (idx % 3) * 0.75;
+      const initX = Math.cos(baseAngle) * baseRadius;
+      const initZ = Math.sin(baseAngle) * baseRadius;
 
-      group.position.set(
-        Math.cos(baseAngle) * baseRadius,
-        heightY,
-        Math.sin(baseAngle) * baseRadius
-      );
+      group.position.set(initX, heightY, initZ);
       group.scale.setScalar(0.001);
       this.rootGroup.add(group);
 
@@ -214,12 +239,15 @@ export class MemoryGalleryExperience implements ISongExperience {
         frameHitMesh: photoMesh,
         photoMesh,
         borderMeshes: [matMesh, topRail, bottomRail, leftRail, rightRail],
+        lampHood,
+        lampBulbMat,
         glowMesh,
-        pointLight: pLight,
         baseAngle,
         baseRadius,
         baseHeight: heightY,
         bobPhase: idx * 1.1,
+        currentX: initX,
+        currentZ: initZ,
         currentScale: 1,
         currentLift: 0,
         aspectRatio: baseAspect,
@@ -296,8 +324,9 @@ export class MemoryGalleryExperience implements ISongExperience {
     rightRail.geometry = new THREE.BoxGeometry(railThick, h + 0.32, 0.18);
     rightRail.position.set(w / 2 + 0.19, 0, 0.035);
 
+    node.lampHood.position.set(0, h / 2 + 0.34, 0.24);
     node.glowMesh.geometry.dispose();
-    node.glowMesh.geometry = new THREE.PlaneGeometry(w + 1.0, h + 1.0);
+    node.glowMesh.geometry = new THREE.PlaneGeometry(w + 1.15, h + 1.15);
   }
 
   public update(frame: ExperienceFrameState, handles: ExperienceSceneHandles): void {
@@ -347,47 +376,78 @@ export class MemoryGalleryExperience implements ISongExperience {
       this.selectedFrame = match;
     }
 
-    const orbitSpeed = this.selectedFrame
-      ? 0.0
-      : Number(this.song.experienceParams.orbitSpeed) || 0.055;
+    const orbitSpeed =
+      this.selectedFrame || this.gatheredMode
+        ? 0.0
+        : Number(this.song.experienceParams.orbitSpeed) || 0.055;
     const px = playerPosRef.current.x;
     const pz = playerPosRef.current.z;
 
+    this.smoothedInspectTilt = THREE.MathUtils.damp(
+      this.smoothedInspectTilt,
+      this.selectedFrame ? this.inspectTiltSign * 0.32 : 0,
+      6.5,
+      delta
+    );
+
     let closestNode: GalleryFrameNode | null = null;
-    let closestDist = 4.6;
+    let closestDist = 5.4;
+    const total = Math.max(1, this.frames.length);
 
     for (let i = 0; i < this.frames.length; i++) {
       const f = this.frames[i];
-      const angle = f.baseAngle + elapsed * orbitSpeed;
       const isSelected = this.selectedFrame?.memory.id === f.memory.id;
 
-      const x = Math.cos(angle) * f.baseRadius;
-      const z = Math.sin(angle) * f.baseRadius;
-      const dist = Math.hypot(x - px, z - pz);
+      let targetX: number;
+      let targetZ: number;
+      let baseH = f.baseHeight;
+      if (this.gatheredMode) {
+        // Intimate curved exhibition gallery semi-circle around the player
+        const arcSpan = Math.min(Math.PI * 1.45, Math.max(Math.PI * 0.75, total * 0.32));
+        const norm = total > 1 ? i / (total - 1) - 0.5 : 0;
+        const arcAngle = -Math.PI * 0.5 + norm * arcSpan;
+        const arcR = 6.2;
+        targetX = px * 0.4 + Math.cos(arcAngle) * arcR;
+        targetZ = pz * 0.4 + Math.sin(arcAngle) * arcR;
+        baseH = 2.25 + Math.abs(norm) * 0.35;
+      } else {
+        const angle = f.baseAngle + elapsed * orbitSpeed;
+        targetX = Math.cos(angle) * f.baseRadius;
+        targetZ = Math.sin(angle) * f.baseRadius;
+      }
+
+      f.currentX = THREE.MathUtils.damp(f.currentX, targetX, this.gatheredMode ? 4.2 : 3.2, delta);
+      f.currentZ = THREE.MathUtils.damp(f.currentZ, targetZ, this.gatheredMode ? 4.2 : 3.2, delta);
+
+      const dist = Math.hypot(f.currentX - px, f.currentZ - pz);
 
       if (dist < closestDist) {
         closestDist = dist;
         closestNode = f;
       }
 
-      const isNear = dist < 4.6;
+      const isNear = dist < 5.4;
       const targetScale = isSelected ? 1.42 : isNear ? 1.18 : 1.0;
-      const targetLift = isSelected ? 0.55 : isNear ? 0.18 : 0;
+      const targetLift = isSelected ? 0.55 : isNear ? 0.2 : 0;
 
       f.currentScale = THREE.MathUtils.damp(f.currentScale, targetScale, 6, delta);
       f.currentLift = THREE.MathUtils.damp(f.currentLift, targetLift, 6, delta);
 
-      const bobAmp = isSelected ? 0.05 : 0.22;
-      const bobY = f.baseHeight + Math.sin(elapsed * 0.9 + f.bobPhase) * bobAmp + f.currentLift;
-      f.group.position.set(x, bobY, z);
+      const bobAmp = isSelected ? 0.04 : 0.22;
+      const bobY = baseH + Math.sin(elapsed * 0.9 + f.bobPhase) * bobAmp + f.currentLift;
+      f.group.position.set(f.currentX, bobY, f.currentZ);
       f.group.scale.setScalar(Math.max(0.001, f.currentScale * transitionAlpha));
 
       // Gently face toward center/player so every frame reads clearly from the asteroid
-      f.group.lookAt(px * 0.55, bobY * 0.92, pz * 0.55);
+      f.group.lookAt(px * 0.65, bobY * 0.94, pz * 0.65);
+      if (isSelected && Math.abs(this.smoothedInspectTilt) > 0.001) {
+        f.group.rotateY(this.smoothedInspectTilt);
+      }
 
       (f.glowMesh.material as THREE.MeshBasicMaterial).opacity =
-        (isSelected ? 0.34 : isNear ? 0.28 : 0.15) * transitionAlpha;
-      f.pointLight.intensity = (isSelected ? 1.25 : isNear ? 1.0 : 0.58) * transitionAlpha;
+        (isSelected ? 0.38 : isNear ? 0.28 : 0.15) * transitionAlpha;
+      f.lampBulbMat.emissiveIntensity =
+        (isSelected ? 2.1 : isNear ? 1.65 : 0.95) * transitionAlpha;
     }
 
     this.nearbyFrame = closestNode;
@@ -404,32 +464,45 @@ export class MemoryGalleryExperience implements ISongExperience {
   }
 
   public getCameraOverride(handles: ExperienceSceneHandles): CameraOverrideTarget | null {
-    if (!this.selectedFrame) return null;
-    this.selectedFrame.group.getWorldPosition(_frameWorldPos);
-    _frameForward.set(0, 0, 1).applyQuaternion(this.selectedFrame.group.quaternion).normalize();
+    if (this.selectedFrame) {
+      this.selectedFrame.group.getWorldPosition(_frameWorldPos);
+      _frameForward.set(0, 0, 1).applyQuaternion(this.selectedFrame.group.quaternion).normalize();
 
-    // Aspect-ratio aware 3D close-up framing so both portrait and landscape frames fill ~70% cleanly in 3D space
-    const targetScale = 1.42;
-    const totalH = 2.4 * targetScale;
-    const totalW = (2.0 * this.selectedFrame.aspectRatio + 0.5) * targetScale;
+      // Aspect-ratio aware 3D close-up framing so both portrait and landscape frames fill ~70% cleanly in 3D space
+      const targetScale = 1.42;
+      const totalH = 2.4 * targetScale;
+      const totalW = (2.0 * this.selectedFrame.aspectRatio + 0.5) * targetScale;
 
-    const fovRad = THREE.MathUtils.degToRad(handles.camera.fov);
-    const tanHalf = Math.tan(fovRad * 0.5);
-    const viewAspect = Math.max(0.5, handles.camera.aspect);
+      const fovRad = THREE.MathUtils.degToRad(handles.camera.fov);
+      const tanHalf = Math.tan(fovRad * 0.5);
+      const viewAspect = Math.max(0.5, handles.camera.aspect);
 
-    const distV = (totalH * 0.5) / (tanHalf * 0.66);
-    const distH = (totalW * 0.5) / (tanHalf * viewAspect * 0.72);
-    const idealDist = THREE.MathUtils.clamp(Math.max(distV, distH), 2.9, 7.6);
+      const distV = (totalH * 0.5) / (tanHalf * 0.66);
+      const distH = (totalW * 0.5) / (tanHalf * viewAspect * 0.72);
+      const idealDist = THREE.MathUtils.clamp(Math.max(distV, distH), 2.9, 7.6);
 
-    _camGoalPos.copy(_frameWorldPos).addScaledVector(_frameForward, idealDist);
-    _camGoalPos.y = Math.max(1.8, _camGoalPos.y + 0.05);
-    _camGoalLook.copy(_frameWorldPos);
+      _camGoalPos.copy(_frameWorldPos).addScaledVector(_frameForward, idealDist);
+      _camGoalPos.y = Math.max(1.8, _camGoalPos.y + 0.05);
+      _camGoalLook.copy(_frameWorldPos);
 
-    return {
-      position: _camGoalPos,
-      lookAt: _camGoalLook,
-      weight: 1.0,
-    };
+      return {
+        position: _camGoalPos,
+        lookAt: _camGoalLook,
+        weight: 1.0,
+      };
+    }
+
+    if (this.cameraAngleIdx === 1) {
+      _camGoalPos.set(0, 4.4, 14.5);
+      _camGoalLook.set(0, 2.3, -2.5);
+      return { position: _camGoalPos, lookAt: _camGoalLook, weight: 1.0 };
+    }
+    if (this.cameraAngleIdx === 2) {
+      _camGoalPos.set(0, 15.8, 12.2);
+      _camGoalLook.set(0, 2.0, 0);
+      return { position: _camGoalPos, lookAt: _camGoalLook, weight: 1.0 };
+    }
+    return null;
   }
 
   public onPointerClick(raycaster: THREE.Raycaster, handles: ExperienceSceneHandles): boolean {
@@ -442,14 +515,18 @@ export class MemoryGalleryExperience implements ISongExperience {
       const found = this.frames.find((f) => f.memory.id === memId) || null;
       if (found) {
         this.selectedFrame = found;
+        this.inspectTiltSign = 0;
         handles.onSelectMemory(found.memory);
+        audioEngine.playInteractionChime(1.16);
         return true;
       }
     }
     // Clicking outside a frame while inspecting closes the 3D close-up view cleanly
     if (this.selectedFrame) {
       this.selectedFrame = null;
+      this.inspectTiltSign = 0;
       handles.onSelectMemory(null);
+      audioEngine.playInteractionChime(0.9);
       return true;
     }
     return false;
@@ -458,15 +535,82 @@ export class MemoryGalleryExperience implements ISongExperience {
   public onInteract(handles: ExperienceSceneHandles): boolean {
     if (this.selectedFrame) {
       this.selectedFrame = null;
+      this.inspectTiltSign = 0;
       handles.onSelectMemory(null);
+      audioEngine.playInteractionChime(0.9);
       return true;
     }
-    if (this.nearbyFrame) {
-      this.selectedFrame = this.nearbyFrame;
-      handles.onSelectMemory(this.nearbyFrame.memory);
+    const target = this.nearbyFrame || this.frames[0] || null;
+    if (target) {
+      this.selectedFrame = target;
+      this.inspectTiltSign = 0;
+      handles.onSelectMemory(target.memory);
+      audioEngine.playInteractionChime(1.18);
       return true;
     }
     return false;
+  }
+
+  public onSecondaryInteract(): boolean {
+    if (this.selectedFrame) {
+      // Cycle gentle 3/4 tilt angle to admire the brushed brass frame & reflection
+      this.inspectTiltSign = this.inspectTiltSign === 0 ? 1 : this.inspectTiltSign === 1 ? -1 : 0;
+      audioEngine.playInteractionChime(1.06);
+      return true;
+    }
+    this.gatheredMode = !this.gatheredMode;
+    audioEngine.playInteractionChime(this.gatheredMode ? 1.22 : 0.94);
+    return true;
+  }
+
+  public stepMemory(direction: -1 | 1, handles: ExperienceSceneHandles): boolean {
+    if (this.frames.length === 0) return false;
+    const curIdx = this.selectedFrame
+      ? this.frames.findIndex((f) => f.memory.id === this.selectedFrame?.memory.id)
+      : -1;
+    const nextIdx =
+      curIdx < 0
+        ? direction > 0
+          ? 0
+          : this.frames.length - 1
+        : (curIdx + direction + this.frames.length) % this.frames.length;
+    this.selectedFrame = this.frames[nextIdx];
+    this.inspectTiltSign = 0;
+    handles.onSelectMemory(this.selectedFrame.memory);
+    audioEngine.playInteractionChime(direction > 0 ? 1.12 : 0.98);
+    return true;
+  }
+
+  public cycleCameraAngle(): boolean {
+    this.cameraAngleIdx = (this.cameraAngleIdx + 1) % this.cameraAngleLabels.length;
+    audioEngine.playInteractionChime(1.04);
+    return true;
+  }
+
+  public getCameraModeLabel(): string {
+    return this.selectedFrame ? 'Frame Focus' : this.cameraAngleLabels[this.cameraAngleIdx];
+  }
+
+  public getContextualPrompt(): ExperiencePromptInfo | null {
+    if (this.frames.length === 0) return null;
+    if (this.selectedFrame) {
+      return {
+        label: 'Return to Gallery',
+        objectName: this.selectedFrame.memory.caption,
+        keyHint: 'E',
+        secondaryLabel: this.inspectTiltSign === 0 ? 'Tilt Frame' : 'Center Frame',
+        secondaryKeyHint: 'F',
+        cameraModeLabel: 'Frame Focus',
+      };
+    }
+    return {
+      label: this.nearbyFrame ? 'Inspect Memory' : 'Browse Memories',
+      objectName: this.nearbyFrame ? this.nearbyFrame.memory.caption : 'Floating Gallery',
+      keyHint: 'E',
+      secondaryLabel: this.gatheredMode ? 'Scatter Orbit' : 'Gather Semi-Circle',
+      secondaryKeyHint: 'F',
+      cameraModeLabel: this.cameraAngleLabels[this.cameraAngleIdx],
+    };
   }
 
   public dispose(handles: ExperienceSceneHandles): void {

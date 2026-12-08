@@ -44,6 +44,9 @@ class AudioEngine {
   private externalAmbientDucked = false;
   private pauseDucked = false;
   private lastBloomChimeMs = 0;
+  private lastFootstepMs = 0;
+  private lastInteractionChimeMs = 0;
+  private footstepNoiseBuffer: AudioBuffer | null = null;
 
   private computeAmbientTarget(): number {
     if (this.isMuted) return 0;
@@ -668,6 +671,113 @@ class AudioEngine {
       ovGain.connect(gain);
       overtone.start(t);
       overtone.stop(t + 0.55);
+    } catch {
+      // Ignore chime error
+    }
+  }
+
+  /**
+   * Subtle, low-volume regolith footstep crunch/thump for Level 1 lunar locomotion.
+   * Throttled so brisk movement sounds organic and never competes with song audio.
+   */
+  public playLunarFootstep(side: -1 | 1) {
+    if (!this.ctx || this.isMuted || this.ctx.state !== 'running') return;
+    const nowMs = performance.now();
+    if (nowMs - this.lastFootstepMs < 185) return;
+    this.lastFootstepMs = nowMs;
+
+    try {
+      const t = this.ctx.currentTime;
+      const musicActiveScale = this.activeSong ? 0.55 : 1.0;
+
+      // Lazily allocate a short 90ms filtered noise buffer reused across all footsteps
+      if (!this.footstepNoiseBuffer) {
+        const len = Math.max(1, Math.floor(this.ctx.sampleRate * 0.09));
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          const env = Math.sin((i / len) * Math.PI);
+          data[i] = (Math.random() * 2 - 1) * env;
+        }
+        this.footstepNoiseBuffer = buf;
+      }
+
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = this.footstepNoiseBuffer;
+
+      const bandpass = this.ctx.createBiquadFilter();
+      bandpass.type = 'bandpass';
+      const pitchJitter = side < 0 ? 0.94 : 1.06;
+      bandpass.frequency.setValueAtTime((480 + Math.random() * 90) * pitchJitter, t);
+      bandpass.Q.setValueAtTime(1.4, t);
+
+      const nGain = this.ctx.createGain();
+      const peak = this.computeSfxGain(0.028 * musicActiveScale);
+      nGain.gain.setValueAtTime(0.0001, t);
+      nGain.gain.linearRampToValueAtTime(peak, t + 0.012);
+      nGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.088);
+
+      noise.connect(bandpass);
+      bandpass.connect(nGain);
+      nGain.connect(this.ctx.destination);
+      noise.start(t);
+
+      // Soft low-end boot settle thump
+      const thump = this.ctx.createOscillator();
+      thump.type = 'sine';
+      thump.frequency.setValueAtTime(92 * pitchJitter, t);
+      thump.frequency.exponentialRampToValueAtTime(42, t + 0.07);
+
+      const tGain = this.ctx.createGain();
+      tGain.gain.setValueAtTime(0.0001, t);
+      tGain.gain.linearRampToValueAtTime(this.computeSfxGain(0.026 * musicActiveScale), t + 0.008);
+      tGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
+
+      thump.connect(tGain);
+      tGain.connect(this.ctx.destination);
+      thump.start(t);
+      thump.stop(t + 0.08);
+    } catch {
+      // Ignore audio scheduling error
+    }
+  }
+
+  /**
+   * Gentle glass-harmonic chime for song-world interactions, camera switches, and wardrobe actions.
+   */
+  public playInteractionChime(pitchFactor = 1.0) {
+    if (!this.ctx || this.isMuted || this.ctx.state !== 'running') return;
+    const nowMs = performance.now();
+    if (nowMs - this.lastInteractionChimeMs < 140) return;
+    this.lastInteractionChimeMs = nowMs;
+
+    try {
+      const t = this.ctx.currentTime;
+      const base = 659.25 * Math.max(0.5, Math.min(2.2, pitchFactor));
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(this.computeSfxGain(0.052), t + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+      gain.connect(this.ctx.destination);
+
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(base, t);
+      osc.connect(gain);
+      osc.start(t);
+      osc.stop(t + 0.45);
+
+      const fifth = this.ctx.createOscillator();
+      fifth.type = 'sine';
+      fifth.frequency.setValueAtTime(base * 1.498, t + 0.028);
+      const fGain = this.ctx.createGain();
+      fGain.gain.setValueAtTime(0.0001, t + 0.028);
+      fGain.gain.linearRampToValueAtTime(0.32, t + 0.05);
+      fGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.38);
+      fifth.connect(fGain);
+      fGain.connect(gain);
+      fifth.start(t + 0.028);
+      fifth.stop(t + 0.4);
     } catch {
       // Ignore chime error
     }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ActiveExperienceState, ExperienceType, SongItem } from '../types';
 import {
   CameraOverrideTarget,
+  ExperiencePromptInfo,
   ExperienceSceneHandles,
   ISongExperience,
 } from './types';
@@ -38,6 +39,11 @@ export class ExperienceSceneController {
   private activeSongId: number | null = null;
   private transitionAlpha = 0;
   private experienceElapsed = 0;
+  private freeCameraMode = false;
+  private lastPlayerPos = new THREE.Vector3();
+  private hasLastPlayerPos = false;
+  private playerVelocity = new THREE.Vector3();
+  private lastSelectedMemoryId: string | null = null;
 
   public update(
     delta: number,
@@ -47,6 +53,7 @@ export class ExperienceSceneController {
   ): void {
     const requestedSong = experienceState.song;
     const status = experienceState.status;
+    this.lastSelectedMemoryId = experienceState.selectedMemory?.id ?? null;
 
     // 1. Mount new experience if requested
     if (requestedSong && status !== 'idle') {
@@ -57,13 +64,31 @@ export class ExperienceSceneController {
         this.activeSongId = requestedSong.id;
         this.transitionAlpha = 0;
         this.experienceElapsed = 0;
+        this.freeCameraMode = false;
+        this.hasLastPlayerPos = false;
         handles.camera.userData.expTime = 0;
         handles.camera.userData.playerHasMovedInExp = false;
+        handles.camera.userData.freeCamera = false;
         instance.enter(handles);
       }
     }
 
-    // 2. Smoothly advance transition alpha (enter -> 1, exit -> 0)
+    // 2. Compute horizontal player velocity & musical beat pulse
+    const pPos = handles.playerPosRef.current;
+    if (this.hasLastPlayerPos && delta > 0.0005) {
+      this.playerVelocity.set(
+        (pPos.x - this.lastPlayerPos.x) / delta,
+        0,
+        (pPos.z - this.lastPlayerPos.z) / delta
+      );
+    } else {
+      this.playerVelocity.set(0, 0, 0);
+      this.hasLastPlayerPos = true;
+    }
+    this.lastPlayerPos.copy(pPos);
+    const playerSpeed = this.playerVelocity.length();
+
+    // 3. Smoothly advance transition alpha (enter -> 1, exit -> 0)
     if (this.activeExperience) {
       const targetAlpha = status === 'exiting' || status === 'idle' ? 0 : 1;
       const dampRate = status === 'exiting' ? 3.5 : 2.2;
@@ -73,11 +98,19 @@ export class ExperienceSceneController {
         this.experienceElapsed += delta;
       }
       handles.camera.userData.expTime = this.experienceElapsed;
+      handles.camera.userData.freeCamera = this.freeCameraMode;
 
       const songProgress =
         experienceState.durationSec > 0
           ? THREE.MathUtils.clamp(experienceState.elapsedSec / experienceState.durationSec, 0, 1)
           : 0;
+
+      // Smooth cosine-shaped musical pulse synced to song BPM (soft phrasing, never strobing)
+      const bpm = Math.max(40, this.activeExperience.song.bpm || 80);
+      const beatsPerSec = bpm / 60;
+      const beatPhase = (experienceState.elapsedSec * beatsPerSec) % 1;
+      const beatPulse =
+        status === 'paused' ? 0.2 : Math.pow(0.5 + 0.5 * Math.cos(beatPhase * Math.PI * 2), 2.2);
 
       this.activeExperience.update(
         {
@@ -88,6 +121,9 @@ export class ExperienceSceneController {
           transitionAlpha: this.transitionAlpha,
           isPaused: status === 'paused',
           experienceState,
+          playerSpeed,
+          playerVelocity: this.playerVelocity,
+          beatPulse,
         },
         handles
       );
@@ -99,8 +135,53 @@ export class ExperienceSceneController {
     }
   }
 
+  public isFreeCameraMode(): boolean {
+    return this.freeCameraMode;
+  }
+
+  public setFreeCameraMode(enabled: boolean, handles?: ExperienceSceneHandles): boolean {
+    this.freeCameraMode = enabled;
+    if (handles) {
+      handles.camera.userData.freeCamera = enabled;
+    }
+    return this.freeCameraMode;
+  }
+
+  public toggleFreeCamera(handles?: ExperienceSceneHandles): boolean {
+    return this.setFreeCameraMode(!this.freeCameraMode, handles);
+  }
+
+  public hasScriptedCamera(): boolean {
+    return Boolean(this.activeExperience?.getCameraOverride);
+  }
+
+  public hasMultipleCameraAngles(): boolean {
+    return Boolean(this.activeExperience?.cycleCameraAngle);
+  }
+
+  public getCameraModeLabel(): string | null {
+    if (!this.activeExperience) return null;
+    if (this.freeCameraMode) return 'Free Orbit';
+    return this.activeExperience.getCameraModeLabel?.() ?? (this.hasScriptedCamera() ? 'Guided' : 'Free Orbit');
+  }
+
+  public cycleCameraAngle(handles: ExperienceSceneHandles): boolean {
+    if (!this.activeExperience?.cycleCameraAngle) return false;
+    // Cycling a guided angle automatically exits Free Orbit so the player sees the chosen angle
+    this.freeCameraMode = false;
+    handles.camera.userData.freeCamera = false;
+    return this.activeExperience.cycleCameraAngle(handles);
+  }
+
   public getCameraOverride(handles: ExperienceSceneHandles): CameraOverrideTarget | null {
     if (!this.activeExperience?.getCameraOverride) return null;
+    // Keep photo inspection focus even if Free Camera was toggled on
+    const allowOverrideInFree =
+      this.activeExperience.song.experienceType === 'MEMORY_GALLERY' &&
+      this.lastSelectedMemoryId !== null;
+    if (this.freeCameraMode && !allowOverrideInFree) {
+      return null;
+    }
     return this.activeExperience.getCameraOverride(handles);
   }
 
@@ -114,6 +195,26 @@ export class ExperienceSceneController {
     return this.activeExperience.onInteract(handles);
   }
 
+  public handleSecondaryInteract(handles: ExperienceSceneHandles): boolean {
+    if (!this.activeExperience?.onSecondaryInteract) return false;
+    return this.activeExperience.onSecondaryInteract(handles);
+  }
+
+  public stepMemory(direction: -1 | 1, handles: ExperienceSceneHandles): boolean {
+    if (!this.activeExperience?.stepMemory) return false;
+    return this.activeExperience.stepMemory(direction, handles);
+  }
+
+  public getContextualPrompt(handles: ExperienceSceneHandles): ExperiencePromptInfo | null {
+    if (!this.activeExperience) return null;
+    const base = this.activeExperience.getContextualPrompt?.(handles) ?? null;
+    if (!base) return null;
+    return {
+      ...base,
+      cameraModeLabel: base.cameraModeLabel ?? this.getCameraModeLabel() ?? undefined,
+    };
+  }
+
   private unmountCurrent(handles: ExperienceSceneHandles) {
     if (this.activeExperience) {
       this.activeExperience.dispose(handles);
@@ -121,6 +222,10 @@ export class ExperienceSceneController {
       this.activeSongId = null;
       this.transitionAlpha = 0;
       this.experienceElapsed = 0;
+      this.freeCameraMode = false;
+      this.hasLastPlayerPos = false;
+      this.lastSelectedMemoryId = null;
+      handles.camera.userData.freeCamera = false;
       this.restoreBaseline(handles);
     }
   }
@@ -172,6 +277,7 @@ export class ExperienceSceneController {
 
     renderer.toneMappingExposure = baseline.exposure;
     handles.scene.environmentIntensity = baseline.environmentIntensity;
+    handles.setPostProcessPass(null);
     handles.celestialSystem?.resetModulation();
   }
 

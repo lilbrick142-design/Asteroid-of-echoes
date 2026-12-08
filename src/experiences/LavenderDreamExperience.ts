@@ -3,10 +3,12 @@ import { SongItem } from '../types';
 import {
   CameraOverrideTarget,
   ExperienceFrameState,
+  ExperiencePromptInfo,
   ExperienceSceneHandles,
   ISongExperience,
 } from './types';
 import { createSoftGlowTexture, disposeObject3DTree } from './utils/proceduralShapes';
+import { audioEngine } from '../services/audioEngine';
 
 // Pre-allocated math helpers — deep indigo/lavender/rose twilight palette
 const _heatherFog = new THREE.Color(0x110b26);
@@ -76,6 +78,19 @@ export class LavenderDreamExperience implements ISongExperience {
 
   // Ambient twilight stardust drifting above asteroid
   private groundMistPoints: THREE.Points | null = null;
+  // Interactive photosphere / remnant harmonic scan ring
+  private scanShell: THREE.Mesh | null = null;
+  private scanShellMat: THREE.MeshBasicMaterial | null = null;
+  private scanPulse = 0;
+  private harmonicBoost = 0;
+  private closeFocusActive = false;
+  private hasExplodedState = false;
+  private cameraAngleIdx = 0;
+  private readonly cameraAngleLabels = [
+    'Observatory Wide',
+    'Photosphere Close',
+    'Collapse Horizon',
+  ] as const;
 
   constructor(song: SongItem) {
     this.song = song;
@@ -260,6 +275,20 @@ export class LavenderDreamExperience implements ISongExperience {
     });
     this.forwardShockShell = new THREE.Mesh(shockGeo, shockMat);
     this.starSystemGroup.add(this.forwardShockShell);
+
+    // Delicate interactive scan ring that illuminates supergiant plumes or supernova remnant filaments
+    this.scanShellMat = new THREE.MeshBasicMaterial({
+      color: 0xaed8ff,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      wireframe: true,
+    });
+    this.scanShell = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), this.scanShellMat);
+    this.scanShell.visible = false;
+    this.starSystemGroup.add(this.scanShell);
 
     // 3. Expanding Asymmetric Filamentary Supernova Remnant (Crab/Cas A style)
     const snrGeo = new THREE.SphereGeometry(1, 48, 48);
@@ -478,7 +507,7 @@ export class LavenderDreamExperience implements ISongExperience {
   }
 
   public update(frame: ExperienceFrameState, handles: ExperienceSceneHandles): void {
-    const { delta, elapsed, songProgress, transitionAlpha } = frame;
+    const { delta, elapsed, songProgress, transitionAlpha, beatPulse } = frame;
     const {
       baseline,
       fog,
@@ -492,6 +521,14 @@ export class LavenderDreamExperience implements ISongExperience {
       renderer,
       celestialSystem,
     } = handles;
+
+    this.scanPulse = Math.max(0, this.scanPulse - delta * 0.58);
+    this.harmonicBoost = THREE.MathUtils.damp(
+      this.harmonicBoost,
+      this.scanPulse > 0.05 ? 1 : 0,
+      3.5,
+      delta
+    );
 
     fog.color.copy(baseline.fogColor).lerp(_heatherFog, transitionAlpha);
     ambientLight.color.copy(baseline.ambientColor).lerp(_heatherAmbient, transitionAlpha);
@@ -518,35 +555,54 @@ export class LavenderDreamExperience implements ISongExperience {
       THREE.MathUtils.smoothstep(songProgress, 0.27, 0.35) *
       (1.0 - THREE.MathUtils.smoothstep(songProgress, 0.35, 0.41));
     const hasExploded = songProgress >= 0.35;
+    this.hasExplodedState = hasExploded;
     const snAge = Math.max(0, (songProgress - 0.35) / 0.65); // 0 -> 1 after core bounce
     const breakoutFlash = hasExploded ? Math.exp(-snAge * 7.5) : 0;
 
     celestialSystem?.blendModulation(transitionAlpha, {
-      starBrightness: 1.02 + breakoutFlash * 0.20,
-      nebulaOpacity: 0.48,
+      starBrightness: 1.02 + breakoutFlash * 0.2 + this.harmonicBoost * 0.14,
+      nebulaOpacity: 0.48 + this.harmonicBoost * 0.14,
       nebulaA: _nebulaA,
       nebulaB: _nebulaB,
       nebulaC: _nebulaC,
-      waveIntensity: breakoutFlash * 0.42,
+      waveIntensity: breakoutFlash * 0.42 + this.scanPulse * 0.28,
     });
 
     this.starSystemGroup.scale.setScalar(Math.max(0.001, transitionAlpha));
+
+    // Update interactive scan lattice sweeping out from star / pulsar
+    if (this.scanShell && this.scanShellMat) {
+      this.scanShell.visible = this.scanPulse > 0.01;
+      if (this.scanShell.visible) {
+        const p = 1 - this.scanPulse;
+        const maxR = hasExploded ? 17.5 : 8.5;
+        this.scanShell.scale.setScalar(1.2 + p * maxR);
+        this.scanShell.rotation.y = elapsed * 0.35;
+        this.scanShell.rotation.x = p * 0.7;
+        this.scanShellMat.opacity = Math.sin(this.scanPulse * Math.PI) * 0.26 * transitionAlpha;
+        this.scanShellMat.color.setHex(hasExploded ? 0x8be2ff : 0xf4c8ff);
+      }
+    }
 
     // 1. Aging Supergiant Photosphere (vanishes cleanly upon supernova breakout)
     if (this.supergiantMesh && this.supergiantHalo) {
       const supergiantVis = 1.0 - THREE.MathUtils.smoothstep(songProgress, 0.35, 0.40);
       this.supergiantMesh.visible = supergiantVis > 0.01;
-      const pulse = 1.0 + Math.sin(elapsed * (2.0 + instability * 4.5)) * (0.04 + instability * 0.12);
+      const pulse =
+        1.0 +
+        Math.sin(elapsed * (2.0 + instability * 4.5)) * (0.04 + instability * 0.12) +
+        beatPulse * 0.032 +
+        this.harmonicBoost * 0.05;
       this.supergiantMesh.scale.setScalar(pulse);
       this.supergiantMesh.rotation.y = elapsed * 0.14;
 
-      this.supergiantUniforms.uTime.value = elapsed;
-      this.supergiantUniforms.uInstability.value = instability;
+      this.supergiantUniforms.uTime.value = elapsed + this.harmonicBoost * 0.6;
+      this.supergiantUniforms.uInstability.value = Math.min(1.25, instability + this.harmonicBoost * 0.35);
       this.supergiantUniforms.uCollapse.value = collapsePinch;
       this.supergiantUniforms.uOpacity.value = supergiantVis * transitionAlpha;
 
       (this.supergiantHalo.material as THREE.SpriteMaterial).opacity =
-        (0.58 + instability * 0.24) * supergiantVis * transitionAlpha;
+        (0.58 + instability * 0.24 + this.harmonicBoost * 0.18) * supergiantVis * transitionAlpha;
       this.supergiantHalo.scale.setScalar((11.5 + instability * 2.8) * (1 - collapsePinch * 0.45));
     }
 
@@ -642,12 +698,60 @@ export class LavenderDreamExperience implements ISongExperience {
   }
 
   public getCameraOverride(): CameraOverrideTarget | null {
-    _camGoalPos.set(0, 10.6, 10.2);
-    _camGoalLook.copy(_starCenter);
+    if (this.closeFocusActive || this.cameraAngleIdx === 1) {
+      // Photosphere / Pulsar Core Close Observation
+      _camGoalPos.set(this.hasExplodedState ? 3.2 : 1.8, 9.6, this.hasExplodedState ? -8.2 : -6.2);
+      _camGoalLook.copy(_starCenter);
+    } else if (this.cameraAngleIdx === 2) {
+      // Collapse Horizon dramatic low angle from the asteroid rim
+      _camGoalPos.set(-11.5, 4.2, 8.8);
+      _camGoalLook.set(_starCenter.x, _starCenter.y + 0.6, _starCenter.z);
+    } else {
+      _camGoalPos.set(0, 10.6, 10.2);
+      _camGoalLook.copy(_starCenter);
+    }
     return {
       position: _camGoalPos,
       lookAt: _camGoalLook,
       weight: 1.0,
+    };
+  }
+
+  public onInteract(): boolean {
+    this.scanPulse = 1.0;
+    audioEngine.playInteractionChime(this.hasExplodedState ? 1.24 : 0.94);
+    return true;
+  }
+
+  public onSecondaryInteract(): boolean {
+    this.closeFocusActive = !this.closeFocusActive;
+    audioEngine.playInteractionChime(this.closeFocusActive ? 1.15 : 0.9);
+    return true;
+  }
+
+  public cycleCameraAngle(): boolean {
+    this.closeFocusActive = false;
+    this.cameraAngleIdx = (this.cameraAngleIdx + 1) % this.cameraAngleLabels.length;
+    audioEngine.playInteractionChime(1.04);
+    return true;
+  }
+
+  public getCameraModeLabel(): string {
+    return this.closeFocusActive
+      ? this.hasExplodedState
+        ? 'Pulsar Focus'
+        : 'Core Focus'
+      : this.cameraAngleLabels[this.cameraAngleIdx];
+  }
+
+  public getContextualPrompt(): ExperiencePromptInfo {
+    return {
+      label: this.hasExplodedState ? 'Scan Remnant Nebula' : 'Scan Supergiant Surface',
+      objectName: this.hasExplodedState ? 'Supernova Remnant' : 'Aging Supergiant',
+      keyHint: 'E',
+      secondaryLabel: this.closeFocusActive ? 'Pull Back View' : 'Close Observation',
+      secondaryKeyHint: 'F',
+      cameraModeLabel: this.getCameraModeLabel(),
     };
   }
 
@@ -662,6 +766,8 @@ export class LavenderDreamExperience implements ISongExperience {
     this.supergiantHalo = null;
     this.breakoutFlashSprite = null;
     this.forwardShockShell = null;
+    this.scanShell = null;
+    this.scanShellMat = null;
     this.snrFilamentShell = null;
     this.ejectaKnotsPoints = null;
     this.ejectaPosArr = null;

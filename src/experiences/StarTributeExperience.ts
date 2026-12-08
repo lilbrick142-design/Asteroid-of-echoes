@@ -3,6 +3,7 @@ import { SongItem } from '../types';
 import {
   CameraOverrideTarget,
   ExperienceFrameState,
+  ExperiencePromptInfo,
   ExperienceSceneHandles,
   ISongExperience,
 } from './types';
@@ -11,6 +12,7 @@ import {
   createSoftGlowTexture,
   disposeObject3DTree,
 } from './utils/proceduralShapes';
+import { audioEngine } from '../services/audioEngine';
 
 // Pre-allocated math helpers
 const _nurseryFog = new THREE.Color(0x040512);
@@ -88,6 +90,16 @@ export class StarTributeExperience implements ISongExperience {
   private textFrontLight: THREE.PointLight | null = null;
   private textRimLight: THREE.PointLight | null = null;
   private textContrastSprite: THREE.Sprite | null = null;
+
+  private dustFocusPulse = 0;
+  private highlightConstellations = false;
+  private currentProgress = 0;
+  private cameraAngleIdx = 0;
+  private readonly cameraAngleLabels = [
+    'Nebula Cradle',
+    'Protostar Close',
+    'Constellation Sky',
+  ] as const;
 
   constructor(song: SongItem) {
     this.song = song;
@@ -457,7 +469,7 @@ export class StarTributeExperience implements ISongExperience {
   }
 
   public update(frame: ExperienceFrameState, handles: ExperienceSceneHandles): void {
-    const { elapsed, songProgress, transitionAlpha } = frame;
+    const { delta, elapsed, songProgress, transitionAlpha, beatPulse } = frame;
     const {
       baseline,
       fog,
@@ -471,7 +483,13 @@ export class StarTributeExperience implements ISongExperience {
       camera,
       renderer,
       celestialSystem,
+      playerPosRef,
     } = handles;
+
+    this.currentProgress = songProgress;
+    this.dustFocusPulse = Math.max(0, this.dustFocusPulse - delta * 0.62);
+    const playerShiftX = THREE.MathUtils.clamp(playerPosRef.current.x * 0.045, -0.7, 0.7);
+    const playerShiftZ = THREE.MathUtils.clamp(playerPosRef.current.z * 0.045, -0.7, 0.7);
 
     const newbornLightLift = THREE.MathUtils.clamp(songProgress * 1.1, 0, 1);
     fog.color.copy(baseline.fogColor).lerp(_nurseryFog, transitionAlpha);
@@ -498,8 +516,9 @@ export class StarTributeExperience implements ISongExperience {
     pathMat.color.copy(baseline.pathColor).lerp(_nurseryPath, transitionAlpha);
 
     celestialSystem?.blendModulation(transitionAlpha, {
-      starBrightness: 0.94 + newbornLightLift * 0.36,
-      nebulaOpacity: 0.52,
+      starBrightness: 0.94 + newbornLightLift * 0.36 + this.dustFocusPulse * 0.25 + beatPulse * 0.06,
+      nebulaOpacity: 0.52 + this.dustFocusPulse * 0.16,
+      constellationOpacity: this.highlightConstellations ? 1.35 : 0.75,
       nebulaA: _nebulaColA,
       nebulaB: _nebulaColB,
       nebulaC: _nebulaColC,
@@ -597,19 +616,22 @@ export class StarTributeExperience implements ISongExperience {
           radialMult = THREE.MathUtils.lerp(0.22, 1.9, dispT);
         }
 
-        const r = ap.baseRadius * radialMult;
-        const spinBoost = localP < 0.44 ? 1.0 + (localP / 0.44) * 2.4 : 0.65;
+        const pullFactor = 1.0 - this.dustFocusPulse * 0.42;
+        const r = ap.baseRadius * radialMult * pullFactor;
+        const spinBoost =
+          (localP < 0.44 ? 1.0 + (localP / 0.44) * 2.4 : 0.65) + this.dustFocusPulse * 2.2;
         const angle = ap.baseAngle + elapsed * ap.orbitSpeed * spinBoost;
 
-        this.accretionPosArr[i * 3] = hs.center.x + Math.cos(angle) * r;
+        this.accretionPosArr[i * 3] = hs.center.x + Math.cos(angle) * r + playerShiftX;
         this.accretionPosArr[i * 3 + 1] =
           hs.center.y +
           ap.yOffset * Math.min(1.1, radialMult) +
           Math.sin(angle * 2) * ap.tilt * r * 0.2;
-        this.accretionPosArr[i * 3 + 2] = hs.center.z + Math.sin(angle) * r;
+        this.accretionPosArr[i * 3 + 2] = hs.center.z + Math.sin(angle) * r + playerShiftZ;
       }
       this.accretionPoints.geometry.attributes.position.needsUpdate = true;
-      (this.accretionPoints.material as THREE.PointsMaterial).opacity = 0.82 * transitionAlpha;
+      (this.accretionPoints.material as THREE.PointsMaterial).opacity =
+        Math.min(1, (0.82 + this.dustFocusPulse * 0.18) * transitionAlpha);
     }
 
     if (this.minorStars) {
@@ -621,24 +643,27 @@ export class StarTributeExperience implements ISongExperience {
         revealedCount++;
       }
       this.minorStars.geometry.setDrawRange(0, revealedCount);
-      (this.minorStars.material as THREE.PointsMaterial).opacity = 0.86 * transitionAlpha;
+      (this.minorStars.material as THREE.PointsMaterial).opacity =
+        (0.86 + beatPulse * 0.12) * transitionAlpha;
     }
 
     if (this.constellations) {
       const totalVerts = this.constellations.geometry.attributes.position.count;
-      const revealed =
-        Math.floor(THREE.MathUtils.clamp((songProgress - 0.25) * 1.4, 0, 1) * (totalVerts / 2)) * 2;
+      const revealed = this.highlightConstellations
+        ? totalVerts
+        : Math.floor(THREE.MathUtils.clamp((songProgress - 0.25) * 1.4, 0, 1) * (totalVerts / 2)) * 2;
       this.constellations.geometry.setDrawRange(0, revealed);
-      (this.constellations.material as THREE.LineBasicMaterial).opacity = 0.34 * transitionAlpha;
+      (this.constellations.material as THREE.LineBasicMaterial).opacity =
+        (this.highlightConstellations ? 0.78 : 0.34 + this.dustFocusPulse * 0.26) * transitionAlpha;
     }
 
     this.nebulaUniforms.uTime.value = elapsed;
     this.nebulaUniforms.uOpacity.value = 0.52 * transitionAlpha;
-    this.nebulaUniforms.uFlashBoost.value = peakFlashTotal;
+    this.nebulaUniforms.uFlashBoost.value = Math.min(1.4, peakFlashTotal + this.dustFocusPulse * 0.65);
 
     if (this.ignitionLight) {
       this.ignitionLight.intensity =
-        (1.0 + peakFlashTotal * 2.2 + newbornLightLift * 0.9) * transitionAlpha;
+        (1.0 + peakFlashTotal * 2.2 + this.dustFocusPulse * 1.6 + newbornLightLift * 0.9) * transitionAlpha;
     }
 
     // Update 3D Geometric Text ("I LOVE YOU" / "YOU ARE THE BEST") with brisk luminous reveal
@@ -688,12 +713,60 @@ export class StarTributeExperience implements ISongExperience {
     // Automatically scale camera distance cleanly on narrow viewports so full text never clips
     const aspectScale = Math.max(1.0, 1.45 / Math.max(0.55, handles.camera.aspect));
     const camZ = -11.2 + 23.8 * aspectScale;
-    _camGoalPos.set(0, 10.2, camZ);
-    _camGoalLook.set(0, 10.1, -13.5);
+    if (this.cameraAngleIdx === 1) {
+      _camGoalPos.set(-6.5, 11.4, camZ - 3.6);
+      _camGoalLook.set(0, 10.6, -15.5);
+    } else if (this.cameraAngleIdx === 2) {
+      _camGoalPos.set(0, 5.4, camZ + 4.5);
+      _camGoalLook.set(0, 12.2, -20.0);
+    } else {
+      _camGoalPos.set(0, 10.2, camZ);
+      _camGoalLook.set(0, 10.1, -13.5);
+    }
     return {
       position: _camGoalPos,
       lookAt: _camGoalLook,
       weight: 1.0,
+    };
+  }
+
+  public onInteract(): boolean {
+    this.dustFocusPulse = 1.0;
+    const harmonic = this.currentProgress > 0.55 ? 1.32 : 1.08;
+    audioEngine.playInteractionChime(harmonic);
+    return true;
+  }
+
+  public onSecondaryInteract(): boolean {
+    this.highlightConstellations = !this.highlightConstellations;
+    audioEngine.playInteractionChime(this.highlightConstellations ? 1.25 : 0.92);
+    return true;
+  }
+
+  public cycleCameraAngle(): boolean {
+    this.cameraAngleIdx = (this.cameraAngleIdx + 1) % this.cameraAngleLabels.length;
+    audioEngine.playInteractionChime(1.04);
+    return true;
+  }
+
+  public getCameraModeLabel(): string {
+    return this.cameraAngleLabels[this.cameraAngleIdx];
+  }
+
+  public getContextualPrompt(): ExperiencePromptInfo {
+    const label =
+      this.currentProgress < 0.45
+        ? 'Gather Starlight Dust'
+        : this.currentProgress < 0.78
+          ? 'Pulse Ignition Shimmer'
+          : 'Chime Constellations';
+    return {
+      label,
+      objectName: 'Stellar Nursery',
+      keyHint: 'E',
+      secondaryLabel: this.highlightConstellations ? 'Soften Star Threads' : 'Trace Constellations',
+      secondaryKeyHint: 'F',
+      cameraModeLabel: this.getCameraModeLabel(),
     };
   }
 

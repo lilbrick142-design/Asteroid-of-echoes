@@ -105,7 +105,7 @@ export interface IslandTerrainHandle {
   crystalInstanced: THREE.InstancedMesh;
   obstacleSpheres: ObstacleSphere[];
   sampleTopY: (x: number, z: number) => number;
-  update: (elapsed: number, collectedRatio: number) => void;
+  update: (elapsed: number, collectedRatio: number, playerPos?: THREE.Vector3) => void;
   setAnisotropy: (aniso: number) => void;
   dispose: () => void;
 }
@@ -329,6 +329,9 @@ export function createIslandTerrain(
 
   // Deterministic perimeter clusters keeping north dock (z < -15, |x| < 5.5) clear
   const clusterAngles = [0.18, 0.72, 1.38, 2.04, 2.68, 3.36, 3.92, 5.42, 5.95];
+  const crystalPositionsX = new Float32Array(crystalCount);
+  const crystalPositionsZ = new Float32Array(crystalCount);
+  const crystalBaseColors: THREE.Color[] = [];
   let ci = 0;
   for (let cl = 0; cl < clusterAngles.length && ci < crystalCount; cl++) {
     const a = clusterAngles[cl];
@@ -361,7 +364,11 @@ export function createIslandTerrain(
       dummy.scale.set(scale * 0.9, scale, scale * 0.9);
       dummy.updateMatrix();
       crystalInstanced.setMatrixAt(ci, dummy.matrix);
-      crystalInstanced.setColorAt(ci, crystalPalette[(ci + cl) % crystalPalette.length]);
+      const baseC = crystalPalette[(ci + cl) % crystalPalette.length];
+      crystalInstanced.setColorAt(ci, baseC);
+      crystalPositionsX[ci] = sx;
+      crystalPositionsZ[ci] = sz;
+      crystalBaseColors.push(baseC);
       ci++;
     }
   }
@@ -448,18 +455,53 @@ export function createIslandTerrain(
     .catch(() => {});
 
   const tmpCrystalEmissive = new THREE.Color();
+  const tmpInstanceColor = new THREE.Color();
   const cCoolCrystal = new THREE.Color('#8e74d4');
   const cWarmCrystal = new THREE.Color('#e3a794');
+  const cNearCrystal = new THREE.Color('#fff1d4');
+  let hadNearCrystal = false;
 
-  const update = (elapsed: number, collectedRatio: number) => {
-    const breath = 0.36 + Math.sin(elapsed * 1.45) * 0.1 + collectedRatio * 0.24;
+  const update = (elapsed: number, collectedRatio: number, playerPos?: THREE.Vector3) => {
+    let maxProx = 0;
+    if (playerPos && crystalInstanced.instanceColor) {
+      let anyNear = false;
+      const px = playerPos.x;
+      const pz = playerPos.z;
+      const count = crystalInstanced.count;
+      for (let i = 0; i < count; i++) {
+        const dx = px - crystalPositionsX[i];
+        const dz = pz - crystalPositionsZ[i];
+        const dSq = dx * dx + dz * dz;
+        if (dSq < 56.25) {
+          // Within 7.5 m -> warm luminous tint response
+          const prox = 1 - Math.sqrt(dSq) / 7.5;
+          const eased = prox * prox;
+          if (eased > maxProx) maxProx = eased;
+          tmpInstanceColor.copy(crystalBaseColors[i]).lerp(cNearCrystal, eased * 0.82);
+          crystalInstanced.setColorAt(i, tmpInstanceColor);
+          anyNear = true;
+        } else if (hadNearCrystal) {
+          crystalInstanced.setColorAt(i, crystalBaseColors[i]);
+        }
+      }
+      if (anyNear || hadNearCrystal) {
+        crystalInstanced.instanceColor.needsUpdate = true;
+      }
+      hadNearCrystal = anyNear;
+    }
+
+    const breath = 0.36 + Math.sin(elapsed * 1.45) * 0.1 + collectedRatio * 0.24 + maxProx * 0.42;
     crystalMat.emissiveIntensity = breath;
-    tmpCrystalEmissive.copy(cCoolCrystal).lerp(cWarmCrystal, collectedRatio * 0.7);
+    tmpCrystalEmissive.copy(cCoolCrystal).lerp(cWarmCrystal, Math.min(1, collectedRatio * 0.7 + maxProx * 0.3));
     crystalMat.emissive.copy(tmpCrystalEmissive);
 
-    veinMat.opacity = 0.18 + collectedRatio * 0.22 + Math.sin(elapsed * 1.1) * 0.04;
-    dialMat.opacity = 0.28 + collectedRatio * 0.24;
-    dialGroup.rotation.y = elapsed * 0.04;
+    // Subtle compass seal brightness pulse when player stands near center plaza
+    const centerProx = playerPos
+      ? Math.max(0, 1 - Math.hypot(playerPos.x, playerPos.z) / 5.5)
+      : 0;
+    veinMat.opacity = 0.18 + collectedRatio * 0.22 + Math.sin(elapsed * 1.1) * 0.04 + centerProx * 0.1;
+    dialMat.opacity = 0.28 + collectedRatio * 0.24 + centerProx * 0.28;
+    dialGroup.rotation.y = elapsed * (0.04 + centerProx * 0.09);
   };
 
   const setAnisotropy = (aniso: number) => {

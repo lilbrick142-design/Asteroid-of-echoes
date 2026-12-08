@@ -55,6 +55,17 @@ export interface ExperienceSceneHandles {
   onSelectMemory: (memory: MemoryPhotoItem | null) => void;
 }
 
+export interface ExperiencePromptInfo {
+  label: string;
+  objectName?: string;
+  description?: string;
+  interactionType?: 'tap' | 'hold' | 'toggle' | 'inspect';
+  keyHint?: string;
+  secondaryLabel?: string;
+  secondaryKeyHint?: string;
+  cameraModeLabel?: string;
+}
+
 export interface ExperienceFrameState {
   delta: number;
   elapsed: number;
@@ -63,6 +74,9 @@ export interface ExperienceFrameState {
   transitionAlpha: number; // 0..1 enter/exit blend weight
   isPaused: boolean;
   experienceState: ActiveExperienceState;
+  playerSpeed: number; // m/s horizontal player speed
+  playerVelocity: THREE.Vector3; // horizontal world velocity
+  beatPulse: number; // 0..1 gentle musical phrasing envelope from song.bpm
 }
 
 export interface CameraOverrideTarget {
@@ -79,5 +93,11 @@ export interface ISongExperience {
   getCameraOverride?(handles: ExperienceSceneHandles): CameraOverrideTarget | null;
   onPointerClick?(raycaster: THREE.Raycaster, handles: ExperienceSceneHandles): boolean;
   onInteract?(handles: ExperienceSceneHandles): boolean;
+  onSecondaryInteract?(handles: ExperienceSceneHandles): boolean;
+  getContextualPrompt?(handles: ExperienceSceneHandles): ExperiencePromptInfo | null;
+  cycleCameraAngle?(handles: ExperienceSceneHandles): boolean;
+  getCameraModeLabel?(): string | null;
+  stepMemory?(direction: -1 | 1, handles: ExperienceSceneHandles): boolean;
   dispose(handles: ExperienceSceneHandles): void;
 }
+

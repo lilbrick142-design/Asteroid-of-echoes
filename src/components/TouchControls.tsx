@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Sparkles } from 'lucide-react';
+import { Camera, Sparkles, Wand2 } from 'lucide-react';
 import { ContextualPromptInfo } from '../types';
 import { inputController } from '../services/inputController';
 
@@ -224,20 +224,47 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
         />
       </div>
 
-      {/* Contextual 72px circular action button — shown ONLY when an interactive prompt exists */}
+      {/* Contextual action button cluster — shown ONLY when an interactive prompt exists */}
       {showActionBtn && prompt && (
-        <button
-          type="button"
-          onClick={() => onPromptAction?.(prompt.actionId)}
+        <div
           style={{ opacity: Math.min(0.96, touchOpacity + 0.25) }}
-          aria-label={prompt.label}
-          className={`fixed bottom-8 z-25 w-[72px] h-[72px] rounded-full pointer-events-auto l1-btn-primary flex flex-col items-center justify-center gap-0.5 text-[10px] leading-tight px-1 shadow-xl ${
-            leftHanded ? 'left-7 l1-safe-left' : 'right-7 l1-safe-right'
+          className={`fixed bottom-8 z-25 pointer-events-auto flex items-end gap-2.5 ${
+            leftHanded ? 'left-7 l1-safe-left flex-row-reverse' : 'right-7 l1-safe-right'
           }`}
         >
-          <Sparkles className="w-5 h-5" />
-          <span className="truncate max-w-[62px]">{prompt.label.split(' ')[0]}</span>
-        </button>
+          {prompt.cameraModeLabel && (
+            <button
+              type="button"
+              onClick={() => onPromptAction?.('toggle_camera')}
+              aria-label={`Switch camera angle (${prompt.cameraModeLabel})`}
+              className="w-[48px] h-[48px] rounded-full l1-btn-secondary flex flex-col items-center justify-center text-[9px] shadow-lg"
+            >
+              <Camera className="w-4 h-4 text-[#f1dfb4]" />
+            </button>
+          )}
+
+          {prompt.secondaryLabel && (
+            <button
+              type="button"
+              onClick={() => onPromptAction?.('experience_secondary')}
+              aria-label={prompt.secondaryLabel}
+              className="w-[54px] h-[54px] rounded-full l1-btn-secondary flex flex-col items-center justify-center gap-0.5 text-[9px] leading-tight px-1 shadow-lg"
+            >
+              <Wand2 className="w-4 h-4 text-[#e3b29c]" />
+              <span className="truncate max-w-[44px]">{prompt.secondaryLabel.split(' ')[0]}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => onPromptAction?.(prompt.actionId)}
+            aria-label={prompt.label}
+            className="w-[72px] h-[72px] rounded-full l1-btn-primary flex flex-col items-center justify-center gap-0.5 text-[10px] leading-tight px-1 shadow-xl"
+          >
+            <Sparkles className="w-5 h-5" />
+            <span className="truncate max-w-[62px]">{prompt.label.split(' ')[0]}</span>
+          </button>
+        </div>
       )}
     </div>
   );

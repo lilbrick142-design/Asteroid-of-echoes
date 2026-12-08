@@ -326,3 +326,150 @@ export const L1ToastStack: React.FC<L1ToastStackProps> = ({ toasts, isSmallPhone
     </div>
   );
 };
+
+/* ==========================================================================
+   Shared Theme-Aware Primitives ('l1' observatory | 'verdant' conservatory)
+   ========================================================================== */
+
+interface ThemedPanelProps extends React.HTMLAttributes<HTMLDivElement> {
+  theme?: 'l1' | 'verdant';
+  strong?: boolean;
+}
+
+export const ThemedPanel: React.FC<ThemedPanelProps> = ({
+  theme = 'l1',
+  strong = false,
+  className = '',
+  children,
+  ...rest
+}) => {
+  const surface =
+    theme === 'verdant'
+      ? strong
+        ? 'vh-panel-strong'
+        : 'vh-panel'
+      : strong
+        ? 'l1-glass-strong'
+        : 'l1-glass';
+  return (
+    <div className={`${surface} ${className}`} {...rest}>
+      {children}
+    </div>
+  );
+};
+
+interface ThemedButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  theme?: 'l1' | 'verdant';
+  variant?: 'primary' | 'secondary' | 'water' | 'ghost';
+  size?: 'sm' | 'md';
+}
+
+export const ThemedButton: React.FC<ThemedButtonProps> = ({
+  theme = 'l1',
+  variant = 'secondary',
+  size = 'md',
+  className = '',
+  children,
+  ...rest
+}) => {
+  const sizeCls =
+    size === 'sm'
+      ? 'min-h-[40px] px-3 py-1.5 text-xs'
+      : 'min-h-[44px] px-4 py-2 text-xs sm:text-sm';
+
+  const variantCls =
+    theme === 'verdant'
+      ? variant === 'primary'
+        ? 'vh-btn-primary rounded-xl'
+        : variant === 'water'
+          ? 'vh-btn-water rounded-xl'
+          : variant === 'ghost'
+            ? 'rounded-xl text-[#eae2d2]/80 hover:text-[#e6d3a7] transition-colors'
+            : 'vh-btn-secondary rounded-xl'
+      : variant === 'primary'
+        ? 'l1-btn-primary rounded-xl'
+        : variant === 'ghost'
+          ? 'rounded-xl text-[#f3eef8]/80 hover:text-[#f1dfb4] transition-colors'
+          : 'l1-btn-secondary rounded-xl';
+
+  return (
+    <button
+      type={rest.type ?? 'button'}
+      className={`inline-flex items-center justify-center gap-2 font-medium cursor-pointer select-none disabled:opacity-40 disabled:cursor-not-allowed ${sizeCls} ${variantCls} ${className}`}
+      {...rest}
+    >
+      {children}
+    </button>
+  );
+};
+
+interface ThemedKeyHintProps {
+  keys: string;
+  theme?: 'l1' | 'verdant';
+  tone?: 'default' | 'water';
+  className?: string;
+}
+
+export const ThemedKeyHint: React.FC<ThemedKeyHintProps> = ({
+  keys,
+  theme = 'l1',
+  tone = 'default',
+  className = '',
+}) => {
+  if (theme === 'verdant') {
+    const toneCls =
+      tone === 'water'
+        ? 'border-[#84c7d1]/45 text-[#84c7d1]'
+        : 'border-[#e6d3a7]/32 text-[#e6d3a7]';
+    return (
+      <kbd
+        className={`inline-flex items-center justify-center min-w-[1.45rem] h-[1.4rem] px-1.5 rounded bg-[#080f0b]/85 border font-mono text-[10px] leading-none ${toneCls} ${className}`}
+      >
+        {keys}
+      </kbd>
+    );
+  }
+  return (
+    <kbd
+      className={`inline-flex items-center justify-center min-w-[1.45rem] h-[1.4rem] px-1.5 rounded bg-[#120b24]/85 border border-[#f1dfb4]/32 text-[#f1dfb4] font-mono text-[10px] leading-none ${className}`}
+    >
+      {keys}
+    </kbd>
+  );
+};
+
+interface ThemedProgressBarProps {
+  value: number; // 0..1
+  theme?: 'l1' | 'verdant';
+  tone?: 'accent' | 'water' | 'sage';
+  className?: string;
+}
+
+export const ThemedProgressBar: React.FC<ThemedProgressBarProps> = ({
+  value,
+  theme = 'l1',
+  tone = 'accent',
+  className = '',
+}) => {
+  const pct = Math.max(0, Math.min(100, value * 100));
+  const trackCls =
+    theme === 'verdant' ? 'bg-[#f6f1e7]/12' : 'bg-[#f3eef8]/12';
+  const fillCls =
+    theme === 'verdant'
+      ? tone === 'water'
+        ? 'bg-gradient-to-r from-[#5ea4b0] to-[#84c7d1]'
+        : tone === 'sage'
+          ? 'bg-gradient-to-r from-[#4b7d60] to-[#9cb5a3]'
+          : 'bg-gradient-to-r from-[#9cb5a3] to-[#e6d3a7]'
+      : 'bg-gradient-to-r from-[#b9a7e6] via-[#e3b29c] to-[#f1dfb4]';
+
+  return (
+    <div className={`w-full h-1.5 rounded-full overflow-hidden ${trackCls} ${className}`}>
+      <div
+        className={`h-full rounded-full transition-[width] duration-150 ${fillCls}`}
+        style={{ width: `${pct}%` }}
+      />
+    </div>
+  );
+};
+

@@ -19,6 +19,7 @@ interface AlbumEntry {
   cardPivot: THREE.Group;
   frameMesh: THREE.Mesh;
   artMesh: THREE.Mesh;
+  artMat: THREE.MeshStandardMaterial;
   beamMesh: THREE.Mesh;
   floorPool: THREE.Mesh;
   motifPoints: THREE.Points;
@@ -44,8 +45,9 @@ export interface AlbumPresentationHandle {
   setAnisotropy: (aniso: number) => void;
   setSongExperienceActive: (active: boolean) => void;
   tryStartCollection: (songId: number) => boolean;
-  skipActiveCollection: () => SongItem | null;
+  skipActiveCollection: (force?: boolean) => SongItem | null;
   getActiveCollectingSong: () => SongItem | null;
+  getCollectingCameraFocus: () => { lookAt: THREE.Vector3; weight: number } | null;
   getNearestUncollected: (playerPos: THREE.Vector3) => { song: SongItem; dist: number; pos: THREE.Vector3 } | null;
   resetAll: () => void;
   update: (
@@ -306,6 +308,7 @@ export function createAlbumPresentation(
       cardPivot,
       frameMesh,
       artMesh: artFront,
+      artMat,
       beamMesh,
       floorPool,
       motifPoints,
@@ -430,9 +433,10 @@ export function createAlbumPresentation(
     return active ? active.song : null;
   };
 
-  const skipActiveCollection = (): SongItem | null => {
+  const skipActiveCollection = (force = false): SongItem | null => {
     const e = entries.find((item) => item.collecting);
     if (!e) return null;
+    if (!force && e.collectTimer < 0.35) return null;
     e.collecting = false;
     e.collected = true;
     e.root.visible = false;
@@ -441,6 +445,17 @@ export function createAlbumPresentation(
     e.burstAge = 0;
     refreshConnectors();
     return e.song;
+  };
+
+  const focusLookOut = new THREE.Vector3();
+  const getCollectingCameraFocus = (): { lookAt: THREE.Vector3; weight: number } | null => {
+    const e = entries.find((item) => item.collecting);
+    if (!e) return null;
+    const t = Math.min(1, e.collectTimer / COLLECT_DURATION_SEC);
+    // Gentle swell in, soft fade out before song-world opens
+    const env = Math.sin(t * Math.PI) * 0.42;
+    focusLookOut.copy(e.root.position);
+    return { lookAt: focusLookOut, weight: env };
   };
 
   const getNearestUncollected = (playerPos: THREE.Vector3) => {
@@ -565,10 +580,7 @@ export function createAlbumPresentation(
         continue;
       }
 
-      // Idle uncollected floating & gentle gaze toward nearby player
-      const bob = Math.sin(elapsed * 1.55 + idx * 1.1) * 0.24;
-      e.root.position.set(e.basePos.x, e.basePos.y + bob, e.basePos.z);
-
+      // Idle uncollected floating & responsive presentation toward nearby player
       const dx = playerPos.x - e.basePos.x;
       const dz = playerPos.z - e.basePos.z;
       const dist = Math.hypot(dx, dz);
@@ -577,19 +589,40 @@ export function createAlbumPresentation(
         nearestEntry = e;
       }
 
-      if (dist < 10) {
+      const nearT = dist < 7.2 ? 1 - dist / 7.2 : 0;
+      const nearEase = nearT * nearT * (3 - 2 * nearT);
+      const bob = Math.sin(elapsed * 1.55 + idx * 1.1) * (0.24 - nearEase * 0.08);
+      e.root.position.set(e.basePos.x, e.basePos.y + bob + nearEase * 0.34, e.basePos.z);
+      e.root.scale.setScalar(1 + nearEase * 0.14);
+      e.artMat.emissiveIntensity = 0.28 + nearEase * 0.36;
+
+      if (e.beamMesh.visible) {
+        const beamU = (e.beamMesh.material as THREE.ShaderMaterial).uniforms;
+        if (beamU?.uOpacity) {
+          beamU.uOpacity.value = 0.2 + nearEase * 0.18;
+        }
+      }
+
+      if (dist < 10.5) {
         const targetYaw = Math.atan2(dx, dz);
         let diff = targetYaw - e.cardPivot.rotation.y;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        e.cardPivot.rotation.y += diff * Math.min(1, delta * 3.0);
+        e.cardPivot.rotation.y += diff * Math.min(1, delta * (2.6 + nearEase * 3.0));
+        // Subtle welcoming tilt upward as the player steps close
+        e.cardPivot.rotation.x = THREE.MathUtils.lerp(
+          e.cardPivot.rotation.x,
+          -nearEase * 0.08,
+          Math.min(1, delta * 4.0)
+        );
       } else {
         e.cardPivot.rotation.y += delta * 0.42;
+        e.cardPivot.rotation.x = THREE.MathUtils.lerp(e.cardPivot.rotation.x, 0, Math.min(1, delta * 3.0));
       }
 
       // Update floor pool shimmer
       if (e.floorPool.visible) {
-        const nearBoost = dist < 8 ? 1 + (1 - dist / 8) * 0.35 : 1;
+        const nearBoost = dist < 8 ? 1 + (1 - dist / 8) * 0.45 : 1;
         const pScale = (0.94 + Math.sin(elapsed * 1.8 + idx) * 0.06) * nearBoost;
         e.floorPool.scale.setScalar(pScale);
         (e.floorPool.material as THREE.MeshBasicMaterial).opacity = 0.34 * nearBoost;
@@ -683,6 +716,7 @@ export function createAlbumPresentation(
     tryStartCollection,
     skipActiveCollection,
     getActiveCollectingSong,
+    getCollectingCameraFocus,
     getNearestUncollected,
     resetAll,
     update,

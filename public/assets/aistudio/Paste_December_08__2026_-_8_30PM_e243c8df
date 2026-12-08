@@ -1,0 +1,1401 @@
+# ASTEROID OF ECHOES — FINAL MASTER REVAMP PROMPT
+## Celestial Garden Breeze · Astronaut Reconstruction · Advanced Wardrobe & Character Creator
+
+**Project:** Asteroid of Echoes  
+**Repository:** https://github.com/lilbrick142-design/Asteroid-of-echoes  
+**Primary reference model:** https://drive.google.com/file/d/1aZzOlIgZJLjMQVM2Gzi8G8VAim6W5SIt/view?usp=sharing  
+**Wardrobe UI inspiration:** https://www.reddit.com/r/HarryPotterGame/comments/1ydzje5/i_love_this_games_customization/
+
+---
+
+# 0. THE OVERALL VISION
+
+We are making a significant quality upgrade to the existing Asteroid of Echoes game.
+
+This is NOT a new game, a rebuild, or a request to replace the existing architecture.
+
+There are three major objectives:
+
+1. Transform the movement of the Celestial Garden in **My Love Mine All Mine** into a genuinely smooth, gentle, natural celestial breeze.
+2. Reconstruct the player astronaut using the supplied Meshy model as the visual reference, retaining its exact chibi proportions, silhouette and character style.
+3. Completely redesign the wardrobe into an advanced, slider-based character customisation experience inspired by the category structure and customisation depth of Hogwarts Legacy, but with an original Asteroid of Echoes visual identity.
+
+The result should feel like a carefully developed commercial-quality game experience.
+
+I want you to think like a combination of:
+- A senior Three.js developer.
+- A character artist.
+- A technical animator.
+- A game UI/UX designer.
+- A technical artist specialising in real-time 3D assets.
+- A gameplay systems engineer.
+
+Do not simply make the existing systems look different. Understand how they work and improve them properly.
+
+**Important:** Preserve all existing working gameplay, interactions, camera systems, album progression, audio and song experiences unless a specific change is requested below.
+
+---
+
+# PART 1 — DEEP REPOSITORY AUDIT
+
+## 1. Inspect the latest project
+
+Before modifying anything, inspect the latest version of the GitHub repository and its current main branch.
+
+Do not rely exclusively on previous repository summaries or old implementation prompts.
+
+Inspect the current versions of the relevant files and trace their dependencies.
+
+### Important Level 1 files
+
+Start with:
+
+- `src/App.tsx`
+- `GameCanvas.tsx`
+- `src/level1/PlayerAvatar.ts`
+- `src/level1/CameraRig.ts`
+- `src/level1/AlbumPresentation.ts`
+- `src/components/AvatarCustomizer.tsx`
+- `src/components/Level1HUD.tsx`
+- `src/ui/primitives.tsx`
+- `src/services/avatarSettings.ts`, if present
+- `src/services/settingsStore.ts`
+- `src/services/assetManager.ts`
+- `src/services/inputController.ts`
+- `src/services/deviceProfile.ts`
+- `src/experiences/types.ts`
+- `src/experiences/ExperienceSceneController.ts`
+- `src/experiences/SongExperienceManager.ts`
+
+### Celestial Garden files
+
+Inspect:
+
+- `src/experiences/CelestialGardenExperience.ts`
+- All modules used for rose generation, flowers, petals, pollen, comets and environmental animation.
+- Any relevant shader and lighting modules.
+
+### Other song experiences
+
+Inspect the existing implementations of:
+
+- `CosmicDanceExperience.ts`
+- `LavenderDreamExperience.ts`
+- `StarTributeExperience.ts`
+- `SolarCycleExperience.ts`
+- `MemoryGalleryExperience.ts`
+- `BeigeDanceExperience.ts`
+
+Do not assume these files are unchanged.
+
+### Audit requirements
+
+Identify:
+- Existing animation loops.
+- Shared update mechanisms.
+- Existing player rig and appearance architecture.
+- Asset loading and disposal.
+- Existing wardrobe categories and persistence.
+- Camera and player-root dependencies.
+- Existing input behaviour.
+- Current UI component architecture.
+- Existing responsive behaviour.
+- Potential performance bottlenecks.
+
+Do not introduce duplicate systems when existing ones can be improved.
+
+Before coding, produce a short file-by-file implementation plan identifying what you intend to change and why.
+
+---
+
+# PART 2 — CELESTIAL GARDEN: A NATURAL, SOFT SPACE BREEZE
+
+## 2. The atmosphere we want
+
+The experience for **My Love Mine All Mine — Mitski** is supposed to feel like a peaceful garden suspended in space.
+
+The current issue is that petals and other environmental elements jitter. Their movement feels abrupt and unstable instead of slow, delicate and continuous.
+
+I want to transform this.
+
+Imagine standing in a quiet field of roses on an asteroid.
+
+A very gentle breeze passes through the flowers. A few petals detach and float through the air. Some drift towards the camera, others move into the distance. Tiny pollen particles catch the light. The flower heads respond almost imperceptibly.
+
+Everything feels connected.
+
+The environment should not look like a collection of independent particle effects.
+
+**The goal is a coherent environmental animation system, not merely slower particle movement.**
+
+## 3. Diagnose the jitter first
+
+Inspect the existing animation implementation.
+
+Look specifically for:
+
+- `Math.random()` called inside update loops.
+- Position or rotation being independently randomised every frame.
+- Unstable delta-time calculations.
+- Frame-dependent movement.
+- Sudden velocity changes.
+- Unsmoothed interpolation.
+- Multiple animation systems modifying the same object.
+- Excessive transform updates.
+- Unstable particle recycling.
+- Inconsistent animation state after pausing or resuming.
+
+Identify the actual cause before making changes.
+
+Do not hide jitter by simply reducing particle speed.
+
+## 4. Implement a shared wind simulation
+
+Create a coherent wind simulation for the Celestial Garden.
+
+It should have:
+
+### Primary wind direction
+
+- A consistent underlying direction.
+- Very subtle directional variation.
+- Gradual changes instead of sudden turns.
+- A shared influence across petals, pollen, flowers and leaves.
+
+### Gentle gusts
+
+Gusts should gradually:
+1. Build up.
+2. Reach a soft peak.
+3. Fade away.
+4. Return to the calm baseline.
+
+Use layered low-frequency functions, deterministic noise or an equivalent stable approach.
+
+Avoid randomising the wind every frame.
+
+### Damping and momentum
+
+Environmental elements should respond with momentum.
+
+When wind increases, petals gradually accelerate.
+
+When wind decreases, they gradually slow down.
+
+Use suitable damping, interpolation or velocity-based integration.
+
+Avoid instantaneous velocity changes.
+
+### Frame-rate independence
+
+Use elapsed time and delta time correctly.
+
+- Consistent appearance at 30, 60 and 120 FPS.
+- Clamp unusually large delta values.
+- No position jumps after tab switching.
+- Smooth pause and resume behaviour.
+- No accumulating numerical instability.
+
+## 5. Petal animation — highest priority
+
+Petals are one of the defining visual elements of this experience.
+
+Give every petal an individual animation state.
+
+Each should have:
+- A unique initial position.
+- A slightly different drift direction.
+- Individual velocity.
+- A unique phase offset.
+- Gentle horizontal movement.
+- Subtle vertical movement.
+- Slow three-axis rotation.
+- Natural tumbling.
+- Gradual response to gusts.
+- Smooth entry and exit behaviour.
+
+Use a combination of:
+- Wind-driven horizontal drift.
+- Slow vertical oscillation.
+- Low-frequency lateral movement.
+- Subtle depth movement.
+- Gentle rotational motion.
+- Small variations in orientation.
+
+Do not make every petal follow identical sine-wave paths.
+
+Do not make the petals spin rapidly.
+
+Do not make them dart around randomly.
+
+They should look as if gravity and a gentle breeze are influencing them.
+
+### Petal visual quality
+
+Improve:
+- Delicate geometry.
+- Natural petal curvature.
+- Soft translucency.
+- Subtle colour variation.
+- Edge shading.
+- Gentle lighting response.
+
+Avoid excessive bloom, glitter or neon glow.
+
+### Particle lifecycle
+
+Use pooled objects where appropriate.
+
+- Avoid visible teleportation during recycling.
+- Avoid sudden rotation changes.
+- Avoid creating new objects every frame.
+- Smoothly fade or transition recycled particles.
+- Properly dispose of resources when leaving the experience.
+
+## 6. Flowers, roses and stems
+
+Make the flowers respond to the same wind simulation.
+
+Improve:
+- Gentle stem bending.
+- Subtle flower-head movement.
+- Natural leaf movement.
+- Slight differences between flowers.
+- Smooth recovery after gusts.
+- Secondary motion in petals attached to flowers.
+
+The movement must remain restrained.
+
+Flowers should not shake, rotate mechanically or bend excessively.
+
+Preserve the existing rose models, flower arrangements and bloom animations.
+
+## 7. Pollen and atmospheric particles
+
+Pollen should be slower and more subtle than the petals.
+
+Include:
+- Gentle floating.
+- Soft vertical movement.
+- Very slight horizontal drift.
+- Depth variation.
+- Subtle interaction with illuminated areas.
+
+Avoid:
+- Rapid sparkling.
+- Flickering.
+- Sudden brightness changes.
+- Excessive particle density.
+- Random movement every frame.
+
+The atmosphere should remain spacious.
+
+## 8. Comets and distant elements
+
+Preserve the wishing-comet concept.
+
+Improve the motion so that comets travel smoothly through the scene.
+
+Use gradual acceleration and stable trajectories.
+
+They should add depth without overpowering the roses and petals.
+
+## 9. Lighting and atmosphere
+
+Refine the relationship between:
+- Petals.
+- Flowers.
+- Pollen.
+- Comets.
+- Background stars.
+- Lighting.
+- Camera framing.
+
+Use subtle lighting variation and gentle highlights.
+
+The experience should feel intimate, dreamy and peaceful.
+
+Do not turn the entire environment pink.
+
+Maintain the celestial identity of Asteroid of Echoes.
+
+### Celestial Garden acceptance tests
+
+- No visible petal jitter.
+- No abrupt particle direction changes.
+- No unstable flower movement.
+- Gusts build and fade gradually.
+- Pollen remains subtle.
+- Comets move smoothly.
+- Animation is frame-rate independent.
+- Pause and resume preserve continuity.
+- No animations continue after leaving the experience.
+- No noticeable performance regression.
+
+---
+
+# PART 3 — RECONSTRUCT THE ASTRONAUT
+
+## 10. The new character reference
+
+We are replacing the visual direction of the existing procedural astronaut with a new character based on the Meshy reference.
+
+Reference:
+
+https://drive.google.com/file/d/1aZzOlIgZJLjMQVM2Gzi8G8VAim6W5SIt/view?usp=sharing
+
+First, attempt to access the image or model.
+
+If inaccessible, explicitly report that you need the reference asset. Do not pretend to have inspected it or invent details about its appearance.
+
+The user has provided these Meshy-generated specifications:
+
+- Approximately 2,481,602 triangles.
+- Watertight mesh.
+- Zero reported non-manifold edges.
+- No reported holes.
+- Approximately 447,057 degenerate faces.
+- Relative volume approximately 0.658 cubic units.
+- Chibi proportions.
+- Smooth facial geometry.
+- Distinct hair clumps framing the face.
+- Contoured circular helmet ring around the head.
+- Defined suit joint collars.
+- Belt or waist ring.
+- Knee pads.
+- Boot cuffs.
+- Relaxed, curled mitten-style hands.
+- Symmetrical standing pose.
+- Slightly flared arms.
+- Forward-facing feet.
+
+These are the supplied specifications, not a substitute for inspecting the reference.
+
+## 11. Preserve the exact character proportions
+
+This is a strict requirement.
+
+**Do not change the character's fundamental proportions or silhouette.**
+
+Keep:
+- The exact chibi design direction.
+- The oversized head-to-body relationship.
+- The same relative head size.
+- The same compact torso.
+- The same relative limb lengths.
+- The same overall character height and silhouette.
+- The same rounded, soft appearance.
+- The same distinctive visual identity.
+
+Do not make the character taller, slimmer, more realistic, more human-proportioned or more muscular.
+
+Do not redesign the character into a generic astronaut.
+
+We want to reproduce the reference's style and proportions as closely as possible.
+
+Improve its technical quality without changing what makes it recognisable.
+
+## 12. Hair is optional
+
+Hair must be supported as a customisable feature.
+
+The default character can have visible hair, but the user must be able to:
+- Select a hairstyle.
+- Change hair colour where supported.
+- Equip hair clips and ornaments.
+- Remove hair accessories.
+- Choose an optional helmet appearance compatible with the selected hairstyle.
+- Hide or remove hair when choosing an appropriate full-helmet configuration.
+
+Hair and helmet visibility must be controlled intentionally.
+
+Do not force a large opaque helmet over the hairstyle.
+
+If the helmet is open-faced, preserve the face and hairstyle.
+
+If a transparent helmet dome is implemented, ensure that it does not visually obscure the character.
+
+The hairstyle should fit the original character's proportions and not alter the overall silhouette excessively.
+
+## 13. Geometry reconstruction and optimisation
+
+The supplied model's raw triangle count is not suitable as a default real-time game asset.
+
+Prepare a game-ready version.
+
+Required steps:
+
+1. Inspect the source mesh.
+2. Preserve its proportions.
+3. Identify separate mesh components.
+4. Remove degenerate faces.
+5. Correct normals.
+6. Repair problematic geometry where possible.
+7. Check duplicate vertices.
+8. Retopologise where necessary.
+9. Create appropriate UV maps.
+10. Prepare material groups.
+11. Preserve facial and hair detail.
+12. Prepare the model for rigging.
+
+Do not indiscriminately decimate the model.
+
+Suggested initial targets:
+- Main character: approximately 25,000–60,000 triangles.
+- Additional detail only where visually justified.
+- Lower-detail LOD: approximately 8,000–20,000 triangles.
+- Distant LOD: simplified silhouette.
+
+These are performance targets, not mandatory limits.
+
+Use normal maps, roughness variation and material detail where appropriate.
+
+Preserve the visual quality of the face, hair, helmet ring and suit.
+
+## 14. Character materials
+
+Give the astronaut a polished stylised finish.
+
+Use separate materials for:
+- Spacesuit fabric.
+- Reinforced suit panels.
+- Helmet ring.
+- Joint collars.
+- Boots.
+- Hair.
+- Hair accessories.
+- Metallic components.
+- Optional transparent helmet components.
+
+Use a balanced mixture of matte, satin and subtle metallic finishes.
+
+Avoid making every surface glossy.
+
+The character should feel beautifully manufactured, soft and tactile.
+
+## 15. Helmet redesign
+
+The circular helmet ring is a defining part of the reference.
+
+Preserve its shape and proportions.
+
+Improve:
+- Geometry.
+- Surface finish.
+- Thickness.
+- Material separation.
+- Attachment details.
+- Small engraved elements.
+
+Keep it elegant.
+
+Avoid unnecessary industrial clutter and excessive bolts.
+
+Support optional helmet customisation without changing the underlying head proportions.
+
+---
+
+# PART 4 — A PROPER CHARACTER RIG AND WALKING ANIMATION
+
+## 16. Rebuild the rig around the new model
+
+The model must be animation-ready.
+
+Use a suitable skeletal rig or carefully designed procedural rig.
+
+Required structure:
+- Root.
+- Hips.
+- Spine.
+- Chest.
+- Neck.
+- Head.
+- Shoulders.
+- Upper arms.
+- Elbows.
+- Wrists.
+- Hands.
+- Upper legs.
+- Knees.
+- Ankles.
+- Feet.
+
+Support:
+- Idle.
+- Walking.
+- Running if currently supported.
+- Turning.
+- Stopping.
+- Album collection.
+- Interactions.
+- Looking towards points of interest.
+- Wardrobe preview poses.
+
+Preserve the existing input and camera architecture.
+
+Do not introduce another player controller.
+
+## 17. Walking animation overhaul
+
+The existing simple sine-based arm and leg swing is not sufficient.
+
+Create a more convincing stylised walking cycle.
+
+Include:
+- Alternating foot placement.
+- Clear foot contact.
+- Weight transfer.
+- Knee bending.
+- Ankle articulation.
+- Opposing arm swing.
+- Subtle hip rotation.
+- Torso counter-rotation.
+- Gentle body movement.
+- Head stabilisation.
+
+Avoid continuous foot sliding.
+
+The animation must respond to actual player velocity.
+
+### Movement transitions
+
+When the player accelerates:
+- Stride gradually increases.
+- Arm swing responds naturally.
+- Body movement adjusts smoothly.
+
+When the player slows:
+- Stride gradually decreases.
+- The character transitions towards idle.
+
+When the player stops:
+- The character completes its movement naturally.
+- It should not snap into a static pose.
+
+The character should feel slightly buoyant and light, but must retain believable ground contact.
+
+## 18. Secondary motion
+
+Add restrained secondary animation to:
+- Hair.
+- Hair accessories.
+- Optional ribbons.
+- Loose decorative elements.
+- Suit details where appropriate.
+
+Use stable damping and controlled motion.
+
+Avoid exaggerated movement or accessory clipping.
+
+---
+
+# PART 5 — COMPLETE WARDROBE REDESIGN
+
+## 19. Overall wardrobe vision
+
+We are redesigning the wardrobe completely.
+
+The new wardrobe should feel like an advanced character creator in a polished adventure game.
+
+Use the Hogwarts Legacy customisation experience as structural inspiration, not as a design to copy.
+
+Reference:
+
+https://www.reddit.com/r/HarryPotterGame/comments/1ydzje5/i_love_this_games_customization/
+
+The design principles we want to adapt are:
+
+- Separate customisation categories.
+- Clear selection states.
+- Browsable item collections.
+- Independent appearance customisation.
+- Detailed character preview.
+- Fine-grained adjustment controls.
+- Outfit saving and restoration.
+
+Create an original interface for Asteroid of Echoes.
+
+Do not reproduce Hogwarts Legacy's exact artwork, layout, typography or assets.
+
+## 20. The new wardrobe should be a character outfitting station
+
+Imagine the player entering a beautifully designed astronaut customisation interface.
+
+The character is prominently displayed in the centre.
+
+The player can rotate the astronaut to inspect the front, side and back.
+
+A category selector allows them to browse different parts of the outfit.
+
+The selected category opens a horizontal slider or carousel of available options.
+
+When the player selects an item, the 3D character updates immediately.
+
+The entire interface should feel smooth, responsive and immersive.
+
+### Main layout
+
+Use three main areas:
+
+**LEFT — Category navigation**
+
+A vertical navigation rail or compact category panel.
+
+**CENTRE — Live 3D character preview**
+
+A large interactive character preview with rotation and zoom controls.
+
+**RIGHT — Item selection and customisation**
+
+A scrollable selection area containing item cards, thumbnails, variations and adjustment controls.
+
+The layout should adapt intelligently to smaller screens.
+
+Do not shrink the character preview until it becomes insignificant.
+
+## 21. Slider-based selection system
+
+This is a key requirement.
+
+The wardrobe must use interactive sliders and carousels, not only static grids of buttons.
+
+For each category:
+- Display a horizontally browsable item carousel.
+- Show the currently selected item prominently.
+- Show neighbouring options partially to communicate that more items are available.
+- Support mouse drag, touch swipe and keyboard navigation.
+- Include clear selected and equipped states.
+- Smoothly transition between selections.
+- Update the live 3D character immediately.
+
+Where appropriate, add a fine-adjustment slider for:
+- Colour.
+- Accent intensity.
+- Material variation.
+- Helmet trim.
+- Other supported appearance parameters.
+
+Do not use sliders for properties that should be discrete choices, such as individual hair clips.
+
+Use a suitable carousel for discrete items and continuous sliders for adjustable values.
+
+### Selection feedback
+
+When an item is selected:
+- Its card should receive a clear selected treatment.
+- The 3D character should update immediately.
+- The interface should show the item name.
+- A short description should explain the item.
+- Show whether it is equipped, available or locked if progression-based unlocking is implemented.
+
+Avoid excessive animation.
+
+Use subtle transitions, elegant motion and clear visual hierarchy.
+
+## 22. Central 3D preview
+
+The central character preview is extremely important.
+
+It should:
+- Display the actual player character.
+- Update in real time when customising.
+- Support smooth manual rotation.
+- Support zooming.
+- Allow front, side and back inspection.
+- Use suitable studio lighting.
+- Keep the character properly framed.
+- Support a subtle idle animation.
+
+Do not use a static character image.
+
+Do not create a separate mock character that looks different from the actual in-game astronaut.
+
+The wardrobe preview must use the same character model, materials, rig and equipped accessories used in gameplay.
+
+### Preview camera
+
+Create a dedicated wardrobe preview camera only if necessary.
+
+It must not replace or interfere with the gameplay camera.
+
+On closing the wardrobe, restore the gameplay camera correctly.
+
+## 23. Wardrobe visual design
+
+Use a refined visual language.
+
+The interface should feel like an elegant futuristic outfitting console, with subtle celestial references.
+
+Suggested palette:
+- Deep midnight navy.
+- Soft graphite.
+- Moon pearl.
+- Muted lavender.
+- Dusty violet.
+- Champagne gold.
+- Restrained rose-gold.
+- Occasional icy blue or teal accents.
+
+Do not make every panel transparent glass.
+
+Use layered surfaces, subtle borders, carefully controlled highlights and distinct selected states.
+
+Avoid:
+- Generic AI-generated dashboard aesthetics.
+- Excessive gradients.
+- Oversized glowing borders.
+- Too many rounded cards.
+- Neon everywhere.
+- Excessive purple or pink.
+- Childish decorative icons.
+
+Use a balanced combination of typography, spacing, contrast and restrained motion.
+
+The interface should feel like it belongs in Asteroid of Echoes.
+
+## 24. Wardrobe categories
+
+Build a comprehensive category system.
+
+### Category 1 — Spacesuit
+
+Allow:
+- Suit style selection.
+- Main suit colour.
+- Secondary panel colour.
+- Cuff colour.
+- Suit accent colour.
+- Material variations.
+- Optional seam or panel details.
+
+Suggested styles:
+- Classic Pearl Exploration Suit.
+- Moonlight Lavender Suit.
+- Frosted Silver Suit.
+- Midnight Expedition Suit.
+- Soft Champagne Suit.
+- Muted Rose Suit.
+- Icy Blue Suit.
+- Botanical Exploration Suit.
+
+Keep the original astronaut proportions.
+
+Do not turn these into completely different body shapes.
+
+### Category 2 — Hair
+
+Allow:
+- Hairstyle selection.
+- Hair colour selection.
+- Hair visibility.
+- Compatibility with helmet configurations.
+
+The hairstyle must fit the character's chibi proportions.
+
+Do not introduce hairstyles that dramatically alter the original silhouette.
+
+### Category 3 — Hair Clips and Ornaments
+
+This should be a substantial category.
+
+Include:
+
+**Hair clips**
+- Crescent moon clip.
+- Mini star clip.
+- Four-point celestial star clip.
+- Pearl barrette.
+- Gold minimalist barrette.
+- Lavender crystal clip.
+- Tiny rose clip.
+- Flower clip.
+- Shooting-star clip.
+- Twin star clips.
+
+**Hair ornaments**
+- Delicate ribbon bow.
+- Satin bow.
+- Tiny floral hairpin.
+- Pearl hairpin.
+- Constellation pin.
+- Mini decorative comb.
+- Small celestial ornament.
+- Optional miniature flower crown.
+
+**Special accessories**
+- Tiny translucent butterfly clip.
+- Shooting-star ornament.
+- Moon-and-star pair.
+
+Allow compatible accessories to be combined.
+
+For example, the player should be able to equip one clip on each side when the attachment system supports it.
+
+Do not unnecessarily restrict the player to one hair accessory.
+
+### Category 4 — Helmet
+
+Allow:
+- Helmet ring variations.
+- Trim colour.
+- Metallic finish.
+- Small decorative details.
+- Side attachments.
+- Optional transparent dome.
+- Open-face configuration.
+
+Keep the original ring silhouette.
+
+Do not force the helmet to hide the hair.
+
+### Category 5 — Backpack and Life Support
+
+Redesign the backpack to suit the new character.
+
+It should be compact and integrated into the suit.
+
+Options:
+- Minimal exploration pack.
+- Compact life-support unit.
+- Rounded utility pack.
+- Small celestial pack.
+- Optional decorative pack.
+
+Allow subtle customisation of its colours and details.
+
+Do not remove any equipment that is required for gameplay without checking its dependencies.
+
+### Category 6 — Wrist and Personal Accessories
+
+Include:
+- Tiny wrist charm.
+- Celestial wristband.
+- Mini utility pouch.
+- Belt charm.
+- Small star emblem.
+- Embroidered flower.
+- Shoulder insignia.
+- Small decorative accessories.
+
+Keep accessories proportional to the character.
+
+### Category 7 — Footwear
+
+Allow:
+- Boot style variations.
+- Boot cuff colour.
+- Sole colour.
+- Subtle decorative details.
+- Material variations.
+
+Do not change the underlying foot proportions in a way that breaks the walking rig or ground contact.
+
+### Category 8 — Complete Outfits
+
+Allow players to save and restore complete wardrobe combinations.
+
+This category should provide:
+- Outfit presets.
+- Custom outfit slots.
+- Outfit names.
+- Save.
+- Rename.
+- Duplicate.
+- Equip.
+- Delete.
+- Reset.
+
+Possible default outfit concepts:
+- Lunar Explorer.
+- Celestial Botanist.
+- Midnight Wanderer.
+- Rose Garden Suit.
+- Star Collector.
+- Deep Space Traveller.
+
+These should be actual combinations of available items, not just colour changes.
+
+---
+
+# PART 6 — ADVANCED APPEARANCE AND EQUIPMENT SYSTEM
+
+## 25. Separate functional equipment from cosmetic appearance
+
+This is an important feature.
+
+The player should be able to customise the visual appearance of an item independently of its functional role.
+
+For example:
+- A functional life-support backpack can remain equipped while its visual appearance changes.
+- A functional suit configuration can remain active while a different colour or cosmetic style is displayed.
+- A helmet can retain its gameplay properties while using a different compatible appearance.
+
+Do not make cosmetic changes accidentally remove functional equipment.
+
+Create a clear distinction between:
+- Functional equipment.
+- Cosmetic appearance.
+- Optional decorative accessories.
+
+If the current game does not have equipment statistics, do not invent a complicated RPG equipment system.
+
+The goal is appearance flexibility, not unnecessary gameplay complexity.
+
+## 26. Attachment-point system
+
+Build a modular attachment system.
+
+Suggested attachment points:
+
+- Hair left.
+- Hair right.
+- Hair top.
+- Helmet left.
+- Helmet right.
+- Helmet front.
+- Chest.
+- Shoulder.
+- Left wrist.
+- Right wrist.
+- Waist.
+- Backpack.
+- Left boot.
+- Right boot.
+
+Each accessory should define:
+- Attachment point.
+- Local position.
+- Local rotation.
+- Local scale.
+- Compatible configurations.
+- Material options.
+- Optional visibility rules.
+
+Avoid hardcoding every accessory inside the main character update function.
+
+Use data-driven definitions.
+
+Allow future accessories to be added without rewriting the entire character.
+
+## 27. Accessory compatibility
+
+Prevent:
+- Hair clips floating away from the head.
+- Hair accessories intersecting excessively with hair.
+- Helmet components intersecting with the face.
+- Backpack clipping into the torso.
+- Wrist accessories rotating incorrectly.
+- Boot accessories interfering with walking.
+
+Where two items cannot be equipped together, explain why.
+
+Do not silently remove an already equipped accessory without informing the player.
+
+## 28. Outfit persistence
+
+Save:
+- Equipped hairstyle.
+- Hair colour.
+- Hair visibility.
+- Helmet configuration.
+- Suit style.
+- Suit colours.
+- Backpack.
+- Accessories.
+- Footwear.
+- Saved outfit presets.
+
+Use the existing persistence architecture.
+
+Do not introduce an incompatible parallel storage system.
+
+Selections should survive:
+- Page reload.
+- Leaving and re-entering the game.
+- Switching stages.
+- Closing the wardrobe.
+- Pausing and resuming.
+
+---
+
+# PART 7 — UI INTERACTION AND ANIMATION
+
+## 29. Make the wardrobe feel responsive
+
+Every selection should provide immediate feedback.
+
+Examples:
+- Selecting a hairstyle smoothly updates the character.
+- Selecting a hair clip attaches it to the correct location.
+- Selecting a suit changes the relevant material groups.
+- Selecting a helmet configuration updates compatible components.
+- Selecting a backpack updates the actual model.
+- Selecting an outfit updates all compatible equipped items.
+
+Use controlled transitions.
+
+Avoid:
+- Abrupt mesh popping.
+- Visible accessory teleportation.
+- Sudden material flashes.
+- Unnecessary camera resets.
+- UI panels moving unpredictably.
+
+## 30. Useful wardrobe controls
+
+Include:
+- Rotate left.
+- Rotate right.
+- Zoom in.
+- Zoom out.
+- Reset camera.
+- Front view.
+- Side view.
+- Back view.
+- Randomise compatible outfit.
+- Reset appearance.
+- Save outfit.
+- Equip outfit.
+- Exit.
+
+Make these controls accessible through mouse, keyboard and touch.
+
+Do not allow the wardrobe's rotation controls to accidentally trigger gameplay movement.
+
+## 31. Responsive design
+
+Desktop:
+- Large central 3D preview.
+- Side navigation.
+- Item carousel.
+- Fine-adjustment controls.
+
+Tablet:
+- Reduced side-panel widths.
+- Larger touch targets.
+- Scrollable category navigation.
+
+Mobile:
+- Character preview remains prominent.
+- Category navigation becomes a compact horizontal rail.
+- Item carousel supports swipe.
+- Adjustment sliders remain touch-friendly.
+- No overlapping controls.
+
+Respect the existing device profile and control architecture.
+
+---
+
+# PART 8 — PRESERVE THE REST OF THE GAME
+
+## 32. Level 1 protection
+
+The astronaut and breeze improvements must not break existing systems.
+
+Preserve:
+- Album collection.
+- Album presentation.
+- Constellation progression.
+- Player movement.
+- Camera orbit.
+- Camera follow.
+- Collision.
+- Interaction handling.
+- Pause.
+- Audio.
+- Song transitions.
+- Victory and completion states.
+
+## 33. All seven song experiences must remain functional
+
+The game currently contains seven distinct song experiences.
+
+Preserve their existing architecture and visual concepts:
+
+1. **My Love Mine All Mine — Mitski:** Celestial Garden, roses, flowers, petals and wishing comets.
+2. **Lady — Avenoir:** Cosmic Dance, two figures and a celestial merger.
+3. **Heather — Conan Gray:** Lavender Dream, the death of a massive star.
+4. **Best Part — Daniel Caesar:** Star Tribute, star birth and its message.
+5. **Midnight Sun — Zara Larsson:** Solar Cycle.
+6. **Come Over and Love Me:** Memory Gallery with floating photo frames.
+7. **Beige — Yoke Lore:** Beige Dance, two articulated dancers.
+
+Do not change these experiences unnecessarily as part of this task.
+
+However, the new astronaut must work correctly in every experience where the player is visible.
+
+Test all seven after integration.
+
+## 34. Level 2 protection
+
+Level 2 is a separate first-person experience.
+
+Do not change its gameplay or world systems as part of this task.
+
+Preserve:
+- First-person camera.
+- Gloved hands.
+- Greenhouse models.
+- Doors and pathways.
+- Collision.
+- Planting.
+- Watering.
+- Flower growth.
+- Physical letter.
+- Memory flashback.
+- Robot.
+- Audio.
+- Progression.
+
+The new third-person astronaut and its wardrobe must not accidentally replace or interfere with Level 2's first-person presentation.
+
+The Level 1 wardrobe should not introduce a third-person astronaut body into Level 2.
+
+---
+
+# PART 9 — PERFORMANCE AND TECHNICAL QUALITY
+
+## 35. Performance expectations
+
+Maintain smooth gameplay.
+
+Use:
+- Shared geometry.
+- Shared materials.
+- Instancing where suitable.
+- Efficient skeletal animation.
+- Pooled particles.
+- Optimised textures.
+- Appropriate LOD.
+- Controlled shadow quality.
+- Correct disposal.
+- Efficient update loops.
+
+Avoid:
+- Millions of triangles in the real-time character.
+- New objects every frame.
+- Repeated geometry reconstruction.
+- Repeated material creation.
+- Multiple competing update loops.
+- Unnecessary render-loop calculations.
+- Memory leaks.
+- Expensive operations during wardrobe interactions.
+
+Profile the character and Celestial Garden together.
+
+The new astronaut must not make the garden's particle-heavy experience significantly slower.
+
+---
+
+# PART 10 — IMPLEMENTATION PHASES
+
+Do not attempt to change everything blindly in one large operation.
+
+Work through these phases.
+
+## Phase 1 — Audit and preparation
+
+- Inspect the latest repository.
+- Trace the existing systems.
+- Access the Meshy reference.
+- Identify the current astronaut dependencies.
+- Diagnose the Celestial Garden jitter.
+- Document the proposed file changes.
+- Identify any missing model assets.
+
+## Phase 2 — Celestial Garden breeze
+
+- Fix delta-time handling.
+- Implement shared wind behaviour.
+- Improve petal trajectories.
+- Improve petal rotation.
+- Improve flower and stem response.
+- Improve pollen.
+- Smooth comet motion.
+- Test frame-rate independence.
+- Verify cleanup.
+
+## Phase 3 — Astronaut asset preparation
+
+- Inspect the reference model.
+- Preserve exact proportions.
+- Clean the mesh.
+- Remove degenerate geometry.
+- Retopologise where necessary.
+- Create UVs.
+- Prepare materials.
+- Create LODs if appropriate.
+- Prepare the model for rigging.
+
+## Phase 4 — Astronaut integration
+
+- Integrate the new model with the existing player root.
+- Preserve movement and collision.
+- Preserve camera behaviour.
+- Implement the new rig.
+- Implement idle and walking animations.
+- Implement interaction poses.
+- Add secondary motion.
+- Test all relevant gameplay states.
+
+## Phase 5 — Wardrobe system
+
+- Design the new category structure.
+- Create modular attachment points.
+- Implement hair and hairstyle customisation.
+- Implement hair clips and ornaments.
+- Implement suit variations.
+- Implement helmet customisation.
+- Implement backpack variations.
+- Implement wrist, personal and footwear accessories.
+- Add appearance/equipment separation.
+- Add outfit presets and persistence.
+
+## Phase 6 — Wardrobe interface
+
+- Replace the old wardrobe interface.
+- Build the category navigation.
+- Build the central 3D preview.
+- Build the horizontal item carousels.
+- Build fine-adjustment sliders.
+- Add outfit management.
+- Add responsive layouts.
+- Connect every control to the real 3D character.
+
+## Phase 7 — Integration and regression testing
+
+Test:
+- Game launch.
+- Player movement.
+- Walking and stopping.
+- Camera rotation.
+- Album collection.
+- Every song experience.
+- Wardrobe opening and closing.
+- Every wardrobe category.
+- Accessory combinations.
+- Outfit saving and restoring.
+- Reload persistence.
+- Pause and resume.
+- Mobile and desktop controls.
+- Level 2 isolation.
+- Performance.
+
+---
+
+# PART 11 — FINAL ACCEPTANCE CHECKLIST
+
+## Celestial Garden
+
+- [ ] Petals move gently and naturally.
+- [ ] No visible jitter.
+- [ ] Wind direction changes gradually.
+- [ ] Gusts build and fade smoothly.
+- [ ] Flowers and stems respond subtly.
+- [ ] Pollen moves slowly.
+- [ ] Comets have smooth trajectories.
+- [ ] No frame-rate-dependent movement.
+- [ ] No animation leaks.
+
+## Astronaut
+
+- [ ] Reference proportions are preserved.
+- [ ] Original chibi silhouette is retained.
+- [ ] Head-to-body ratio is unchanged.
+- [ ] Hair is optional.
+- [ ] Helmet works with the hair configuration.
+- [ ] Geometry is game-ready.
+- [ ] Materials are polished.
+- [ ] Rig supports required animations.
+- [ ] Walking feels natural.
+- [ ] Feet do not slide excessively.
+- [ ] Camera and collision remain correct.
+
+## Wardrobe
+
+- [ ] Entire wardrobe has been redesigned.
+- [ ] Category navigation works.
+- [ ] Horizontal item sliders work.
+- [ ] Fine-adjustment sliders work.
+- [ ] Central live 3D preview works.
+- [ ] Character rotation works.
+- [ ] Hair and hair clips are supported.
+- [ ] Compatible accessories can be combined.
+- [ ] Suit colours and styles work.
+- [ ] Helmet customisation works.
+- [ ] Backpack customisation works.
+- [ ] Personal accessories work.
+- [ ] Footwear customisation works.
+- [ ] Appearance and functional equipment are separated.
+- [ ] Complete outfits can be saved and restored.
+- [ ] Customisation persists after reload.
+- [ ] Every selection changes the actual 3D character.
+
+## Game integrity
+
+- [ ] All seven song experiences still work.
+- [ ] Album collection works.
+- [ ] Camera controls work.
+- [ ] Input controls work.
+- [ ] Level 2 remains unaffected.
+- [ ] No TypeScript errors.
+- [ ] No runtime errors.
+- [ ] No major performance regression.
+- [ ] No obvious memory leaks.
+
+---
+
+# PART 12 — EXECUTION RULES
+
+These rules are mandatory.
+
+1. Do not rebuild the project from scratch.
+2. Do not delete working systems to simplify implementation.
+3. Do not create duplicate player controllers, cameras or update loops.
+4. Do not alter the astronaut's reference proportions.
+5. Do not use the raw 2.48-million-triangle mesh directly as the default real-time character.
+6. Do not treat hair clips as the entire wardrobe expansion.
+7. Do not create a static wardrobe mock-up disconnected from the actual 3D character.
+8. Do not make every slider a decorative control. Every visible control must work.
+9. Do not change Level 2 gameplay.
+10. Do not claim to have accessed the reference model if it was inaccessible.
+11. Do not claim that something has been visually tested if only the source code was inspected.
+12. Do not stop after giving recommendations. Implement the changes.
+13. Do not overwrite the main branch recklessly. Use a feature branch or checkpoint commits where possible.
+14. Preserve existing user data and settings.
+15. Test each phase before moving on to the next.
+
+If the Meshy reference cannot be accessed, stop the final model reconstruction at the asset-input stage and clearly report what is needed. Do not invent a replacement model and call it the requested reconstruction.
+
+At the end, provide:
+- Files modified.
+- New files created.
+- Systems changed.
+- Systems deliberately preserved.
+- Features implemented.
+- Features still awaiting model assets.
+- Build and type-check results.
+- Runtime test results.
+- Known limitations.
+
+Distinguish between code that was implemented, code that compiled, and functionality that was actually tested in the running game.
+
+---
+
+# THE FINAL CREATIVE DIRECTION
+
+I want Asteroid of Echoes to feel more personal and more alive.
+
+The Celestial Garden should feel like a quiet dream. Petals should float through the scene as if carried by a soft breeze, not jitter like randomly animated particles.
+
+The astronaut should become a recognisable character with the exact cute proportions and silhouette of the Meshy reference. Its hairstyle, helmet, suit and accessories should feel like parts of one thoughtfully designed character.
+
+The wardrobe should feel like a proper game character creator: a beautiful central 3D preview, browsable categories, smooth sliders, detailed customisation, and saved outfits. It should combine personal touches like hair clips, tiny flowers and charms with practical astronaut equipment like helmets, suits, backpacks and boots.
+
+Do not make it look like a generic web dashboard.
+
+Do not make it look like an AI-generated collection of glowing cards.
+
+It should feel like an actual character outfitting experience inside a beautifully crafted celestial adventure game.
+
+**The priority is quality, coherence, technical correctness and a strong visual identity — not simply adding the largest possible number of features.**

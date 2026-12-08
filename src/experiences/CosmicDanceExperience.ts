@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import { SongItem } from '../types';
-import { ExperienceFrameState, ExperienceSceneHandles, ISongExperience } from './types';
+import {
+  ExperienceFrameState,
+  ExperiencePromptInfo,
+  ExperienceSceneHandles,
+  ISongExperience,
+} from './types';
+import { audioEngine } from '../services/audioEngine';
 import { createSoftGlowTexture, disposeObject3DTree } from './utils/proceduralShapes';
 
 // Pre-allocated math helpers for zero-GC update loop
@@ -37,7 +43,12 @@ interface NeutronStarRig {
   coronaSprite: THREE.Sprite;
   jetTop: THREE.Mesh;
   jetBottom: THREE.Mesh;
+  jetMat: THREE.ShaderMaterial;
+  dipoleMat: THREE.MeshBasicMaterial;
+  diskMat: THREE.MeshBasicMaterial;
 }
+
+const CAMERA_ANGLE_LABELS = ['Orbital Wide', 'Equatorial Close', 'Polar Inspiral'] as const;
 
 interface EjectaGrain {
   dir: THREE.Vector3;
@@ -82,8 +93,16 @@ export class CosmicDanceExperience implements ISongExperience {
   private kilonovaEjectaPos: Float32Array | null = null;
   private ejectaGrains: EjectaGrain[] = [];
   private remnantGroup: THREE.Group | null = null;
+  private resonanceRing: THREE.Mesh | null = null;
+  private resonanceRingMat: THREE.MeshBasicMaterial | null = null;
 
   private inspiralAngle = 0;
+  private magneticResonanceActive = false;
+  private resonanceBlend = 0;
+  private resonancePulse = 0;
+  private tidalPulse = 0;
+  private isMergedFlag = false;
+  private cameraAngleIndex = 0;
 
   constructor(song: SongItem) {
     this.song = song;
@@ -259,11 +278,20 @@ export class CosmicDanceExperience implements ISongExperience {
       coronaSprite,
       jetTop,
       jetBottom,
+      jetMat,
+      dipoleMat,
+      diskMat,
     };
   }
 
   public enter(handles: ExperienceSceneHandles): void {
     this.inspiralAngle = 0;
+    this.magneticResonanceActive = false;
+    this.resonanceBlend = 0;
+    this.resonancePulse = 0;
+    this.tidalPulse = 0;
+    this.isMergedFlag = false;
+    this.cameraAngleIndex = 0;
     this.glowTexture = createSoftGlowTexture(128);
     this.glowTexture.userData.sharedAsset = false;
 
@@ -499,6 +527,22 @@ export class CosmicDanceExperience implements ISongExperience {
     this.remnantGroup = remnant;
     this.systemGroup.add(remnant);
 
+    // 6. Interactive Gravitational-Wave Resonance Ring
+    const resRingGeo = new THREE.RingGeometry(0.86, 1.0, 64);
+    resRingGeo.rotateX(-Math.PI / 2);
+    this.resonanceRingMat = new THREE.MeshBasicMaterial({
+      color: 0x9cf6f6,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.resonanceRing = new THREE.Mesh(resRingGeo, this.resonanceRingMat);
+    this.resonanceRing.position.y = -0.15;
+    this.resonanceRing.visible = false;
+    this.systemGroup.add(this.resonanceRing);
+
     handles.scene.add(this.rootGroup);
   }
 
@@ -542,6 +586,17 @@ export class CosmicDanceExperience implements ISongExperience {
     const inspiralT = THREE.MathUtils.clamp(songProgress / 0.62, 0, 1);
     const mergerAge = Math.max(0, (songProgress - 0.62) / 0.38); // 0 -> 1 after collision
     const isMerged = songProgress >= 0.62;
+    this.isMergedFlag = isMerged;
+
+    const beat = frame.beatPulse || 0;
+    this.resonanceBlend = THREE.MathUtils.damp(
+      this.resonanceBlend,
+      this.magneticResonanceActive ? 1 : 0,
+      4.5,
+      delta
+    );
+    this.resonancePulse = Math.max(0, this.resonancePulse - delta * 0.62);
+    this.tidalPulse = Math.max(0, this.tidalPulse - delta * 0.72);
 
     // 1. Accelerating Binary Inspiral
     const sep = isMerged ? 0 : 4.2 * Math.pow(1 - inspiralT, 0.45) + 0.52;
@@ -576,28 +631,45 @@ export class CosmicDanceExperience implements ISongExperience {
         this.starB.spinGroup.rotation.y -= delta * spinRate * 1.12;
 
         this.starA.coreUniforms.uTime.value = elapsed;
-        this.starA.coreUniforms.uHeat.value = 0.3 + inspiralT * 0.7;
+        this.starA.coreUniforms.uHeat.value = 0.3 + inspiralT * 0.7 + this.resonanceBlend * 0.25 + beat * 0.08;
         this.starB.coreUniforms.uTime.value = elapsed;
-        this.starB.coreUniforms.uHeat.value = 0.3 + inspiralT * 0.7;
+        this.starB.coreUniforms.uHeat.value = 0.3 + inspiralT * 0.7 + this.resonanceBlend * 0.25 + beat * 0.08;
+
+        // Magnetic resonance & beat modulation on dipolar loops, disks, and jets
+        const dipoleOpacity = (0.52 + this.resonanceBlend * 0.42 + beat * 0.1) * transitionAlpha;
+        const diskOpacity = (0.32 + this.resonanceBlend * 0.36 + this.tidalPulse * 0.22) * transitionAlpha;
+        const jetOpacity = 0.86 + this.resonanceBlend * 0.45 + beat * 0.12;
+        this.starA.dipoleMat.opacity = dipoleOpacity;
+        this.starB.dipoleMat.opacity = dipoleOpacity;
+        this.starA.diskMat.opacity = diskOpacity;
+        this.starB.diskMat.opacity = diskOpacity;
+        this.starA.jetMat.uniforms.uOpacity.value = jetOpacity;
+        this.starB.jetMat.uniforms.uOpacity.value = jetOpacity;
+        const coronaScaleA = 0.68 * (5.0 + this.resonanceBlend * 1.4 + beat * 0.45);
+        const coronaScaleB = 0.64 * (5.0 + this.resonanceBlend * 1.4 + beat * 0.45);
+        this.starA.coronaSprite.scale.setScalar(coronaScaleA);
+        this.starB.coronaSprite.scale.setScalar(coronaScaleB);
 
         // Tidal Plasma Stream connecting stars
         if (this.tidalPoints && this.tidalPosArr && this.tidalSeeds) {
           this.tidalPoints.visible = true;
           const count = this.tidalSeeds.length;
+          const pulseAmp = 1.0 + this.tidalPulse * 0.55;
           for (let i = 0; i < count; i++) {
-            const s = (this.tidalSeeds[i] + elapsed * (0.45 + inspiralT * 1.2)) % 1;
+            const s = (this.tidalSeeds[i] + elapsed * (0.45 + inspiralT * 1.2 + this.tidalPulse * 0.4)) % 1;
             const bridgeCurve = Math.sin(s * Math.PI);
             const swirlAng = this.inspiralAngle + s * Math.PI * 2.2;
-            const px = THREE.MathUtils.lerp(_starPosA.x, _starPosB.x, s) + Math.cos(swirlAng) * bridgeCurve * (0.3 + sep * 0.22);
-            const py = THREE.MathUtils.lerp(_starPosA.y, _starPosB.y, s) + Math.sin(s * Math.PI * 3 + elapsed * 3) * 0.25 * bridgeCurve;
-            const pz = THREE.MathUtils.lerp(_starPosA.z, _starPosB.z, s) + Math.sin(swirlAng) * bridgeCurve * (0.3 + sep * 0.22);
+            const px = THREE.MathUtils.lerp(_starPosA.x, _starPosB.x, s) + Math.cos(swirlAng) * bridgeCurve * (0.3 + sep * 0.22) * pulseAmp;
+            const py = THREE.MathUtils.lerp(_starPosA.y, _starPosB.y, s) + Math.sin(s * Math.PI * 3 + elapsed * 3) * 0.25 * bridgeCurve * pulseAmp;
+            const pz = THREE.MathUtils.lerp(_starPosA.z, _starPosB.z, s) + Math.sin(swirlAng) * bridgeCurve * (0.3 + sep * 0.22) * pulseAmp;
             this.tidalPosArr[i * 3] = px;
             this.tidalPosArr[i * 3 + 1] = py;
             this.tidalPosArr[i * 3 + 2] = pz;
           }
           this.tidalPoints.geometry.attributes.position.needsUpdate = true;
-          (this.tidalPoints.material as THREE.PointsMaterial).opacity =
-            (0.45 + inspiralT * 0.55) * transitionAlpha;
+          const tidalMat = this.tidalPoints.material as THREE.PointsMaterial;
+          tidalMat.opacity = Math.min(1, (0.45 + inspiralT * 0.55 + this.tidalPulse * 0.35) * transitionAlpha);
+          tidalMat.size = 0.45 + this.tidalPulse * 0.24 + this.resonanceBlend * 0.1;
         }
       } else if (this.tidalPoints) {
         this.tidalPoints.visible = false;
@@ -605,19 +677,37 @@ export class CosmicDanceExperience implements ISongExperience {
     }
 
     // 2. Gravitational-Wave Spacetime Ripples (chirping up to collision, damping smoothly after)
-    const gwEnvelope = isMerged ? Math.max(0, 1.0 - mergerAge * 2.2) : 0.3 + inspiralT * 0.85;
+    const gwEnvelope =
+      (isMerged ? Math.max(0.08, 1.0 - mergerAge * 2.1) : 0.3 + inspiralT * 0.85) +
+      this.tidalPulse * 0.65 +
+      this.resonancePulse * 0.55 +
+      beat * 0.08;
     this.gwUniforms.uTime.value = elapsed;
-    this.gwUniforms.uChirpFreq.value = 2.8 + inspiralT * 9.5;
+    this.gwUniforms.uChirpFreq.value = 2.8 + inspiralT * 9.5 + this.tidalPulse * 3.0;
     this.gwUniforms.uStrength.value = gwEnvelope;
     this.gwUniforms.uOpacity.value = transitionAlpha;
 
+    // Expanding interactive resonance ring
+    if (this.resonanceRing && this.resonanceRingMat) {
+      const waveT = this.resonancePulse > 0.005 ? 1 - this.resonancePulse : this.tidalPulse > 0.005 ? 1 - this.tidalPulse : -1;
+      if (waveT >= 0) {
+        this.resonanceRing.visible = true;
+        const rScale = 1.6 + waveT * 21.0;
+        this.resonanceRing.scale.setScalar(rScale);
+        this.resonanceRingMat.color.setHex(this.resonancePulse > this.tidalPulse ? 0xffdfa0 : 0x7df9ff);
+        this.resonanceRingMat.opacity = Math.sin(waveT * Math.PI) * 0.58 * transitionAlpha;
+      } else {
+        this.resonanceRing.visible = false;
+      }
+    }
+
     celestialSystem?.blendModulation(transitionAlpha, {
-      starBrightness: 1.06 + (isMerged ? Math.max(0, 1 - mergerAge * 2) * 0.25 : 0),
-      nebulaOpacity: 0.48,
+      starBrightness: 1.06 + (isMerged ? Math.max(0, 1 - mergerAge * 2) * 0.25 : 0) + this.resonancePulse * 0.16,
+      nebulaOpacity: 0.48 + this.resonanceBlend * 0.08,
       nebulaA: _nebA,
       nebulaB: _nebB,
       nebulaC: _nebC,
-      waveIntensity: gwEnvelope * 0.55,
+      waveIntensity: Math.min(1.15, gwEnvelope * 0.55),
     });
 
     // 3. Merger Flash, Shock Shell, Gold-Crimson Kilonova Ejecta & Central Remnant (anti-washout HDR calibrated)
@@ -693,12 +783,69 @@ export class CosmicDanceExperience implements ISongExperience {
   }
 
   public getCameraOverride(): { position: THREE.Vector3; lookAt: THREE.Vector3; weight: number } {
-    _camGoalPos.set(0, 12.6, 11.2);
+    if (this.cameraAngleIndex === 1) {
+      _camGoalPos.set(0, 7.1, 1.2);
+    } else if (this.cameraAngleIndex === 2) {
+      _camGoalPos.set(0, 23.5, -5.8);
+    } else {
+      _camGoalPos.set(0, 12.6, 11.2);
+    }
     _camGoalLook.copy(_barycenter);
     return {
       position: _camGoalPos,
       lookAt: _camGoalLook,
       weight: 1.0,
+    };
+  }
+
+  public onInteract(): boolean {
+    if (this.isMergedFlag) {
+      this.resonancePulse = 1.0;
+      audioEngine.playInteractionChime(1.18);
+    } else {
+      this.magneticResonanceActive = !this.magneticResonanceActive;
+      this.resonancePulse = 0.72;
+      audioEngine.playInteractionChime(this.magneticResonanceActive ? 1.25 : 0.92);
+    }
+    return true;
+  }
+
+  public onSecondaryInteract(): boolean {
+    this.tidalPulse = 1.0;
+    audioEngine.playInteractionChime(0.84);
+    return true;
+  }
+
+  public onPointerClick(raycaster: THREE.Raycaster): boolean {
+    if (raycaster.ray.distanceToPoint(_barycenter) < 6.8) {
+      return this.onInteract();
+    }
+    return false;
+  }
+
+  public cycleCameraAngle(): boolean {
+    this.cameraAngleIndex = (this.cameraAngleIndex + 1) % CAMERA_ANGLE_LABELS.length;
+    return true;
+  }
+
+  public getCameraModeLabel(): string {
+    return CAMERA_ANGLE_LABELS[this.cameraAngleIndex];
+  }
+
+  public getContextualPrompt(): ExperiencePromptInfo {
+    const label = this.isMergedFlag
+      ? 'Pulse Gravity Wave'
+      : this.magneticResonanceActive
+        ? 'Calm Magnetic Field'
+        : 'Amplify Magnetic Field';
+    return {
+      objectName: this.isMergedFlag ? 'Kilonova Remnant' : 'Binary Neutron Pair',
+      label,
+      keyHint: 'E',
+      interactionType: this.isMergedFlag ? 'tap' : 'toggle',
+      secondaryLabel: 'Tidal Wave Pulse',
+      secondaryKeyHint: 'F',
+      cameraModeLabel: CAMERA_ANGLE_LABELS[this.cameraAngleIndex],
     };
   }
 
@@ -723,5 +870,7 @@ export class CosmicDanceExperience implements ISongExperience {
     this.kilonovaEjectaPos = null;
     this.ejectaGrains = [];
     this.remnantGroup = null;
+    this.resonanceRing = null;
+    this.resonanceRingMat = null;
   }
 }

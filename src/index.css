@@ -366,3 +366,297 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+   Level 2 Scoped Theme: "The Verdant Haven" (.theme-verdant)
+   Botanical conservatory sanctuary — warm ivory, sage, moss, champagne,
+   mist-water. Zero backdrop-filter blur over WebGL for rock-solid perf.
+   ========================================================================== */
+
+.theme-verdant {
+  --vh-ivory: #f6f1e7;
+  --vh-pearl: #eae2d2;
+  --vh-stone: #b9b09f;
+  --vh-sage: #9cb5a3;
+  --vh-moss: #2f5a43;
+  --vh-moss-bright: #4b7d60;
+  --vh-champagne: #e6d3a7;
+  --vh-mist: #84c7d1;
+  --vh-rose-muted: #c9868c;
+
+  --vh-surface: rgba(14, 24, 19, 0.9);
+  --vh-surface-strong: rgba(10, 19, 15, 0.95);
+  --vh-surface-soft: rgba(20, 34, 27, 0.84);
+  --vh-border: rgba(230, 211, 167, 0.22);
+  --vh-border-strong: rgba(230, 211, 167, 0.4);
+  --vh-border-sage: rgba(156, 181, 163, 0.34);
+
+  --vh-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  color: var(--vh-ivory);
+  font-family: var(--font-sans);
+}
+
+.theme-verdant.vh-text-large {
+  font-size: 114%;
+}
+
+.theme-verdant.vh-hc {
+  --vh-surface: rgba(7, 14, 10, 0.96);
+  --vh-surface-strong: rgba(5, 10, 8, 0.98);
+  --vh-border: rgba(230, 211, 167, 0.56);
+  --vh-border-strong: rgba(230, 211, 167, 0.8);
+  --vh-stone: #d8d0c0;
+}
+
+.theme-verdant .vh-panel {
+  background: var(--vh-surface);
+  border: 1px solid var(--vh-border);
+  box-shadow:
+    0 14px 36px rgba(3, 8, 5, 0.48),
+    inset 0 1px 0 rgba(246, 241, 231, 0.08);
+}
+
+.theme-verdant .vh-panel-strong {
+  background: var(--vh-surface-strong);
+  border: 1px solid var(--vh-border-strong);
+  box-shadow:
+    0 20px 52px rgba(2, 6, 4, 0.62),
+    inset 0 1px 0 rgba(230, 211, 167, 0.14);
+}
+
+.theme-verdant .vh-hairline {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(230, 211, 167, 0) 0%,
+    rgba(230, 211, 167, 0.3) 50%,
+    rgba(230, 211, 167, 0) 100%
+  );
+}
+
+.theme-verdant .vh-btn-primary {
+  background: linear-gradient(135deg, #e6d3a7 0%, #d4bc88 100%);
+  color: #101d16;
+  font-weight: 600;
+  border: 1px solid rgba(246, 241, 231, 0.55);
+  box-shadow:
+    0 8px 22px rgba(10, 20, 14, 0.35),
+    inset 0 1px 0 rgba(255, 252, 244, 0.55);
+  transition: transform 160ms var(--vh-ease), filter 160ms var(--vh-ease);
+}
+
+.theme-verdant .vh-btn-secondary {
+  background: var(--vh-surface-soft);
+  color: var(--vh-ivory);
+  border: 1px solid var(--vh-border-sage);
+  box-shadow: inset 0 1px 0 rgba(246, 241, 231, 0.06);
+  transition:
+    transform 160ms var(--vh-ease),
+    border-color 160ms var(--vh-ease),
+    background-color 160ms var(--vh-ease);
+}
+
+.theme-verdant .vh-btn-water {
+  background: rgba(14, 30, 32, 0.92);
+  color: var(--vh-ivory);
+  border: 1px solid rgba(132, 199, 209, 0.5);
+  box-shadow:
+    0 12px 30px rgba(4, 12, 14, 0.45),
+    inset 0 1px 0 rgba(132, 199, 209, 0.16);
+  transition: transform 160ms var(--vh-ease), border-color 160ms var(--vh-ease);
+}
+
+@media (hover: hover) {
+  .theme-verdant .vh-btn-primary:hover {
+    filter: brightness(1.05);
+    transform: translateY(-1px);
+  }
+  .theme-verdant .vh-btn-secondary:hover {
+    background: rgba(29, 49, 39, 0.92);
+    border-color: rgba(230, 211, 167, 0.52);
+    transform: translateY(-1px);
+  }
+  .theme-verdant .vh-btn-water:hover {
+    border-color: rgba(132, 199, 209, 0.8);
+    transform: translateY(-1px);
+  }
+}
+
+.theme-verdant .vh-btn-primary:active,
+.theme-verdant .vh-btn-secondary:active,
+.theme-verdant .vh-btn-water:active {
+  transform: scale(0.985);
+}
+
+.theme-verdant .vh-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  height: 1.45rem;
+  padding: 0 0.4rem;
+  border-radius: 0.375rem;
+  background: rgba(8, 15, 11, 0.82);
+  border: 1px solid rgba(230, 211, 167, 0.32);
+  color: var(--vh-champagne);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  line-height: 1;
+}
+
+.theme-verdant .vh-focus:focus-visible,
+.theme-verdant button:focus-visible,
+.theme-verdant input:focus-visible,
+.theme-verdant [tabindex]:focus-visible {
+  outline: 2px solid var(--vh-champagne);
+  outline-offset: 2px;
+}
+
+@keyframes vhPanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.theme-verdant .vh-panel-in {
+  animation: vhPanelIn 280ms var(--vh-ease) forwards;
+}
+
+.theme-verdant.vh-reduced-motion *,
+.theme-verdant.vh-reduced-motion *::before,
+.theme-verdant.vh-reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  animation-delay: 0ms !important;
+  transition-duration: 0.01ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-verdant *,
+  .theme-verdant *::before,
+  .theme-verdant *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.theme-verdant input[type="range"].vh-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.theme-verdant input[type="range"].vh-range::-webkit-slider-runnable-track {
+  height: 2px;
+  background: rgba(230, 211, 167, 0.28);
+  border-radius: 9999px;
+}
+
+.theme-verdant input[type="range"].vh-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #e6d3a7;
+  border: 2px solid #101d16;
+  margin-top: -6px;
+}
+
+.theme-verdant input[type="range"].vh-range::-moz-range-track {
+  height: 2px;
+  background: rgba(230, 211, 167, 0.28);
+  border-radius: 9999px;
+}
+
+.theme-verdant input[type="range"].vh-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #e6d3a7;
+  border: 2px solid #101d16;
+}
+
+/* ==========================================================================
+   Level 1 Wardrobe Outfitting Console Utilities (zero backdrop-filter blur)
+   ========================================================================== */
+
+input[type="range"].ward-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  height: 18px;
+  cursor: pointer;
+}
+
+input[type="range"].ward-range::-webkit-slider-runnable-track {
+  height: 5px;
+  background: transparent;
+  border-radius: 9999px;
+}
+
+input[type="range"].ward-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #f0d698;
+  border: 2px solid #16182a;
+  box-shadow: 0 2px 6px rgba(5, 6, 16, 0.55);
+  margin-top: -4.5px;
+  transition: transform 140ms ease;
+}
+
+input[type="range"].ward-range:hover::-webkit-slider-thumb {
+  transform: scale(1.1);
+}
+
+input[type="range"].ward-range::-moz-range-track {
+  height: 5px;
+  background: transparent;
+  border-radius: 9999px;
+}
+
+input[type="range"].ward-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #f0d698;
+  border: 2px solid #16182a;
+  box-shadow: 0 2px 6px rgba(5, 6, 16, 0.55);
+}
+
+.ward-scroll-hide::-webkit-scrollbar {
+  display: none;
+}
+
+.ward-scroll-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.ward-scroll-thin::-webkit-scrollbar {
+  width: 5px;
+}
+
+.ward-scroll-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ward-scroll-thin::-webkit-scrollbar-thumb {
+  background: rgba(238, 240, 246, 0.16);
+  border-radius: 9999px;
+}
+
+.ward-scroll-thin::-webkit-scrollbar-thumb:hover {
+  background: rgba(240, 214, 152, 0.35);
+}

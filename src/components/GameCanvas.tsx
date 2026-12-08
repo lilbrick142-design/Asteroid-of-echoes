@@ -7,10 +7,13 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import {
   ActiveExperienceState,
+  AvatarGesture,
+  ContextualPromptInfo,
   GameStage,
   PerfMetrics,
   PlayerControls,
   SongItem,
+  WardrobePreviewAnim,
 } from '../types';
 import { SONGS_DATA, TOTAL_SONGS_COUNT } from '../data/songs';
 import { TextureGenerator } from './TextureGenerator';
@@ -34,6 +37,14 @@ import { createRockField } from '../level1/RockField';
 import { createLevel1Planets } from '../level1/PlanetShaders';
 import { createAlbumPresentation } from '../level1/AlbumPresentation';
 import { applyLightingArcToBaseline } from '../level1/LightingArc';
+import { createFootstepDustPool } from '../level1/FootstepDustPool';
+
+export interface ExperienceCameraStatus {
+  isFreeCamera: boolean;
+  angleLabel: string | null;
+  hasScriptedCamera: boolean;
+  hasMultipleCameraAngles: boolean;
+}
 
 export interface VerdantCanvasActions {
   interact: () => void;
@@ -48,6 +59,12 @@ export interface VerdantCanvasActions {
   syncMuteState: () => void;
   handleEscape: () => void;
   triggerExperienceInteract: () => boolean;
+  triggerExperienceSecondaryInteract: () => boolean;
+  cycleExperienceCamera: () => boolean;
+  toggleExperienceFreeCamera: () => boolean;
+  stepMemory: (dir: -1 | 1) => boolean;
+  collectNearestAlbum: () => boolean;
+  triggerAvatarGesture: (gesture: AvatarGesture, durationSec?: number) => void;
 }
 
 interface GameCanvasProps {
@@ -57,11 +74,19 @@ interface GameCanvasProps {
   isModalOpen: boolean;
   isPaused?: boolean;
   isWardrobeOpen?: boolean;
+  wardrobeYawRad?: number;
+  wardrobeZoom?: number;
+  wardrobeFocus?: 'full' | 'head' | 'boots';
+  wardrobePreviewAnim?: WardrobePreviewAnim;
+  onWardrobeYawDrag?: (deltaDeg: number) => void;
+  onWardrobeZoomDelta?: (delta: number) => void;
   enablePerfMetrics?: boolean;
   onCollectSong: (song: SongItem) => void;
   onCollectingSongChange?: (song: SongItem | null) => void;
   onAllCollectedSequenceDone: () => void;
   onPerfMetrics?: (metrics: PerfMetrics) => void;
+  onExperiencePromptChange?: (prompt: ContextualPromptInfo | null) => void;
+  onExperienceCameraChange?: (status: ExperienceCameraStatus) => void;
   playerControls: PlayerControls;
   onVerdantSnapshot?: (snapshot: VerdantHavenUiSnapshot) => void;
   verdantActionsRef?: React.MutableRefObject<VerdantCanvasActions | null>;
@@ -87,11 +112,19 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
   isModalOpen,
   isPaused = false,
   isWardrobeOpen = false,
+  wardrobeYawRad = 0,
+  wardrobeZoom = 1.0,
+  wardrobeFocus = 'full',
+  wardrobePreviewAnim = 'idle',
+  onWardrobeYawDrag,
+  onWardrobeZoomDelta,
   enablePerfMetrics = false,
   onCollectSong,
   onCollectingSongChange,
   onAllCollectedSequenceDone,
   onPerfMetrics,
+  onExperiencePromptChange,
+  onExperienceCameraChange,
   playerControls,
   onVerdantSnapshot,
   verdantActionsRef,
@@ -104,6 +137,10 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
   const isModalOpenRef = useRef<boolean>(isModalOpen);
   const isPausedRef = useRef<boolean>(isPaused);
   const isWardrobeOpenRef = useRef<boolean>(isWardrobeOpen);
+  const wardrobeYawRadRef = useRef<number>(wardrobeYawRad);
+  const wardrobeZoomRef = useRef<number>(wardrobeZoom);
+  const wardrobeFocusRef = useRef<'full' | 'head' | 'boots'>(wardrobeFocus);
+  const wardrobePreviewAnimRef = useRef<WardrobePreviewAnim>(wardrobePreviewAnim);
   const enablePerfMetricsRef = useRef<boolean>(enablePerfMetrics);
   const playerControlsRef = useRef<PlayerControls>(playerControls);
   const keysDownRef = useRef<Set<string>>(new Set());
@@ -113,12 +150,24 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
   const onAllCollectedRef = useRef(onAllCollectedSequenceDone);
   const onPerfMetricsRef = useRef(onPerfMetrics);
   const onVerdantSnapshotRef = useRef(onVerdantSnapshot);
+  const onWardrobeYawDragRef = useRef(onWardrobeYawDrag);
+  const onWardrobeZoomDeltaRef = useRef(onWardrobeZoomDelta);
+  const onExperiencePromptChangeRef = useRef(onExperiencePromptChange);
+  const onExperienceCameraChangeRef = useRef(onExperienceCameraChange);
 
   onCollectSongRef.current = onCollectSong;
   onCollectingSongChangeRef.current = onCollectingSongChange;
   onAllCollectedRef.current = onAllCollectedSequenceDone;
   onPerfMetricsRef.current = onPerfMetrics;
   onVerdantSnapshotRef.current = onVerdantSnapshot;
+  onWardrobeYawDragRef.current = onWardrobeYawDrag;
+  onWardrobeZoomDeltaRef.current = onWardrobeZoomDelta;
+  onExperiencePromptChangeRef.current = onExperiencePromptChange;
+  onExperienceCameraChangeRef.current = onExperienceCameraChange;
+  wardrobeYawRadRef.current = wardrobeYawRad;
+  wardrobeZoomRef.current = wardrobeZoom;
+  wardrobeFocusRef.current = wardrobeFocus;
+  wardrobePreviewAnimRef.current = wardrobePreviewAnim;
   enablePerfMetricsRef.current = enablePerfMetrics;
 
   useEffect(() => {
@@ -428,13 +477,16 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     );
     scene.add(orbitalHaloPoints);
 
-    // 12. Articulated Stylized Astronaut Avatar (live customization via avatarSettings)
-    const avatar = createPlayerAvatar(avatarSettings.getSnapshot());
+    // 12. Articulated Stylized Astronaut Avatar + Pooled Lunar Footstep Dust
+    const avatar = createPlayerAvatar(avatarSettings.getSnapshot(), isSoftwareGl);
     const playerGroup = avatar.group;
     playerGroup.rotation.order = 'YXZ';
     const unsubscribeAvatar = avatarSettings.subscribe(() => {
       avatar.applyAppearance(avatarSettings.getSnapshot());
     });
+
+    const footstepDust = createFootstepDustPool(48);
+    scene.add(footstepDust.points);
 
     const asteroid1Walkables: THREE.Object3D[] = [islandMesh, pathMesh];
     islandMesh.updateMatrixWorld(true);
@@ -448,6 +500,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     const playerVel = new THREE.Vector3();
     let playerTargetPos: THREE.Vector3 | null = null;
     let playerAngle = Math.PI; // Face toward destination Moon (-Z) initially
+    let prevPlayerAngle = playerAngle;
     playerGroup.position.copy(playerPosRef.current);
     playerGroup.rotation.y = playerAngle;
     scene.add(playerGroup);
@@ -509,6 +562,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     let wasInL1Zone = true;
     let wasUsingCamOverride = false;
     let wasWardrobeOpen = false;
+    let savedPreWardrobeOrbit: { yaw: number; pitch: number; distance: number } | null = null;
 
     // 16. Baseline Snapshot (driven dynamically by Level 1 LightingArc) & ExperienceSceneController
     const baseline: SceneBaselineState = {
@@ -708,6 +762,61 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       return playerPosRef.current.z > -17.4 && !mood.isOnHavenExterior && !mood.isInsideGreenhouse;
     };
 
+    let isWardrobeDragging = false;
+    let lastPromptSignature = '';
+    let lastCameraSignature = '';
+
+    const publishCameraStatus = () => {
+      if (!onExperienceCameraChangeRef.current) return;
+      const inExp =
+        activeExperienceRef.current.status !== 'idle' &&
+        activeExperienceRef.current.song !== null;
+      const isFreeCamera = inExp ? experienceController.isFreeCameraMode() : false;
+      const hasScriptedCamera = inExp ? experienceController.hasScriptedCamera() : false;
+      const hasMultipleCameraAngles = inExp
+        ? experienceController.hasMultipleCameraAngles()
+        : false;
+      const angleLabel = inExp ? experienceController.getCameraModeLabel() : null;
+      const sig = `${inExp}|${isFreeCamera}|${hasScriptedCamera}|${hasMultipleCameraAngles}|${angleLabel ?? ''}`;
+      if (sig !== lastCameraSignature) {
+        lastCameraSignature = sig;
+        onExperienceCameraChangeRef.current({
+          isFreeCamera,
+          angleLabel,
+          hasScriptedCamera,
+          hasMultipleCameraAngles,
+        });
+      }
+    };
+
+    const startAlbumCollection = (song: SongItem): boolean => {
+      if (!albums.tryStartCollection(song.id)) return false;
+      audioEngine.playCollectChime();
+      triggerHapticPulse(35);
+      avatar.triggerGesture('reach', 0.95);
+      onCollectingSongChangeRef.current?.(song);
+      return true;
+    };
+
+    const tryCollectNearestAlbum = (maxDist = 5.6): boolean => {
+      if (
+        gameStageRef.current !== 'LEVEL1_GAMEPLAY' ||
+        isPausedRef.current ||
+        isWardrobeOpenRef.current ||
+        isModalOpenRef.current ||
+        !computeIsInL1Zone() ||
+        !songExperienceManager.canCollectAlbum() ||
+        albums.getActiveCollectingSong()
+      ) {
+        return false;
+      }
+      const nearest = albums.getNearestUncollected(playerPosRef.current);
+      if (nearest && nearest.dist <= maxDist) {
+        return startAlbumCollection(nearest.song);
+      }
+      return false;
+    };
+
     if (verdantActionsRef) {
       verdantActionsRef.current = {
         interact: () => verdantManager.handleInteract(playerPosRef.current),
@@ -721,7 +830,35 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
           verdantManager.guideToPathwayStart(playerPosRef.current, asteroid1Walkables),
         syncMuteState: () => verdantManager.syncMuteState(),
         handleEscape: () => verdantManager.handleEscape(),
-        triggerExperienceInteract: () => experienceController.handleInteract(handles),
+        triggerExperienceInteract: () => {
+          const handled = experienceController.handleInteract(handles);
+          if (handled) avatar.triggerGesture('inspect', 0.85);
+          return handled;
+        },
+        triggerExperienceSecondaryInteract: () => {
+          const handled = experienceController.handleSecondaryInteract(handles);
+          if (handled) avatar.triggerGesture('observe', 1.15);
+          return handled;
+        },
+        cycleExperienceCamera: () => {
+          const handled = experienceController.cycleCameraAngle(handles);
+          if (handled) publishCameraStatus();
+          return handled;
+        },
+        toggleExperienceFreeCamera: () => {
+          if (!experienceController.hasScriptedCamera()) return false;
+          const nextFree = experienceController.toggleFreeCamera(handles);
+          if (nextFree) {
+            cameraRig.syncFromCamera(playerPosRef.current, camera);
+          }
+          publishCameraStatus();
+          return true;
+        },
+        stepMemory: (dir: -1 | 1) => experienceController.stepMemory(dir, handles),
+        collectNearestAlbum: () => tryCollectNearestAlbum(5.6),
+        triggerAvatarGesture: (gesture: AvatarGesture, durationSec?: number) => {
+          avatar.triggerGesture(gesture, durationSec);
+        },
         skipToLevel2: () => {
           completionTriggered = true;
           completionOverlayShown = true;
@@ -737,6 +874,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
           inspectYaw = 0;
           inspectPitch = 0;
           playerAngle = Math.PI;
+          prevPlayerAngle = playerAngle;
           verdantManager.skipToVerdantHaven(playerPosRef.current);
           playerGroup.visible = true;
           playerGroup.position.copy(playerPosRef.current);
@@ -772,7 +910,12 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     };
 
     const handleWheel = (e: WheelEvent) => {
-      if (isModalOpenRef.current || isPausedRef.current || isWardrobeOpenRef.current) return;
+      if (isWardrobeOpenRef.current) {
+        e.preventDefault();
+        onWardrobeZoomDeltaRef.current?.(-e.deltaY * 0.0012);
+        return;
+      }
+      if (isModalOpenRef.current || isPausedRef.current) return;
       const stage = gameStageRef.current;
       if (stage !== 'LEVEL1_GAMEPLAY' && stage !== 'LEVEL1_BRIEF') return;
       if (!computeIsInL1Zone()) return;
@@ -781,7 +924,14 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     };
 
     const handlePointerDown = (e: PointerEvent) => {
-      if (isModalOpenRef.current || isPausedRef.current || isWardrobeOpenRef.current) return;
+      if (isWardrobeOpenRef.current) {
+        if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2) return;
+        isWardrobeDragging = true;
+        lastPointerX = e.clientX;
+        lastPointerY = e.clientY;
+        return;
+      }
+      if (isModalOpenRef.current || isPausedRef.current) return;
       // Allow left (0) and right (2) mouse button drag for camera rotation
       if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2) return;
       isPointerDown = true;
@@ -813,7 +963,17 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     };
 
     const handlePointerMove = (e: PointerEvent) => {
-      if (isModalOpenRef.current || isPausedRef.current || isWardrobeOpenRef.current) return;
+      if (isWardrobeOpenRef.current) {
+        if (!isWardrobeDragging) return;
+        const dx = e.clientX - lastPointerX;
+        lastPointerX = e.clientX;
+        lastPointerY = e.clientY;
+        if (dx !== 0) {
+          onWardrobeYawDragRef.current?.(-dx * 0.45);
+        }
+        return;
+      }
+      if (isModalOpenRef.current || isPausedRef.current) return;
       const stage = gameStageRef.current;
 
       // Pointer Lock look (Level 2 first-person OR optional Level 1 lock)
@@ -860,6 +1020,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     };
 
     const handlePointerUp = () => {
+      isWardrobeDragging = false;
       if (isPointerDown) {
         lastClickDragDist = activePointerButton === 0 ? dragAccumDist : 999;
       }
@@ -890,8 +1051,9 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       _mouseVec.y = -(event.clientY / window.innerHeight) * 2 + 1;
       _raycaster.setFromCamera(_mouseVec, camera);
 
-      // Give active 3D experience first click priority (memory frames or exiting close-up)
+      // Give active 3D experience first click priority (memory frames, astrolabe, roses, etc.)
       if (experienceController.handlePointerClick(_raycaster, handles)) {
+        avatar.triggerGesture('inspect', 0.8);
         return;
       }
 
@@ -948,6 +1110,35 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         }
       }
 
+      // Skip active 1.38s album collection flight after 0.35s minimum hold
+      if (!e.repeat && (e.key === ' ' || e.key === 'Enter') && albums.getActiveCollectingSong()) {
+        const skipped = albums.skipActiveCollection(false);
+        if (skipped) {
+          e.preventDefault();
+          onCollectingSongChangeRef.current?.(null);
+          onCollectSongRef.current(skipped);
+          return;
+        }
+      }
+
+      // Step memory gallery frames with A/D or Left/Right while inspecting a photo
+      if (
+        !e.repeat &&
+        activeExperienceRef.current.selectedMemory &&
+        activeExperienceRef.current.song?.experienceType === 'MEMORY_GALLERY'
+      ) {
+        if (lower === 'a' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          experienceController.stepMemory(-1, handles);
+          return;
+        }
+        if (lower === 'd' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          experienceController.stepMemory(1, handles);
+          return;
+        }
+      }
+
       const moveKey = normalizeMoveKey(e);
       if (moveKey) {
         if (e.key.startsWith('Arrow')) e.preventDefault();
@@ -961,9 +1152,22 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
           verdantManager.toggleJournal();
         }
       } else if (lower === 'f' && !e.repeat) {
+        if (
+          activeExperienceRef.current.status !== 'idle' &&
+          experienceController.handleSecondaryInteract(handles)
+        ) {
+          avatar.triggerGesture('observe', 1.15);
+          return;
+        }
         verdantManager.handleSecondaryInteract();
       } else if (lower === 'e') {
-        if (experienceController.handleInteract(handles)) return;
+        if (!e.repeat && experienceController.handleInteract(handles)) {
+          avatar.triggerGesture('inspect', 0.85);
+          return;
+        }
+        if (!e.repeat && computeIsInL1Zone() && tryCollectNearestAlbum(5.6)) {
+          return;
+        }
         if (verdantManager.canPourWaterNow() || verdantManager.hasWallTendTarget()) {
           verdantManager.setPourHeld(true);
           if (!e.repeat) {
@@ -971,6 +1175,18 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
           }
         } else if (!e.repeat) {
           verdantManager.handleInteract(playerPosRef.current);
+        }
+      } else if (lower === 'c' && !e.repeat && activeExperienceRef.current.status !== 'idle') {
+        if (experienceController.cycleCameraAngle(handles)) {
+          publishCameraStatus();
+        }
+      } else if (lower === 'v' && !e.repeat && activeExperienceRef.current.status !== 'idle') {
+        if (experienceController.hasScriptedCamera()) {
+          const nextFree = experienceController.toggleFreeCamera(handles);
+          if (nextFree) {
+            cameraRig.syncFromCamera(playerPosRef.current, camera);
+          }
+          publishCameraStatus();
         }
       } else if (lower === 'r' && !e.repeat && computeIsInL1Zone()) {
         cameraRig.reset(playerPosRef.current);
@@ -1173,11 +1389,12 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
 
       const collectedRatio = collected.length / TOTAL_SONGS_COUNT;
 
-      // Background cosmic drift, hero planets, terrain glow, floating rocks & celestial system
+      // Background cosmic drift, hero planets, proximity terrain glow, floating rocks & celestial system
       skyMesh.rotation.y = simElapsed * 0.0028;
       planets.update(simDelta, simElapsed);
-      terrain.update(simElapsed, collectedRatio);
-      rockField.update(simDelta, simElapsed);
+      terrain.update(simElapsed, collectedRatio, playerPosRef.current);
+      rockField.update(simDelta, simElapsed, playerPosRef.current);
+      footstepDust.update(simDelta);
       orbitalHaloPoints.rotation.y = simElapsed * 0.032;
       celestialSystem.update(simDelta, simElapsed);
 
@@ -1258,37 +1475,105 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         }
       }
 
-      // Smoothly update player astronaut avatar animation (idle breathing even in wardrobe view!)
+      // Smoothly update player astronaut avatar animation, angular turn bank, head gaze & lunar footsteps
       const currentSpeed = Math.hypot(playerVel.x, playerVel.z);
       const moveSpeedNorm = paused && !wardrobe ? 0 : Math.min(1, currentSpeed / 9.2);
-      avatar.update(
+      let angleDelta = playerAngle - prevPlayerAngle;
+      while (angleDelta < -Math.PI) angleDelta += Math.PI * 2;
+      while (angleDelta > Math.PI) angleDelta -= Math.PI * 2;
+      const angularVelY =
+        wardrobe || paused || simDelta <= 0.0005 ? 0 : angleDelta / simDelta;
+      prevPlayerAngle = playerAngle;
+
+      // Subtle head gaze toward nearest uncollected album (< 8.5 m) or song focal sky
+      if (!wardrobe && !paused && isInL1Zone && stage === 'LEVEL1_GAMEPLAY') {
+        const expActive = activeExp.status !== 'idle' && activeExp.song !== null;
+        if (!expActive) {
+          const nearAlb = albums.getNearestUncollected(playerPosRef.current);
+          if (nearAlb && nearAlb.dist < 8.5 && nearAlb.dist > 0.35) {
+            const toYaw = Math.atan2(
+              nearAlb.pos.x - playerPosRef.current.x,
+              nearAlb.pos.z - playerPosRef.current.z
+            );
+            let relYaw = toYaw - playerAngle;
+            while (relYaw < -Math.PI) relYaw += Math.PI * 2;
+            while (relYaw > Math.PI) relYaw -= Math.PI * 2;
+            avatar.setLookOffset(relYaw * 0.65, 0.09);
+          } else {
+            avatar.setLookOffset(0, 0);
+          }
+        } else {
+          avatar.setLookOffset(0, 0.14);
+        }
+      } else {
+        avatar.setLookOffset(0, 0);
+      }
+
+      avatar.setPreviewAnimation(wardrobe && isInL1Zone ? wardrobePreviewAnimRef.current : null);
+      const stepEvent = avatar.update(
         wardrobe ? delta : simDelta,
         wardrobe ? uiElapsed : simElapsed,
         wardrobe ? 0 : moveSpeedNorm,
+        angularVelY,
         collectedRatio
       );
+      if (stepEvent !== 0 && isInL1Zone && !wardrobe && !paused && moveSpeedNorm > 0.08) {
+        const rightX = Math.cos(playerAngle);
+        const rightZ = -Math.sin(playerAngle);
+        const footX = playerPosRef.current.x + rightX * (stepEvent * 0.14);
+        const footZ = playerPosRef.current.z + rightZ * (stepEvent * 0.14);
+        const spdSafe = Math.max(0.1, currentSpeed);
+        footstepDust.spawnPuff(
+          footX,
+          playerPosRef.current.y,
+          footZ,
+          playerVel.x / spdSafe,
+          playerVel.z / spdSafe
+        );
+        audioEngine.playLunarFootstep(stepEvent);
+      }
 
       // Camera Choreography
       const camOverride = experienceController.getCameraOverride(handles);
       const hasCamOverride = Boolean(camOverride);
 
       if (wasUsingCamOverride && !hasCamOverride && isInL1Zone) {
-        cameraRig.syncFromCamera(playerPosRef.current);
+        cameraRig.syncFromCamera(playerPosRef.current, camera);
       }
       if (!wasInL1Zone && isInL1Zone) {
-        cameraRig.syncFromCamera(playerPosRef.current);
+        cameraRig.syncFromCamera(playerPosRef.current, camera);
+      }
+      if (!wasWardrobeOpen && wardrobe && isInL1Zone) {
+        savedPreWardrobeOrbit = cameraRig.getOrbitState();
       }
       if (wasWardrobeOpen && !wardrobe && isInL1Zone) {
-        cameraRig.syncFromCamera(playerPosRef.current);
+        if (savedPreWardrobeOrbit) {
+          cameraRig.restoreOrbitState(savedPreWardrobeOrbit, playerPosRef.current);
+          savedPreWardrobeOrbit = null;
+        } else {
+          cameraRig.syncFromCamera(playerPosRef.current, camera);
+        }
       }
+      avatar.setWardrobeMode(wardrobe && isInL1Zone);
       wasUsingCamOverride = hasCamOverride;
       wasInL1Zone = isInL1Zone;
       wasWardrobeOpen = wardrobe;
 
       if (isVerdantFirstPerson) {
         // VerdantHavenManager manages Level 2 first-person eye camera & airlock glide
-      } else if (wardrobe) {
-        cameraRig.updateWardrobeView(camera, playerPosRef.current, playerAngle, delta, uiElapsed);
+      } else if (wardrobe && isInL1Zone) {
+        const focusKey = wardrobeFocusRef.current;
+        const focusY = focusKey === 'head' ? 1.44 : focusKey === 'boots' ? 0.38 : 0.98;
+        cameraRig.updateWardrobeView(
+          camera,
+          playerPosRef.current,
+          playerAngle,
+          delta,
+          uiElapsed,
+          wardrobeYawRadRef.current,
+          wardrobeZoomRef.current,
+          focusY
+        );
       } else if (stage === 'TITLE') {
         cameraRig.updateTitleVista(
           camera,
@@ -1341,13 +1626,17 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         } else if (isInL1Zone) {
           inspectYaw = THREE.MathUtils.damp(inspectYaw, 0, 8, simDelta);
           inspectPitch = THREE.MathUtils.damp(inspectPitch, 0, 8, simDelta);
+          const collectFocus = albums.getCollectingCameraFocus();
           cameraRig.updateOrbit(
             camera,
             playerPosRef.current,
             simDelta > 0 ? simDelta : 0.001,
             sampleAsteroid1GroundY,
             asteroid1Walkables,
-            terrain.obstacleSpheres
+            terrain.obstacleSpheres,
+            collectFocus ? collectFocus.weight * 0.35 : 0,
+            undefined,
+            collectFocus ? collectFocus.lookAt : undefined
           );
         } else {
           // Legacy Level 2 exterior orbit camera unchanged
@@ -1529,11 +1818,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       ) {
         const nearest = albums.getNearestUncollected(playerPosRef.current);
         if (nearest && nearest.dist < 2.85) {
-          if (albums.tryStartCollection(nearest.song.id)) {
-            audioEngine.playCollectChime();
-            triggerHapticPulse(35);
-            onCollectingSongChangeRef.current?.(nearest.song);
-          }
+          startAlbumCollection(nearest.song);
         }
       }
 
@@ -1548,6 +1833,47 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         onCollectSongRef.current(song);
       });
 
+      // Throttled contextual prompt & camera status publication (zero per-frame React re-renders)
+      publishCameraStatus();
+      if (onExperiencePromptChangeRef.current) {
+        let nextPrompt: ContextualPromptInfo | null = null;
+        if (
+          stage === 'LEVEL1_GAMEPLAY' &&
+          !paused &&
+          !wardrobe &&
+          !isModalOpenRef.current &&
+          isInL1Zone
+        ) {
+          if (!noActiveExp && activeExp.status !== 'exiting') {
+            const expPrompt = experienceController.getContextualPrompt(handles);
+            if (expPrompt) {
+              nextPrompt = {
+                ...expPrompt,
+                actionId: 'experience_primary',
+              };
+            }
+          } else if (canCollect && !albums.getActiveCollectingSong()) {
+            const nearAlb = albums.getNearestUncollected(playerPosRef.current);
+            if (nearAlb && nearAlb.dist <= 5.5) {
+              nextPrompt = {
+                objectName: `${nearAlb.song.artist} · Echo 0${nearAlb.song.id}`,
+                label: `Recover ${nearAlb.song.title}`,
+                keyHint: 'E',
+                interactionType: 'tap',
+                actionId: 'collect_album',
+              };
+            }
+          }
+        }
+        const sig = nextPrompt
+          ? `${nextPrompt.actionId}|${nextPrompt.objectName ?? ''}|${nextPrompt.label}|${nextPrompt.keyHint ?? ''}|${nextPrompt.secondaryLabel ?? ''}|${nextPrompt.cameraModeLabel ?? ''}`
+          : 'NONE';
+        if (sig !== lastPromptSignature) {
+          lastPromptSignature = sig;
+          onExperiencePromptChangeRef.current(nextPrompt);
+        }
+      }
+
       // Level 1 Completion Sequence (all 7 recovered AND no song experience active)
       if (
         collected.length === TOTAL_SONGS_COUNT &&
@@ -1559,6 +1885,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
           albumOrbitElapsed = 0;
           albumDissolveInitialized = false;
           albumDissolveDone = false;
+          avatar.triggerGesture('celebrate', 2.2);
           audioEngine.playBridgeRisingSound();
           verdantManager.unlockFromAlbumCompletion();
 
@@ -1734,26 +2061,27 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
           const arcAlpha = 1 - Math.exp(-2.6 * delta);
           fog.color.lerp(baseline.fogColor, arcAlpha);
           fog.density = THREE.MathUtils.damp(fog.density, baseline.fogDensity, 2.6, delta);
+          const wardrobeLift = wardrobe && isInL1Zone ? 1 : 0;
           ambientLight.color.lerp(baseline.ambientColor, arcAlpha);
           ambientLight.intensity = THREE.MathUtils.damp(
             ambientLight.intensity,
-            baseline.ambientIntensity,
-            2.6,
+            baseline.ambientIntensity + wardrobeLift * 0.38,
+            wardrobeLift ? 5.5 : 2.6,
             delta
           );
           hemiLight.color.lerp(baseline.hemiSkyColor, arcAlpha);
           hemiLight.groundColor.lerp(baseline.hemiGroundColor, arcAlpha);
           hemiLight.intensity = THREE.MathUtils.damp(
             hemiLight.intensity,
-            baseline.hemiIntensity,
-            2.6,
+            baseline.hemiIntensity + wardrobeLift * 0.42,
+            wardrobeLift ? 5.5 : 2.6,
             delta
           );
           sunLight.color.lerp(baseline.sunColor, arcAlpha);
           sunLight.intensity = THREE.MathUtils.damp(
             sunLight.intensity,
-            baseline.sunIntensity,
-            2.6,
+            baseline.sunIntensity + wardrobeLift * 0.25,
+            wardrobeLift ? 5.5 : 2.6,
             delta
           );
           cyanPointLight.color.lerp(baseline.cyanLightColor, arcAlpha);
@@ -1874,6 +2202,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       celestialSystem.dispose();
       albums.dispose();
       avatar.dispose();
+      footstepDust.dispose();
       rockField.dispose();
       terrain.dispose();
       planets.dispose();

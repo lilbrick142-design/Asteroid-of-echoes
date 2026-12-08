@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { SongItem } from '../types';
-import { ExperienceFrameState, ExperienceSceneHandles, ISongExperience } from './types';
+import {
+  ExperienceFrameState,
+  ExperiencePromptInfo,
+  ExperienceSceneHandles,
+  ISongExperience,
+} from './types';
 import { assetManager } from '../services/assetManager';
 import { qualitySettings } from '../services/qualitySettings';
 import { audioEngine } from '../services/audioEngine';
@@ -16,6 +21,11 @@ import {
   disposeRoseSharedResources,
   RoseSharedResources,
 } from './utils/proceduralShapes';
+import {
+  CelestialWindField,
+  deterministicUnitHash,
+  WindSample,
+} from './CelestialWindField';
 
 // Pre-allocated math helpers for zero-GC update loop
 const _tmpMatrix = new THREE.Matrix4();
@@ -23,19 +33,30 @@ const _tmpPos = new THREE.Vector3();
 const _tmpQuat = new THREE.Quaternion();
 const _tmpEuler = new THREE.Euler();
 const _tmpScale = new THREE.Vector3();
+const _wind: WindSample = { x: 0, y: 0, z: 0, gust: 0 };
 
-const _warmFog = new THREE.Color(0x140822);
-const _warmSun = new THREE.Color(0xffd7a8);
-const _warmAmbient = new THREE.Color(0x3a1c36);
-const _warmHemiSky = new THREE.Color(0xf4a8bc);
-const _warmHemiGround = new THREE.Color(0x201022);
-const _warmCyan = new THREE.Color(0x8ecae6);
-const _warmPink = new THREE.Color(0xf2a65a);
-const _gardenIsland = new THREE.Color(0x3f243a);
-const _gardenEmissive = new THREE.Color(0x1f0b1c);
-const _gardenPath = new THREE.Color(0xc9426a);
+// Refined celestial midnight-indigo + soft rose-gold twilight palette
+// (preserves Asteroid of Echoes cosmic identity instead of washing everything pink)
+const _warmFog = new THREE.Color(0x110c24);
+const _warmSun = new THREE.Color(0xffe0be);
+const _warmAmbient = new THREE.Color(0x281e3b);
+const _warmHemiSky = new THREE.Color(0xdcc2e0);
+const _warmHemiGround = new THREE.Color(0x181326);
+const _warmCyan = new THREE.Color(0x9bd0ea);
+const _warmPink = new THREE.Color(0xe6b58f);
+const _gardenIsland = new THREE.Color(0x2e2540);
+const _gardenEmissive = new THREE.Color(0x130e21);
+const _gardenPath = new THREE.Color(0xa65874);
 const _camGoalPos = new THREE.Vector3();
 const _camGoalLook = new THREE.Vector3();
+
+const _groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const _clickHit = new THREE.Vector3();
+const CAMERA_ANGLE_LABELS = ['Free Walk', 'Garden Drift', 'Low Blossom', 'Canopy Overview'] as const;
+
+const PETAL_BOUNDS_R = 26.5;
+const PETAL_MAX_Y = 17.5;
+const PETAL_MIN_Y = 0.22;
 
 interface GroundRoseEntry {
   rig: AnimatedRoseRig | null;
@@ -49,9 +70,34 @@ interface GroundRoseEntry {
   delay: number;
   bloomDuration: number;
   swayPhase: number;
+  stiffness: number;
   tiltX: number;
   tiltZ: number;
+  headLagX: number;
+  headLagZ: number;
   chimePlayed: boolean;
+  bloomBonus: number;
+  currentBloom: number;
+  rippleEnergy: number;
+  rippleVel: number;
+  isRare: boolean;
+  haloSprite: THREE.Sprite | null;
+}
+
+interface BurstParticle {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  life: number;
+  maxLife: number;
+  isSpiral: boolean;
+  originX: number;
+  originZ: number;
+  angle: number;
+  radius: number;
 }
 
 interface FloatingIslandEntry {
@@ -79,32 +125,80 @@ interface PetalParticle {
   x: number;
   y: number;
   z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  rotX: number;
+  rotY: number;
+  rotZ: number;
+  angVelX: number;
+  angVelY: number;
+  angVelZ: number;
+  baseSpinX: number;
+  baseSpinY: number;
+  baseSpinZ: number;
   fallSpeed: number;
-  spiralRadius: number;
-  spiralSpeed: number;
+  driftBiasX: number;
+  driftBiasZ: number;
+  flutterFreq: number;
+  flutterAmp: number;
+  drag: number;
   phase: number;
-  rotSpeedX: number;
-  rotSpeedY: number;
-  rotSpeedZ: number;
   scaleX: number;
   scaleY: number;
+  age: number;
+  maxAge: number;
+  cycle: number;
+}
+
+interface PollenMote {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  riseSpeed: number;
+  phase: number;
+  maxY: number;
+  baseR: number;
+  baseG: number;
+  baseB: number;
+  cycle: number;
 }
 
 interface WishingComet {
   headGroup: THREE.Group;
+  haloMat: THREE.MeshBasicMaterial;
+  coreMat: THREE.MeshBasicMaterial;
   trailMesh: THREE.Points;
+  trailMat: THREE.PointsMaterial;
   trailPositions: Float32Array;
   startPos: THREE.Vector3;
   endPos: THREE.Vector3;
   cycleOffset: number;
   cycleDuration: number;
   arcHeight: number;
+  phase: number;
 }
 
+function easeInOutSine(t: number): number {
+  return -(Math.cos(Math.PI * t) - 1) * 0.5;
+}
+
+/**
+ * Song 1 — "My Love Mine All Mine" (Mitski): Celestial Rose Garden.
+ *
+ * Driven by a single coherent, deterministic, velocity-integrated CelestialWindField.
+ * Zero Math.random() in the per-frame update loop, zero abrupt recycling pops,
+ * zero high-frequency trail jitter, frame-rate independent (30/60/120 FPS),
+ * and seamless pause/resume continuity.
+ */
 export class CelestialGardenExperience implements ISongExperience {
   public readonly song: SongItem;
   public readonly rootGroup = new THREE.Group();
 
+  private readonly wind = new CelestialWindField();
   private roseResources: RoseSharedResources | null = null;
   private sharedDriftPetalGeo: THREE.BufferGeometry | null = null;
   private glowSpriteTex: THREE.Texture | null = null;
@@ -129,9 +223,27 @@ export class CelestialGardenExperience implements ISongExperience {
 
   private petalInstanced: THREE.InstancedMesh | null = null;
   private petalsData: PetalParticle[] = [];
+
   private pollenPoints: THREE.Points | null = null;
-  private pollenBasePos: Float32Array | null = null;
+  private pollenPosArr: Float32Array | null = null;
+  private pollenColArr: Float32Array | null = null;
+  private pollenData: PollenMote[] = [];
+
   private comets: WishingComet[] = [];
+
+  // Pooled burst & rare constellation spiral particles (zero per-frame GC)
+  private burstPoints: THREE.Points | null = null;
+  private burstPosArr: Float32Array | null = null;
+  private burstColArr: Float32Array | null = null;
+  private burstPool: BurstParticle[] = [];
+  private burstCursor = 0;
+
+  private cameraAngleIndex = 0;
+  private nearestRoseIdx = -1;
+  private nearestRoseDist = Infinity;
+
+  // Reusable LOD scoring buffer (zero per-eval garbage)
+  private lodScoreBuf: { idx: number; score: number }[] = [];
 
   constructor(song: SongItem) {
     this.song = song;
@@ -139,23 +251,32 @@ export class CelestialGardenExperience implements ISongExperience {
   }
 
   public enter(handles: ExperienceSceneHandles): void {
+    this.isDisposed = false;
+    this.wind.reset();
+    this.cameraAngleIndex = 0;
+    this.nearestRoseIdx = -1;
+    this.nearestRoseDist = Infinity;
+    this.lodEvalTimer = 0;
+
     this.roseResources = createRoseSharedResources();
-    this.sharedDriftPetalGeo = createSculptedPetalGeometry(0.28, 0.34, 0.11, 0.08);
+    // Delicate spooned curved rose petal with soft throat-to-edge vertex shading
+    this.sharedDriftPetalGeo = createSculptedPetalGeometry(0.24, 0.31, 0.095, 0.065);
+    this.sharedDriftPetalGeo.translate(0, -0.155, 0); // center pivot so 3-axis tumble feels balanced
     this.glowSpriteTex = createSoftGlowTexture(96);
 
     const preset = qualitySettings.getPreset();
     const density = preset.particleDensity;
     const fullRigBudget = Math.max(4, Math.min(16, preset.fullRoseCount));
 
-    // Shared simplified rose geometry for instanced far/sky LOD (cuts ~1,800 meshes -> 3 draw calls!)
+    // Shared simplified rose geometry for instanced far/sky LOD
     this.simplifiedRoseGeo = createSimplifiedRoseGeometry();
-    this.simplifiedStemGeo = new THREE.CylinderGeometry(0.025, 0.032, 1.0, 5);
+    this.simplifiedStemGeo = new THREE.CylinderGeometry(0.024, 0.031, 1.0, 5);
     this.simplifiedStemGeo.translate(0, 0.5, 0);
 
     const varietyPalette = [
-      new THREE.Color(0xd94e75),
-      new THREE.Color(0xf4a6b8),
-      new THREE.Color(0xf2c29b),
+      new THREE.Color(0xc95273),
+      new THREE.Color(0xeec0cd),
+      new THREE.Color(0xf0d2b6),
     ];
 
     // 1. Staggered Organic Rose Garden with Dynamic Distance LOD
@@ -163,7 +284,6 @@ export class CelestialGardenExperience implements ISongExperience {
       (Number(this.song.experienceParams.groundFlowersCount) || 44) * Math.max(0.7, density)
     );
 
-    // Pre-allocate full AnimatedRoseRig pool sized to preset.fullRoseCount (4/8/12/16)
     for (let p = 0; p < fullRigBudget; p++) {
       const rig = createAnimatedRoseRig(this.roseResources, p % 3, 0.92, p * 1.37);
       rig.root.visible = false;
@@ -173,13 +293,13 @@ export class CelestialGardenExperience implements ISongExperience {
 
     const farRoseMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      emissive: 0x5c1a32,
-      emissiveIntensity: 0.28,
-      roughness: 0.44,
-      metalness: 0.05,
+      emissive: 0x3b1829,
+      emissiveIntensity: 0.2,
+      roughness: 0.48,
+      metalness: 0.04,
     });
     const farStemMat = new THREE.MeshStandardMaterial({
-      color: 0x3b6e52,
+      color: 0x38664d,
       roughness: 0.78,
     });
     this.farGroundRoseHeads = new THREE.InstancedMesh(this.simplifiedRoseGeo, farRoseMat, groundCount);
@@ -188,18 +308,52 @@ export class CelestialGardenExperience implements ISongExperience {
     this.farGroundRoseStems.frustumCulled = false;
     this.rootGroup.add(this.farGroundRoseHeads, this.farGroundRoseStems);
 
+    const rareIndices = new Set<number>([
+      Math.min(2, groundCount - 1),
+      Math.min(7, groundCount - 1),
+      Math.min(13, groundCount - 1),
+    ]);
+    const rareColor = new THREE.Color(0xf8dfa8);
+
+    this.lodScoreBuf = [];
     for (let i = 0; i < groundCount; i++) {
-      const spiralAngle = i * 2.39996 + (Math.random() - 0.5) * 0.35;
+      const h1 = deterministicUnitHash(i, 1.13);
+      const h2 = deterministicUnitHash(i, 2.71);
+      const h3 = deterministicUnitHash(i, 4.19);
+      const h4 = deterministicUnitHash(i, 6.07);
+
+      const spiralAngle = i * 2.39996 + (h1 - 0.5) * 0.34;
       const radius = 2.8 + Math.sqrt((i + 0.5) / groundCount) * 14.2;
       const x = Math.cos(spiralAngle) * radius;
       const z = Math.sin(spiralAngle) * radius;
       const baseY = evaluateIslandSurfaceY(x, z);
 
-      const variety = i % 3;
-      const stemHeight = 0.72 + (i % 5) * 0.12 + Math.random() * 0.18;
-      this.farGroundRoseHeads.setColorAt(i, varietyPalette[variety]);
+      const isRare = rareIndices.has(i);
+      const variety = isRare ? 2 : i % 3;
+      const stemHeight = (isRare ? 1.08 : 0.72 + (i % 5) * 0.12) + h2 * 0.18;
+      this.farGroundRoseHeads.setColorAt(i, isRare ? rareColor : varietyPalette[variety]);
 
-      const delay = 0.25 + (radius / 17) * 9.0 + Math.random() * 4.5;
+      let haloSprite: THREE.Sprite | null = null;
+      if (isRare) {
+        haloSprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: this.glowSpriteTex,
+            color: i % 2 === 0 ? 0xfbe5b2 : 0xdfd0f8,
+            transparent: true,
+            opacity: 0,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          })
+        );
+        haloSprite.position.set(x, baseY + stemHeight + 0.25, z);
+        haloSprite.scale.setScalar(1.3);
+        this.rootGroup.add(haloSprite);
+      }
+
+      const delay = isRare
+        ? 0.4 + (i % 3) * 0.8
+        : 0.25 + (radius / 17) * 9.0 + h3 * 4.2;
+
       this.groundRoses.push({
         rig: null,
         rigPoolIdx: -1,
@@ -208,59 +362,109 @@ export class CelestialGardenExperience implements ISongExperience {
         x,
         z,
         baseY,
-        targetScale: 0.78 + Math.random() * 0.52,
+        targetScale: isRare ? 1.22 : 0.78 + h4 * 0.5,
         delay,
-        bloomDuration: 3.6 + Math.random() * 2.2,
-        swayPhase: Math.random() * Math.PI * 2,
+        bloomDuration: isRare ? 3.2 : 3.6 + h2 * 2.1,
+        swayPhase: h1 * Math.PI * 2,
+        stiffness: 2.2 + h3 * 1.4,
         tiltX: 0,
         tiltZ: 0,
+        headLagX: 0,
+        headLagZ: 0,
         chimePlayed: false,
+        bloomBonus: 0,
+        currentBloom: 0,
+        rippleEnergy: 0,
+        rippleVel: 0,
+        isRare,
+        haloSprite,
       });
+      this.lodScoreBuf.push({ idx: i, score: 0 });
     }
     if (this.farGroundRoseHeads.instanceColor) {
       this.farGroundRoseHeads.instanceColor.needsUpdate = true;
     }
 
+    // Pooled radial petal burst & rare constellation spiral points (120 vertices, 1 draw call)
+    const burstCount = 120;
+    this.burstPosArr = new Float32Array(burstCount * 3);
+    this.burstColArr = new Float32Array(burstCount * 3);
+    this.burstPool = [];
+    for (let i = 0; i < burstCount; i++) {
+      this.burstPosArr[i * 3 + 1] = -999;
+      this.burstPool.push({
+        x: 0,
+        y: -999,
+        z: 0,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        life: 0,
+        maxLife: 1,
+        isSpiral: false,
+        originX: 0,
+        originZ: 0,
+        angle: 0,
+        radius: 0,
+      });
+    }
+    const burstGeo = new THREE.BufferGeometry();
+    burstGeo.setAttribute('position', new THREE.BufferAttribute(this.burstPosArr, 3));
+    burstGeo.setAttribute('color', new THREE.BufferAttribute(this.burstColArr, 3));
+    this.burstPoints = new THREE.Points(
+      burstGeo,
+      new THREE.PointsMaterial({
+        size: 0.36,
+        map: this.glowSpriteTex,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.86,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    this.burstPoints.frustumCulled = false;
+    this.rootGroup.add(this.burstPoints);
+
     // Single shared warm PointLight illuminating the newest blooming rose
-    this.bloomGlowLight = new THREE.PointLight(0xffd7b5, 0, 9.5, 1.8);
+    this.bloomGlowLight = new THREE.PointLight(0xffe0c4, 0, 9.5, 1.8);
     this.bloomGlowLight.position.set(0, 1.8, 0);
     this.rootGroup.add(this.bloomGlowLight);
 
-    // Seed initial LOD assignment right around spawn/player
     this.reassignRoseLod(handles.playerPosRef.current.x, handles.playerPosRef.current.z, true);
 
     // 2. Small Glowing Celestial Ground Blossoms (InstancedMesh)
-    const glowBlossomCount = Math.round(75 * density);
-    const starFlowerGeo = new THREE.OctahedronGeometry(0.14, 1);
-    starFlowerGeo.scale(1.2, 0.6, 1.2);
+    const glowBlossomCount = Math.round(70 * density);
+    const starFlowerGeo = new THREE.OctahedronGeometry(0.13, 1);
+    starFlowerGeo.scale(1.2, 0.56, 1.2);
     const starFlowerMat = new THREE.MeshStandardMaterial({
-      color: 0xffe5ec,
-      emissive: 0xe08ea4,
-      emissiveIntensity: 0.48,
-      roughness: 0.36,
+      color: 0xf7eef2,
+      emissive: 0xc299b0,
+      emissiveIntensity: 0.36,
+      roughness: 0.42,
     });
     const glowInstanced = new THREE.InstancedMesh(starFlowerGeo, starFlowerMat, glowBlossomCount);
     glowInstanced.frustumCulled = false;
 
     const blossomColors = [
-      new THREE.Color(0xffcad4),
-      new THREE.Color(0xffd166),
-      new THREE.Color(0xe0aaff),
-      new THREE.Color(0xa2d2ff),
+      new THREE.Color(0xf6dbe3),
+      new THREE.Color(0xf5e0b7),
+      new THREE.Color(0xd7c8f2),
+      new THREE.Color(0xbcdbf5),
     ];
     for (let i = 0; i < glowBlossomCount; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const r = 2.6 + Math.random() * 14.8;
+      const a = deterministicUnitHash(i, 11.3) * Math.PI * 2;
+      const r = 2.6 + deterministicUnitHash(i, 12.7) * 14.8;
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
-      const y = evaluateIslandSurfaceY(x, z) + 0.18;
+      const y = evaluateIslandSurfaceY(x, z) + 0.17;
       this.glowBlossomData.push({
         x,
         y,
         z,
-        phase: Math.random() * Math.PI * 2,
-        scale: 0.6 + Math.random() * 0.9,
-        delay: 0.8 + Math.random() * 8.0,
+        phase: deterministicUnitHash(i, 13.9) * Math.PI * 2,
+        scale: 0.58 + deterministicUnitHash(i, 15.1) * 0.8,
+        delay: 0.8 + deterministicUnitHash(i, 16.4) * 7.8,
       });
       glowInstanced.setColorAt(i, blossomColors[i % blossomColors.length]);
     }
@@ -270,22 +474,22 @@ export class CelestialGardenExperience implements ISongExperience {
 
     // 3. Floating Celestial Flower Islands with Hanging Vines & Rose Clusters
     const vineMat = new THREE.MeshStandardMaterial({
-      color: 0x3b7a57,
-      emissive: 0x1b4332,
-      emissiveIntensity: 0.25,
-      roughness: 0.7,
+      color: 0x3b7457,
+      emissive: 0x183829,
+      emissiveIntensity: 0.2,
+      roughness: 0.72,
     });
-    const vineBeadMat = new THREE.MeshBasicMaterial({ color: 0xffd6e0 });
+    const vineBeadMat = new THREE.MeshBasicMaterial({ color: 0xf6e2e8 });
     const fallbackIslandMat = new THREE.MeshStandardMaterial({
-      color: 0x453052,
-      roughness: 0.82,
+      color: 0x3b3152,
+      roughness: 0.84,
       flatShading: true,
     });
 
     const islandSpecs = [
-      { angle: 0.65, radius: 24, y: 4.5, speed: 0.035 },
-      { angle: 2.65, radius: 27, y: 6.2, speed: -0.028 },
-      { angle: 4.55, radius: 23, y: 5.0, speed: 0.032 },
+      { angle: 0.65, radius: 24, y: 4.5, speed: 0.026 },
+      { angle: 2.65, radius: 27, y: 6.2, speed: -0.022 },
+      { angle: 4.55, radius: 23, y: 5.0, speed: 0.024 },
     ];
 
     islandSpecs.forEach((spec, idx) => {
@@ -296,7 +500,6 @@ export class CelestialGardenExperience implements ISongExperience {
         Math.sin(spec.angle) * spec.radius
       );
 
-      // Base crag (augmented asynchronously by CC0 Poly Haven moon_rock_02!)
       const rockFallback = new THREE.Mesh(
         new THREE.DodecahedronGeometry(2.1, 1),
         fallbackIslandMat
@@ -304,7 +507,6 @@ export class CelestialGardenExperience implements ISongExperience {
       rockFallback.scale.set(1.25, 0.6, 1.15);
       islandGroup.add(rockFallback);
 
-      // Hanging glowing botanical vines beneath the floating island
       for (let v = 0; v < 5; v++) {
         const va = (v / 5) * Math.PI * 2 + idx;
         const vx = Math.cos(va) * 1.15;
@@ -316,18 +518,16 @@ export class CelestialGardenExperience implements ISongExperience {
           new THREE.Vector3(vx * 0.95, -vLen, vz * 1.08),
         ]);
         const vineMesh = new THREE.Mesh(
-          new THREE.TubeGeometry(vineCurve, 8, 0.025, 5, false),
+          new THREE.TubeGeometry(vineCurve, 8, 0.024, 5, false),
           vineMat
         );
         islandGroup.add(vineMesh);
 
-        // Blossom bead at vine tip
-        const bead = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), vineBeadMat);
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), vineBeadMat);
         bead.position.copy(vineCurve.getPoint(1));
         islandGroup.add(bead);
       }
 
-      // Blooming rose cluster crowning the floating island
       const islandRoses: AnimatedRoseRig[] = [];
       for (let rIdx = 0; rIdx < 3; rIdx++) {
         const ra = (rIdx / 3) * Math.PI * 2;
@@ -349,7 +549,6 @@ export class CelestialGardenExperience implements ISongExperience {
         roses: islandRoses,
       });
 
-      // Async enhance floating island with real CC0 Poly Haven boulder, Empodium flower & Fern
       Promise.all([
         assetManager.loadModelClone('/assets/models/moon_rock_02/moon_rock_02_1k.gltf', 4.2),
         assetManager.loadModelClone('/assets/models/flower_empodium/flower_empodium_1k.gltf', 1.3),
@@ -378,35 +577,35 @@ export class CelestialGardenExperience implements ISongExperience {
       });
     });
 
-    // 4. Async CC0 Botanical Wildflowers & Ferns nestled around the asteroid perimeter boulders
+    // 4. Async CC0 Botanical Wildflowers & Ferns around asteroid perimeter
     this.populatePerimeterBotanicals();
 
-    // 5. Sky Full of Orbiting Sculpted 3D Roses (1 InstancedMesh instead of 28×26 meshes)
+    // 5. Sky Full of Orbiting Sculpted 3D Roses (serene slow drift)
     const skyRoseCount = Math.round(
-      (Number(this.song.experienceParams.skyRosesCount) || 28) * Math.max(0.75, density)
+      (Number(this.song.experienceParams.skyRosesCount) || 26) * Math.max(0.75, density)
     );
     const skyRoseMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      emissive: 0x7c2948,
-      emissiveIntensity: 0.38,
-      roughness: 0.38,
+      emissive: 0x4f2038,
+      emissiveIntensity: 0.28,
+      roughness: 0.42,
     });
     this.skyRoseInstanced = new THREE.InstancedMesh(this.simplifiedRoseGeo, skyRoseMat, skyRoseCount);
     this.skyRoseInstanced.frustumCulled = false;
     for (let i = 0; i < skyRoseCount; i++) {
-      const angle = (i / skyRoseCount) * Math.PI * 2 + Math.random() * 0.35;
-      const radius = 10 + Math.random() * 24;
-      const y = 4.2 + Math.random() * 14.5;
+      const angle = (i / skyRoseCount) * Math.PI * 2 + deterministicUnitHash(i, 21.1) * 0.35;
+      const radius = 11 + deterministicUnitHash(i, 22.3) * 23;
+      const y = 4.6 + deterministicUnitHash(i, 23.7) * 14.0;
       this.skyRoseInstanced.setColorAt(i, varietyPalette[(i + 1) % varietyPalette.length]);
       this.skyRoses.push({
         basePos: new THREE.Vector3(Math.cos(angle) * radius, y, Math.sin(angle) * radius),
-        orbitSpeed: 0.032 + Math.random() * 0.04,
-        bobSpeed: 0.65 + Math.random() * 0.55,
-        bobAmp: 0.45 + Math.random() * 0.45,
-        rotSpeedY: (Math.random() - 0.5) * 0.35,
-        rotY: Math.random() * Math.PI * 2,
-        phase: Math.random() * Math.PI * 2,
-        baseScale: 1.05 + Math.random() * 0.95,
+        orbitSpeed: 0.018 + deterministicUnitHash(i, 24.9) * 0.022,
+        bobSpeed: 0.34 + deterministicUnitHash(i, 25.3) * 0.26,
+        bobAmp: 0.35 + deterministicUnitHash(i, 26.7) * 0.35,
+        rotSpeedY: (deterministicUnitHash(i, 27.1) - 0.5) * 0.16,
+        rotY: deterministicUnitHash(i, 28.4) * Math.PI * 2,
+        phase: deterministicUnitHash(i, 29.9) * Math.PI * 2,
+        baseScale: 0.95 + deterministicUnitHash(i, 31.2) * 0.85,
       });
     }
     if (this.skyRoseInstanced.instanceColor) {
@@ -414,44 +613,76 @@ export class CelestialGardenExperience implements ISongExperience {
     }
     this.rootGroup.add(this.skyRoseInstanced);
 
-    // 6. Dedicated Instanced Floating Petal Particle System (wind + spiral + player swirl)
-    const petalCount = Math.round(260 * density);
+    // 6. Delicate Translucent Drifting Rose Petals (velocity-integrated on shared wind field)
+    const petalCount = Math.round(220 * density);
     const petalInstMat = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
-      emissive: 0x6b1d35,
-      emissiveIntensity: 0.32,
-      roughness: 0.46,
-      sheen: 0.7,
-      sheenColor: new THREE.Color(0xffe5ec),
+      emissive: 0x3b1a2a,
+      emissiveIntensity: 0.15,
+      roughness: 0.48,
+      metalness: 0.0,
+      sheen: 0.82,
+      sheenRoughness: 0.42,
+      sheenColor: new THREE.Color(0xfff1f4),
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.92,
       side: THREE.DoubleSide,
     });
     const instanced = new THREE.InstancedMesh(this.sharedDriftPetalGeo, petalInstMat, petalCount);
     instanced.frustumCulled = false;
 
+    // Soft natural rose, cream, champagne-peach & muted twilight-lavender tones (no neon pink)
     const petalColors = [
-      new THREE.Color(0xff4d6d),
-      new THREE.Color(0xff8fa3),
-      new THREE.Color(0xffccd5),
-      new THREE.Color(0xffd6a5),
-      new THREE.Color(0xe0aaff),
+      new THREE.Color(0xf4d8e0), // blush pearl
+      new THREE.Color(0xe698ad), // muted rose
+      new THREE.Color(0xf7ebe2), // warm ivory
+      new THREE.Color(0xf2d1b3), // soft champagne peach
+      new THREE.Color(0xdcccf0), // moonlit lavender
+      new THREE.Color(0xd4728e), // velvet dusty rose
     ];
 
+    this.petalsData = [];
     for (let i = 0; i < petalCount; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const r = 1.5 + Math.random() * 26;
+      const a = deterministicUnitHash(i, 41.3) * Math.PI * 2;
+      const r = 1.2 + Math.sqrt(deterministicUnitHash(i, 42.7)) * (PETAL_BOUNDS_R - 1.5);
+      const y = 0.8 + deterministicUnitHash(i, 43.9) * (PETAL_MAX_Y - 1.0);
+      const maxAge = 18 + deterministicUnitHash(i, 44.5) * 14;
+      const initialAge = deterministicUnitHash(i, 45.2) * maxAge;
+
+      const baseSpinX = (deterministicUnitHash(i, 46.1) - 0.5) * 0.42;
+      const baseSpinY = (deterministicUnitHash(i, 47.3) - 0.5) * 0.48;
+      const baseSpinZ = (deterministicUnitHash(i, 48.7) - 0.5) * 0.34;
+      const fallSpeed = 0.14 + deterministicUnitHash(i, 49.1) * 0.18;
+
       this.petalsData.push({
         x: Math.cos(a) * r,
-        y: 1.0 + Math.random() * 17,
+        y,
         z: Math.sin(a) * r,
-        fallSpeed: 0.32 + Math.random() * 0.55,
-        spiralRadius: 0.6 + Math.random() * 1.4,
-        spiralSpeed: 0.55 + Math.random() * 0.9,
-        phase: Math.random() * Math.PI * 2,
-        rotSpeedX: (Math.random() - 0.5) * 1.6,
-        rotSpeedY: (Math.random() - 0.5) * 1.8,
-        rotSpeedZ: (Math.random() - 0.5) * 1.2,
-        scaleX: 0.45 + Math.random() * 0.65,
-        scaleY: 0.45 + Math.random() * 0.75,
+        vx: this.wind.dirX * 0.34,
+        vy: -fallSpeed,
+        vz: this.wind.dirZ * 0.34,
+        rotX: deterministicUnitHash(i, 50.3) * Math.PI * 2,
+        rotY: deterministicUnitHash(i, 51.7) * Math.PI * 2,
+        rotZ: deterministicUnitHash(i, 52.9) * Math.PI * 2,
+        angVelX: baseSpinX,
+        angVelY: baseSpinY,
+        angVelZ: baseSpinZ,
+        baseSpinX,
+        baseSpinY,
+        baseSpinZ,
+        fallSpeed,
+        driftBiasX: (deterministicUnitHash(i, 53.3) - 0.5) * 0.16,
+        driftBiasZ: (deterministicUnitHash(i, 54.7) - 0.5) * 0.16,
+        flutterFreq: 0.38 + deterministicUnitHash(i, 55.9) * 0.36,
+        flutterAmp: 0.12 + deterministicUnitHash(i, 56.1) * 0.14,
+        drag: 1.05 + deterministicUnitHash(i, 57.3) * 0.75,
+        phase: deterministicUnitHash(i, 58.7) * Math.PI * 2,
+        scaleX: 0.52 + deterministicUnitHash(i, 59.1) * 0.56,
+        scaleY: 0.54 + deterministicUnitHash(i, 60.4) * 0.62,
+        age: initialAge,
+        maxAge,
+        cycle: 1,
       });
       instanced.setColorAt(i, petalColors[i % petalColors.length]);
     }
@@ -459,63 +690,92 @@ export class CelestialGardenExperience implements ISongExperience {
     this.petalInstanced = instanced;
     this.rootGroup.add(instanced);
 
-    // 7. Gentle Blooming Pollen & Sparkle Dust
-    const pollenCount = Math.round(180 * density);
-    const pollenPos = new Float32Array(pollenCount * 3);
+    // 7. Subtle Slow-Floating Pollen Motes (slower & softer than petals, smooth edge fades)
+    const pollenCount = Math.round(135 * density);
+    this.pollenPosArr = new Float32Array(pollenCount * 3);
+    this.pollenColArr = new Float32Array(pollenCount * 3);
+    this.pollenData = [];
     for (let i = 0; i < pollenCount; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const r = 2 + Math.random() * 17;
-      pollenPos[i * 3] = Math.cos(a) * r;
-      pollenPos[i * 3 + 1] = 0.4 + Math.random() * 7.5;
-      pollenPos[i * 3 + 2] = Math.sin(a) * r;
+      const a = deterministicUnitHash(i, 71.3) * Math.PI * 2;
+      const r = 1.8 + Math.sqrt(deterministicUnitHash(i, 72.7)) * 17.5;
+      const maxY = 6.2 + deterministicUnitHash(i, 73.1) * 3.4;
+      const y = 0.45 + deterministicUnitHash(i, 74.9) * (maxY - 0.6);
+      const warmMix = deterministicUnitHash(i, 75.5);
+      const baseR = THREE.MathUtils.lerp(0.95, 1.0, warmMix);
+      const baseG = THREE.MathUtils.lerp(0.9, 0.87, warmMix);
+      const baseB = THREE.MathUtils.lerp(0.86, 0.68, warmMix);
+
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      this.pollenPosArr[i * 3] = x;
+      this.pollenPosArr[i * 3 + 1] = y;
+      this.pollenPosArr[i * 3 + 2] = z;
+
+      this.pollenData.push({
+        x,
+        y,
+        z,
+        vx: this.wind.dirX * 0.08,
+        vy: 0.06,
+        vz: this.wind.dirZ * 0.08,
+        riseSpeed: 0.065 + deterministicUnitHash(i, 76.3) * 0.075,
+        phase: deterministicUnitHash(i, 77.7) * Math.PI * 2,
+        maxY,
+        baseR,
+        baseG,
+        baseB,
+        cycle: 1,
+      });
     }
-    this.pollenBasePos = new Float32Array(pollenPos);
     const pollenGeo = new THREE.BufferGeometry();
-    pollenGeo.setAttribute('position', new THREE.BufferAttribute(pollenPos, 3));
+    pollenGeo.setAttribute('position', new THREE.BufferAttribute(this.pollenPosArr, 3));
+    pollenGeo.setAttribute('color', new THREE.BufferAttribute(this.pollenColArr, 3));
     this.pollenPoints = new THREE.Points(
       pollenGeo,
       new THREE.PointsMaterial({
-        size: 0.34,
+        size: 0.24,
         map: this.glowSpriteTex,
-        color: 0xffdf9e,
+        vertexColors: true,
         transparent: true,
-        opacity: 0.75,
+        opacity: 0.56,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       })
     );
+    this.pollenPoints.frustumCulled = false;
     this.rootGroup.add(this.pollenPoints);
 
-    // 8. Wishing Comets with Glowing Sprite Halos & Sparkling Trails
+    // 8. Wishing Comets (silky eased trajectories, zero trail jitter, soft fade-in/out)
     const cometCount = Number(this.song.experienceParams.cometCount) || 4;
-    const cometCoreGeo = new THREE.SphereGeometry(0.28, 12, 12);
-    const cometHaloGeo = new THREE.SphereGeometry(0.85, 12, 12);
+    const cometCoreGeo = new THREE.SphereGeometry(0.24, 12, 12);
+    const cometHaloGeo = new THREE.SphereGeometry(0.76, 12, 12);
 
     for (let i = 0; i < cometCount; i++) {
       const headGroup = new THREE.Group();
-      headGroup.add(new THREE.Mesh(cometCoreGeo, new THREE.MeshBasicMaterial({ color: 0xfff8e7 })));
-      headGroup.add(
-        new THREE.Mesh(
-          cometHaloGeo,
-          new THREE.MeshBasicMaterial({
-            color: i % 2 === 0 ? 0xffd166 : 0xffafcc,
-            transparent: true,
-            opacity: 0.36,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-          })
-        )
-      );
+      const coreMat = new THREE.MeshBasicMaterial({
+        color: 0xfff8ec,
+        transparent: true,
+        opacity: 0.92,
+      });
+      const haloMat = new THREE.MeshBasicMaterial({
+        color: i % 2 === 0 ? 0xf6deab : 0xcce3f8,
+        transparent: true,
+        opacity: 0.28,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      headGroup.add(new THREE.Mesh(cometCoreGeo, coreMat));
+      headGroup.add(new THREE.Mesh(cometHaloGeo, haloMat));
       this.rootGroup.add(headGroup);
 
-      const trailCount = 54;
+      const trailCount = 48;
       const trailPositions = new Float32Array(trailCount * 3);
       const trailColors = new Float32Array(trailCount * 3);
       for (let t = 0; t < trailCount; t++) {
-        const fade = Math.pow(1 - t / trailCount, 1.4);
-        trailColors[t * 3] = 1.0 * fade;
-        trailColors[t * 3 + 1] = (0.76 + 0.22 * fade) * fade;
-        trailColors[t * 3 + 2] = (0.65 + 0.3 * fade) * fade;
+        const fade = Math.pow(1 - t / trailCount, 1.75);
+        trailColors[t * 3] = 0.98 * fade;
+        trailColors[t * 3 + 1] = (0.84 + 0.14 * fade) * fade;
+        trailColors[t * 3 + 2] = (0.76 + 0.22 * fade) * fade;
       }
 
       const trailGeo = new THREE.BufferGeometry();
@@ -523,11 +783,11 @@ export class CelestialGardenExperience implements ISongExperience {
       trailGeo.setAttribute('color', new THREE.BufferAttribute(trailColors, 3));
 
       const trailMat = new THREE.PointsMaterial({
-        size: 0.42,
+        size: 0.34,
         map: this.glowSpriteTex,
         vertexColors: true,
         transparent: true,
-        opacity: 0.88,
+        opacity: 0.72,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       });
@@ -538,13 +798,17 @@ export class CelestialGardenExperience implements ISongExperience {
       const side = i % 2 === 0 ? 1 : -1;
       this.comets.push({
         headGroup,
+        haloMat,
+        coreMat,
         trailMesh,
+        trailMat,
         trailPositions,
-        startPos: new THREE.Vector3(-44 * side, 11 + i * 2.8, -26 - i * 4),
-        endPos: new THREE.Vector3(44 * side, 16 + i * 2.2, 18 - i * 6),
-        cycleOffset: i * 2.4,
-        cycleDuration: 9.0 + i * 1.1,
-        arcHeight: 7.5 + i * 1.6,
+        startPos: new THREE.Vector3(-48 * side, 12.5 + i * 2.8, -30 - i * 4.5),
+        endPos: new THREE.Vector3(48 * side, 17.5 + i * 2.2, 16 - i * 6),
+        cycleOffset: i * 3.8,
+        cycleDuration: 15.0 + i * 2.1,
+        arcHeight: 8.2 + i * 1.5,
+        phase: i * 1.57,
       });
     }
 
@@ -580,8 +844,57 @@ export class CelestialGardenExperience implements ISongExperience {
     }
   }
 
+  private recyclePetal(p: PetalParticle, index: number): void {
+    p.cycle += 1;
+    const seed = index * 13.37 + p.cycle * 7.91;
+    const hAcross = deterministicUnitHash(seed, 1.3) * 2 - 1;
+    const hAlong = deterministicUnitHash(seed, 2.9);
+    const hY = deterministicUnitHash(seed, 4.7);
+
+    // Spawn gently upwind or high in the soft canopy so recycled petals enter naturally
+    if (hAlong < 0.55) {
+      const distBack = 14 + hAlong * 18;
+      const spread = hAcross * 22;
+      p.x = -this.wind.dirX * distBack + this.wind.perpX * spread;
+      p.z = -this.wind.dirZ * distBack + this.wind.perpZ * spread;
+      p.y = 4.5 + hY * (PETAL_MAX_Y - 5.0);
+    } else {
+      const ang = deterministicUnitHash(seed, 6.1) * Math.PI * 2;
+      const rad = 2.0 + Math.sqrt(deterministicUnitHash(seed, 7.3)) * 21.0;
+      p.x = Math.cos(ang) * rad;
+      p.z = Math.sin(ang) * rad;
+      p.y = PETAL_MAX_Y - 2.4 + hY * 2.4;
+    }
+
+    this.wind.sample(p.x, p.y, p.z, _wind);
+    p.vx = _wind.x * 0.85 + p.driftBiasX;
+    p.vy = -p.fallSpeed + _wind.y * 0.4;
+    p.vz = _wind.z * 0.85 + p.driftBiasZ;
+    p.angVelX = p.baseSpinX;
+    p.angVelY = p.baseSpinY;
+    p.angVelZ = p.baseSpinZ;
+    p.age = 0;
+  }
+
+  private recyclePollen(m: PollenMote, index: number): void {
+    m.cycle += 1;
+    const seed = index * 19.7 + m.cycle * 5.3;
+    const a = deterministicUnitHash(seed, 3.1) * Math.PI * 2;
+    const r = 1.6 + Math.sqrt(deterministicUnitHash(seed, 5.7)) * 17.2;
+    m.x = Math.cos(a) * r;
+    m.z = Math.sin(a) * r;
+    m.y = 0.28 + deterministicUnitHash(seed, 8.9) * 0.65;
+    m.vx = this.wind.dirX * 0.08;
+    m.vy = m.riseSpeed;
+    m.vz = this.wind.dirZ * 0.08;
+  }
+
   public update(frame: ExperienceFrameState, handles: ExperienceSceneHandles): void {
-    const { delta, elapsed, experienceElapsed, transitionAlpha } = frame;
+    const { experienceElapsed, transitionAlpha, isPaused } = frame;
+    const dt = this.wind.step(frame.delta, isPaused);
+    const gardenTime = this.wind.getTime();
+    const lightDelta = Math.min(Math.max(frame.delta, 0), 0.05);
+
     const {
       baseline,
       fog,
@@ -595,23 +908,24 @@ export class CelestialGardenExperience implements ISongExperience {
       playerPosRef,
     } = handles;
 
-    // Rich pink/violet/lavender/blue + restrained warm golden lighting without overexposure
+    // Balanced twilight-celestial illumination (intimate, serene, never washed-out pink)
+    const gentleGlow = 1 + Math.sin(gardenTime * 0.18) * 0.035;
     fog.color.copy(baseline.fogColor).lerp(_warmFog, transitionAlpha);
     ambientLight.color.copy(baseline.ambientColor).lerp(_warmAmbient, transitionAlpha);
-    ambientLight.intensity = THREE.MathUtils.lerp(baseline.ambientIntensity, 0.58, transitionAlpha);
+    ambientLight.intensity = THREE.MathUtils.lerp(baseline.ambientIntensity, 0.54 * gentleGlow, transitionAlpha);
     hemiLight.color.copy(baseline.hemiSkyColor).lerp(_warmHemiSky, transitionAlpha);
     hemiLight.groundColor.copy(baseline.hemiGroundColor).lerp(_warmHemiGround, transitionAlpha);
-    hemiLight.intensity = THREE.MathUtils.lerp(baseline.hemiIntensity, 0.65, transitionAlpha);
+    hemiLight.intensity = THREE.MathUtils.lerp(baseline.hemiIntensity, 0.66, transitionAlpha);
 
     sunLight.color.copy(baseline.sunColor).lerp(_warmSun, transitionAlpha);
-    sunLight.intensity = THREE.MathUtils.lerp(baseline.sunIntensity, 1.35, transitionAlpha);
+    sunLight.intensity = THREE.MathUtils.lerp(baseline.sunIntensity, 1.32 * gentleGlow, transitionAlpha);
     cyanLight.color.copy(baseline.cyanLightColor).lerp(_warmCyan, transitionAlpha);
     pinkLight.color.copy(baseline.pinkLightColor).lerp(_warmPink, transitionAlpha);
 
     const islandMat = islandMesh.material as THREE.MeshStandardMaterial;
     islandMat.color.copy(baseline.islandColor).lerp(_gardenIsland, transitionAlpha);
     islandMat.emissive.copy(baseline.islandEmissive).lerp(_gardenEmissive, transitionAlpha);
-    islandMat.emissiveIntensity = THREE.MathUtils.lerp(baseline.islandEmissiveIntensity, 0.22, transitionAlpha);
+    islandMat.emissiveIntensity = THREE.MathUtils.lerp(baseline.islandEmissiveIntensity, 0.18, transitionAlpha);
 
     const pathMat = pathMesh.material as THREE.MeshStandardMaterial;
     pathMat.color.copy(baseline.pathColor).lerp(_gardenPath, transitionAlpha);
@@ -620,54 +934,117 @@ export class CelestialGardenExperience implements ISongExperience {
     const px = playerPosRef.current.x;
     const pz = playerPosRef.current.z;
 
-    // Re-evaluate nearest full-rose LOD pool every 0.5s with 1.2m hysteresis
-    this.lodEvalTimer += delta;
-    if (this.lodEvalTimer >= 0.5) {
-      this.lodEvalTimer = 0;
-      this.reassignRoseLod(px, pz, false);
+    if (dt > 0) {
+      this.lodEvalTimer += dt;
+      if (this.lodEvalTimer >= 0.5) {
+        this.lodEvalTimer = 0;
+        this.reassignRoseLod(px, pz, false);
+      }
     }
 
-    // 1. Update Ground Roses: staggered bud-to-flower unfolding + LOD instanced fallback + chime
+    const beat = isPaused ? 0 : (frame.beatPulse || 0) * 0.5;
+    const pVelX = isPaused || !frame.playerVelocity ? 0 : THREE.MathUtils.clamp(frame.playerVelocity.x, -10, 10);
+    const pVelZ = isPaused || !frame.playerVelocity ? 0 : THREE.MathUtils.clamp(frame.playerVelocity.z, -10, 10);
+    const pSpeed = isPaused ? 0 : Math.min(10, frame.playerSpeed || 0);
+
+    let closestIdx = -1;
+    let closestDist = Infinity;
+
+    // 1. Ground Roses: restrained coherent wind bending, secondary leaf/head motion & smooth recovery
     for (let i = 0; i < this.groundRoses.length; i++) {
       const f = this.groundRoses[i];
-      const rawGrow = THREE.MathUtils.clamp((experienceElapsed - f.delay) / f.bloomDuration, 0, 1);
-      const easeGrow = rawGrow * rawGrow * (3 - 2 * rawGrow);
-
       const dx = f.x - px;
       const dz = f.z - pz;
       const dist = Math.hypot(dx, dz);
 
+      if (dist < closestDist) {
+        closestDist = dist;
+        closestIdx = i;
+      }
+
+      if (dt > 0) {
+        if (dist < 4.5 && f.bloomBonus < 1) {
+          f.bloomBonus = Math.min(1, f.bloomBonus + dt * 0.15 * (1 - dist / 4.5));
+        }
+        // Smooth damped interaction ripple (no harsh high-frequency shaking)
+        f.rippleEnergy *= Math.exp(-1.15 * dt);
+        if (f.rippleEnergy < 0.001) f.rippleEnergy = 0;
+      }
+
+      const rawGrow = THREE.MathUtils.clamp(
+        (experienceElapsed - f.delay) / f.bloomDuration + f.bloomBonus,
+        0,
+        1
+      );
+      const easeGrow = rawGrow * rawGrow * (3 - 2 * rawGrow);
+
       const proximityFactor = dist < 4.5 ? 1 - dist / 4.5 : 0;
       const bloomWithProximity = Math.min(
         1,
-        easeGrow * 0.85 + proximityFactor * 0.35 + (easeGrow > 0.2 ? 0.15 * easeGrow : 0)
+        easeGrow * 0.86 + proximityFactor * 0.32 + (easeGrow > 0.2 ? 0.14 * easeGrow : 0)
       );
+      f.currentBloom = bloomWithProximity;
 
-      // Soft bloom chime & shared warm glow light on newly unfolding nearby roses
-      if (!f.chimePlayed && rawGrow > 0.38 && dist < 13) {
+      if (!isPaused && !f.chimePlayed && rawGrow > 0.38 && dist < 13) {
         f.chimePlayed = true;
         this.bloomLightTargetPos.set(f.x, f.baseY + f.stemHeight + 0.55, f.z);
-        this.bloomLightIntensityGoal = 10.5;
+        this.bloomLightIntensityGoal = 8.5;
         audioEngine.playBloomChime();
       }
 
       const scaleVal =
         f.targetScale *
-        (1 + proximityFactor * 0.16) *
+        (1 + proximityFactor * 0.13 + f.rippleEnergy * 0.09 + beat * (f.isRare ? 0.025 : 0.01)) *
         THREE.MathUtils.smoothstep(rawGrow, 0, 0.25) *
         transitionAlpha;
 
-      let targetTiltX = Math.sin(elapsed * 1.25 + f.swayPhase) * 0.06;
-      let targetTiltZ = Math.cos(elapsed * 1.05 + f.swayPhase) * 0.06;
+      // Sample the shared coherent wind field at the rose head
+      this.wind.sample(f.x, f.baseY + f.stemHeight, f.z, _wind);
 
-      if (dist < 3.6 && dist > 0.05) {
-        const push = (1 - dist / 3.6) * 0.58;
+      // Gentle individual harmonic breathing (restrained amplitude, slow frequency)
+      const idleBreathX = Math.sin(gardenTime * 0.68 + f.swayPhase) * 0.026;
+      const idleBreathZ = Math.cos(gardenTime * 0.56 + f.swayPhase * 1.15) * 0.026;
+
+      // Coherent wind lean (rotate around X for Z-wind, around -Z for X-wind)
+      const windBendScale = 0.115 * (0.78 + 0.38 * (f.stemHeight / 1.1));
+      const rippleWaveX = Math.sin(gardenTime * 2.9 + f.swayPhase) * f.rippleEnergy * 0.11;
+      const rippleWaveZ = Math.cos(gardenTime * 2.6 + f.swayPhase) * f.rippleEnergy * 0.11;
+
+      let targetTiltX = idleBreathX + _wind.z * windBendScale + rippleWaveX;
+      let targetTiltZ = idleBreathZ - _wind.x * windBendScale + rippleWaveZ;
+
+      if (dist < 1.55 && dist > 0.05) {
+        // Gently part if astronaut walks right next to stem
+        const push = Math.pow(1 - dist / 1.55, 1.4) * 0.38;
         targetTiltZ -= (dx / dist) * push;
         targetTiltX += (dz / dist) * push;
+      } else if (dist < 4.6 && dist >= 1.55) {
+        // Soft affectionate lean toward nearby astronaut
+        const lean = Math.sin(((dist - 1.55) / 3.05) * Math.PI) * 0.14;
+        targetTiltZ += (dx / dist) * lean;
+        targetTiltX -= (dz / dist) * lean;
       }
 
-      f.tiltX = THREE.MathUtils.damp(f.tiltX, targetTiltX, 6, delta);
-      f.tiltZ = THREE.MathUtils.damp(f.tiltZ, targetTiltZ, 6, delta);
+      if (dt > 0) {
+        f.tiltX = THREE.MathUtils.damp(f.tiltX, targetTiltX, f.stiffness, dt);
+        f.tiltZ = THREE.MathUtils.damp(f.tiltZ, targetTiltZ, f.stiffness, dt);
+        // Subtle delayed flower-head secondary follow-through
+        f.headLagX = THREE.MathUtils.damp(f.headLagX, (targetTiltX - f.tiltX) * 0.55 + _wind.z * 0.04, 3.2, dt);
+        f.headLagZ = THREE.MathUtils.damp(f.headLagZ, (targetTiltZ - f.tiltZ) * 0.55 - _wind.x * 0.04, 3.2, dt);
+      }
+
+      if (f.haloSprite) {
+        const hMat = f.haloSprite.material as THREE.SpriteMaterial;
+        const glowPulse =
+          0.78 + 0.18 * Math.sin(gardenTime * 1.1 + f.swayPhase) + beat * 0.12 + f.rippleEnergy * 0.35;
+        hMat.opacity = Math.min(0.72, scaleVal * 0.34 * glowPulse);
+        f.haloSprite.position.set(
+          f.x - f.tiltZ * f.stemHeight * 0.35,
+          f.baseY + f.stemHeight * Math.max(0.4, scaleVal) + 0.22,
+          f.z + f.tiltX * f.stemHeight * 0.35
+        );
+        f.haloSprite.scale.setScalar(1.2 + proximityFactor * 0.45 + f.rippleEnergy * 0.6);
+      }
 
       if (f.rig) {
         f.rig.root.visible = scaleVal > 0.004;
@@ -675,7 +1052,32 @@ export class CelestialGardenExperience implements ISongExperience {
         f.rig.setBloomProgress(bloomWithProximity);
         f.rig.root.scale.setScalar(Math.max(0.001, scaleVal));
         f.rig.root.rotation.set(f.tiltX, f.swayPhase, f.tiltZ);
-        f.rig.bloomGroup.rotation.y = elapsed * 0.14 + f.swayPhase;
+
+        // Restrained secondary head inclination & slow serene orientation
+        f.rig.bloomGroup.rotation.set(
+          f.headLagX,
+          gardenTime * (f.isRare ? 0.085 : 0.045) + f.swayPhase,
+          f.headLagZ
+        );
+
+        // Delicate secondary leaf breathing under gusts
+        const leafFlutter =
+          (0.02 + _wind.gust * 0.055) * Math.sin(gardenTime * 1.15 + f.swayPhase * 1.7);
+        for (let l = 0; l < f.rig.leafSlots.length; l++) {
+          const ls = f.rig.leafSlots[l];
+          ls.pivot.rotation.x += leafFlutter * (l % 2 === 0 ? 1 : -0.75);
+        }
+
+        // Subtle outer-petal breathing response to gusts
+        const petalBreath =
+          (_wind.gust * 0.032 + f.rippleEnergy * 0.04) *
+          Math.sin(gardenTime * 1.05 + f.swayPhase);
+        for (let p = 0; p < f.rig.petalSlots.length; p++) {
+          const ps = f.rig.petalSlots[p];
+          if (ps.tierNormalized > 0.55) {
+            ps.pivot.rotation.x += petalBreath * ps.tierNormalized;
+          }
+        }
 
         // Hide corresponding instanced LOD slot
         _tmpScale.setScalar(0.0001);
@@ -685,7 +1087,6 @@ export class CelestialGardenExperience implements ISongExperience {
         this.farGroundRoseHeads?.setMatrixAt(i, _tmpMatrix);
         this.farGroundRoseStems?.setMatrixAt(i, _tmpMatrix);
       } else {
-        // Instanced simplified rose LOD
         const stemH = f.stemHeight * THREE.MathUtils.smoothstep(bloomWithProximity, 0, 0.55) * scaleVal;
         _tmpEuler.set(f.tiltX, f.swayPhase, f.tiltZ);
         _tmpQuat.setFromEuler(_tmpEuler);
@@ -698,35 +1099,90 @@ export class CelestialGardenExperience implements ISongExperience {
           0.0001,
           scaleVal * (0.35 + 0.92 * THREE.MathUtils.smoothstep(bloomWithProximity, 0.25, 1.0))
         );
-        _tmpPos.set(f.x + f.tiltZ * stemH * 0.4, f.baseY + stemH, f.z + f.tiltX * stemH * 0.4);
-        _tmpEuler.set(f.tiltX, elapsed * 0.14 + f.swayPhase, f.tiltZ);
+        _tmpPos.set(f.x - f.tiltZ * stemH * 0.42, f.baseY + stemH, f.z + f.tiltX * stemH * 0.42);
+        _tmpEuler.set(f.tiltX + f.headLagX, gardenTime * 0.045 + f.swayPhase, f.tiltZ + f.headLagZ);
         _tmpQuat.setFromEuler(_tmpEuler);
         _tmpScale.set(headScale, headScale * (0.72 + 0.35 * bloomWithProximity), headScale);
         _tmpMatrix.compose(_tmpPos, _tmpQuat, _tmpScale);
         this.farGroundRoseHeads?.setMatrixAt(i, _tmpMatrix);
       }
     }
+    this.nearestRoseIdx = closestIdx;
+    this.nearestRoseDist = closestDist;
+
     if (this.farGroundRoseHeads) this.farGroundRoseHeads.instanceMatrix.needsUpdate = true;
     if (this.farGroundRoseStems) this.farGroundRoseStems.instanceMatrix.needsUpdate = true;
 
+    // Pooled burst & rare constellation spiral particles (wind-coupled, damped)
+    if (this.burstPoints && this.burstPosArr && this.burstColArr) {
+      let dirty = false;
+      for (let i = 0; i < this.burstPool.length; i++) {
+        const bp = this.burstPool[i];
+        if (bp.life <= 0) continue;
+        dirty = true;
+        if (dt > 0) {
+          bp.life = Math.max(0, bp.life - dt);
+          if (bp.life <= 0) {
+            this.burstPosArr[i * 3 + 1] = -999;
+            continue;
+          }
+          if (bp.isSpiral) {
+            bp.angle += dt * 1.45;
+            bp.radius += dt * 0.42;
+            bp.y += bp.vy * dt;
+            bp.x = bp.originX + Math.cos(bp.angle) * bp.radius + this.wind.dirX * (bp.maxLife - bp.life) * 0.2;
+            bp.z = bp.originZ + Math.sin(bp.angle) * bp.radius + this.wind.dirZ * (bp.maxLife - bp.life) * 0.2;
+          } else {
+            const dragA = 1 - Math.exp(-1.1 * dt);
+            bp.vx = THREE.MathUtils.lerp(bp.vx, this.wind.dirX * this.wind.globalSpeed, dragA);
+            bp.vz = THREE.MathUtils.lerp(bp.vz, this.wind.dirZ * this.wind.globalSpeed, dragA);
+            bp.vy = THREE.MathUtils.lerp(bp.vy, -0.22, 1 - Math.exp(-0.9 * dt));
+            bp.x += bp.vx * dt;
+            bp.y += bp.vy * dt;
+            bp.z += bp.vz * dt;
+          }
+        }
+        const t = 1 - bp.life / bp.maxLife;
+        this.burstPosArr[i * 3] = bp.x;
+        this.burstPosArr[i * 3 + 1] = bp.y;
+        this.burstPosArr[i * 3 + 2] = bp.z;
+        const fade = Math.sin(t * Math.PI);
+        if (bp.isSpiral) {
+          this.burstColArr[i * 3] = 0.99 * fade;
+          this.burstColArr[i * 3 + 1] = 0.9 * fade;
+          this.burstColArr[i * 3 + 2] = 0.72 * fade;
+        } else {
+          this.burstColArr[i * 3] = 0.98 * fade;
+          this.burstColArr[i * 3 + 1] = 0.78 * fade;
+          this.burstColArr[i * 3 + 2] = 0.84 * fade;
+        }
+      }
+      if (dirty) {
+        this.burstPoints.geometry.attributes.position.needsUpdate = true;
+        this.burstPoints.geometry.attributes.color.needsUpdate = true;
+      }
+      (this.burstPoints.material as THREE.PointsMaterial).opacity = 0.82 * transitionAlpha;
+    }
+
     if (this.bloomGlowLight) {
-      this.bloomGlowLight.position.lerp(this.bloomLightTargetPos, Math.min(1, delta * 3.5));
-      this.bloomLightIntensityGoal = THREE.MathUtils.lerp(
+      this.bloomGlowLight.position.lerp(this.bloomLightTargetPos, 1 - Math.exp(-2.8 * lightDelta));
+      this.bloomLightIntensityGoal = THREE.MathUtils.damp(
         this.bloomLightIntensityGoal,
-        3.2,
-        Math.min(1, delta * 1.4)
+        2.6,
+        1.2,
+        lightDelta
       );
       this.bloomGlowLight.intensity = this.bloomLightIntensityGoal * transitionAlpha;
     }
 
-    // 2. Small glowing ground blossoms
+    // 2. Small glowing ground blossoms (gentle calm breathing)
     if (this.smallGlowBlossoms) {
       for (let i = 0; i < this.glowBlossomData.length; i++) {
         const b = this.glowBlossomData[i];
-        const grow = THREE.MathUtils.smoothstep(experienceElapsed, b.delay, b.delay + 1.8);
-        const pulse = 0.85 + 0.18 * Math.sin(elapsed * 2.2 + b.phase);
+        const grow = THREE.MathUtils.smoothstep(experienceElapsed, b.delay, b.delay + 2.2);
+        const pulse = 0.9 + 0.1 * Math.sin(gardenTime * 0.95 + b.phase);
         _tmpPos.set(b.x, b.y, b.z);
-        _tmpEuler.set(0, elapsed * 0.4 + b.phase, 0);
+        _tmpEuler.set(0, gardenTime * 0.16 + b.phase, 0);
         _tmpQuat.setFromEuler(_tmpEuler);
         _tmpScale.setScalar(Math.max(0.001, b.scale * grow * pulse * transitionAlpha));
         _tmpMatrix.compose(_tmpPos, _tmpQuat, _tmpScale);
@@ -738,10 +1194,10 @@ export class CelestialGardenExperience implements ISongExperience {
     // 3. Orbiting Floating Flower Islands
     for (let i = 0; i < this.floatingIslands.length; i++) {
       const isl = this.floatingIslands[i];
-      const ang = isl.orbitAngle + elapsed * isl.orbitSpeed;
+      const ang = isl.orbitAngle + gardenTime * isl.orbitSpeed;
       isl.group.position.set(
         Math.cos(ang) * isl.orbitRadius,
-        isl.baseY + Math.sin(elapsed * 0.65 + isl.bobPhase) * 0.55,
+        isl.baseY + Math.sin(gardenTime * 0.38 + isl.bobPhase) * 0.45,
         Math.sin(ang) * isl.orbitRadius
       );
       isl.group.rotation.y = -ang + Math.PI * 0.5;
@@ -753,22 +1209,22 @@ export class CelestialGardenExperience implements ISongExperience {
       }
     }
 
-    // 4. Sky Roses unfolding & drifting through space (InstancedMesh)
+    // 4. Sky Roses unfolding & drifting serenely
     if (this.skyRoseInstanced) {
       for (let i = 0; i < this.skyRoses.length; i++) {
         const sr = this.skyRoses[i];
-        const appear = THREE.MathUtils.clamp((experienceElapsed - i * 0.22) / 2.6, 0, 1);
-        const angle = elapsed * sr.orbitSpeed;
+        const appear = THREE.MathUtils.clamp((experienceElapsed - i * 0.24) / 3.0, 0, 1);
+        const angle = gardenTime * sr.orbitSpeed;
         const cosA = Math.cos(angle);
         const sinA = Math.sin(angle);
-        sr.rotY += sr.rotSpeedY * delta;
+        sr.rotY += sr.rotSpeedY * dt;
 
         _tmpPos.set(
           sr.basePos.x * cosA - sr.basePos.z * sinA,
-          sr.basePos.y + Math.sin(elapsed * sr.bobSpeed + sr.phase) * sr.bobAmp,
+          sr.basePos.y + Math.sin(gardenTime * sr.bobSpeed + sr.phase) * sr.bobAmp,
           sr.basePos.x * sinA + sr.basePos.z * cosA
         );
-        _tmpEuler.set(Math.sin(elapsed * 0.55 + sr.phase) * 0.28, sr.rotY, 0);
+        _tmpEuler.set(Math.sin(gardenTime * 0.32 + sr.phase) * 0.18, sr.rotY, 0);
         _tmpQuat.setFromEuler(_tmpEuler);
         const s = Math.max(0.0001, sr.baseScale * appear * transitionAlpha);
         _tmpScale.set(s, s * (0.75 + 0.3 * appear), s);
@@ -778,75 +1234,180 @@ export class CelestialGardenExperience implements ISongExperience {
       this.skyRoseInstanced.instanceMatrix.needsUpdate = true;
     }
 
-    // 5. Spiraling Instanced Rose Petals with subtle wind currents & astronaut swirl reaction
+    // 5. Velocity-Integrated Floating Rose Petals (ZERO jitter, ZERO teleportation!)
     if (this.petalInstanced) {
-      const windX = Math.sin(elapsed * 0.35) * 0.45;
-      const windZ = Math.cos(elapsed * 0.28) * 0.35;
-
       for (let i = 0; i < this.petalsData.length; i++) {
         const p = this.petalsData[i];
-        p.y -= p.fallSpeed * delta;
-        if (p.y < 0.15) {
-          p.y = 16.0 + Math.random() * 2.5;
+
+        if (dt > 0) {
+          p.age += dt;
+          this.wind.sample(p.x, p.y, p.z, _wind);
+
+          // Gentle unique lateral glide & vertical floating leaf oscillation
+          const flutterAngle = gardenTime * p.flutterFreq + p.phase;
+          const glideSide = Math.sin(flutterAngle) * p.flutterAmp;
+          const glideDepth = Math.cos(flutterAngle * 0.73 + 0.9) * (p.flutterAmp * 0.65);
+          const glideVert = Math.sin(flutterAngle * 1.15 + 1.4) * 0.055;
+
+          const targetVx = _wind.x + p.driftBiasX + this.wind.perpX * glideSide + this.wind.dirX * glideDepth;
+          const targetVz = _wind.z + p.driftBiasZ + this.wind.perpZ * glideSide + this.wind.dirZ * glideDepth;
+          const targetVy = -p.fallSpeed + _wind.y + glideVert;
+
+          // Exponential momentum damping (frame-rate independent at 30/60/120 FPS)
+          const velAlpha = 1 - Math.exp(-p.drag * dt);
+          p.vx = THREE.MathUtils.lerp(p.vx, targetVx, velAlpha);
+          p.vy = THREE.MathUtils.lerp(p.vy, targetVy, velAlpha);
+          p.vz = THREE.MathUtils.lerp(p.vz, targetVz, velAlpha);
+
+          // Soft velocity impulse when astronaut walks close by (no abrupt position snap!)
+          const dx = p.x - px;
+          const dz = p.z - pz;
+          const dSq = dx * dx + dz * dz;
+          if (dSq < 12.25 && dSq > 0.04 && p.y < 3.6) {
+            const d = Math.sqrt(dSq);
+            const falloff = (1 - d / 3.5) * (1 - d / 3.5);
+            const swirlStrength = (0.35 + pSpeed * 0.16) * falloff * dt;
+            p.vx += ((dx / d - dz / d * 0.6) * swirlStrength) + pVelX * 0.22 * falloff * dt;
+            p.vz += ((dz / d + dx / d * 0.6) * swirlStrength) + pVelZ * 0.22 * falloff * dt;
+            p.vy += 0.18 * falloff * dt;
+          }
+
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.z += p.vz * dt;
+
+          // Smooth damped 3-axis tumbling influenced gently by gusts
+          const gustSpinBoost = 1 + _wind.gust * 0.45;
+          const angAlpha = 1 - Math.exp(-1.6 * dt);
+          p.angVelX = THREE.MathUtils.lerp(
+            p.angVelX,
+            p.baseSpinX * gustSpinBoost + Math.cos(flutterAngle) * 0.14,
+            angAlpha
+          );
+          p.angVelY = THREE.MathUtils.lerp(p.angVelY, p.baseSpinY * gustSpinBoost, angAlpha);
+          p.angVelZ = THREE.MathUtils.lerp(
+            p.angVelZ,
+            p.baseSpinZ * gustSpinBoost + Math.sin(flutterAngle * 0.8) * 0.16,
+            angAlpha
+          );
+
+          p.rotX += p.angVelX * dt;
+          p.rotY += p.angVelY * dt;
+          p.rotZ += p.angVelZ * dt;
+
+          const outR = p.x * p.x + p.z * p.z > (PETAL_BOUNDS_R + 3.5) * (PETAL_BOUNDS_R + 3.5);
+          if (p.y < PETAL_MIN_Y || p.age >= p.maxAge || outR) {
+            this.recyclePetal(p, i);
+          }
         }
 
-        const spiralAngle = elapsed * p.spiralSpeed + p.phase;
-        let wx = p.x + Math.sin(spiralAngle) * p.spiralRadius + windX * Math.sin(elapsed * 0.5 + i);
-        let wz = p.z + Math.cos(spiralAngle) * p.spiralRadius + windZ * Math.cos(elapsed * 0.5 + i);
+        // Seamless scale envelope: soft fade-in on entry, soft fade-out near ground/rim/maxAge
+        const fadeIn = THREE.MathUtils.smoothstep(p.age, 0, 1.8);
+        const fadeOutAge = 1 - THREE.MathUtils.smoothstep(p.age, p.maxAge - 2.2, p.maxAge);
+        const fadeGround = THREE.MathUtils.smoothstep(p.y, PETAL_MIN_Y, PETAL_MIN_Y + 1.15);
+        const distHoriz = Math.hypot(p.x, p.z);
+        const fadeRim = 1 - THREE.MathUtils.smoothstep(distHoriz, PETAL_BOUNDS_R - 2.0, PETAL_BOUNDS_R + 3.2);
+        const env = Math.max(0.0001, fadeIn * fadeOutAge * fadeGround * fadeRim * transitionAlpha);
 
-        // Subtle swirl deflection near moving player
-        const dx = wx - px;
-        const dz = wz - pz;
-        const dSq = dx * dx + dz * dz;
-        if (dSq < 12.0 && dSq > 0.04 && p.y < 3.5) {
-          const d = Math.sqrt(dSq);
-          const force = (1 - d / 3.5) * 0.85;
-          wx += (dx / d - dz / d) * force;
-          wz += (dz / d + dx / d) * force;
-        }
-
-        _tmpPos.set(wx, p.y, wz);
-        _tmpEuler.set(
-          elapsed * p.rotSpeedX + p.phase,
-          elapsed * p.rotSpeedY,
-          elapsed * p.rotSpeedZ + Math.sin(elapsed + p.phase) * 0.5
-        );
+        _tmpPos.set(p.x, p.y, p.z);
+        _tmpEuler.set(p.rotX, p.rotY, p.rotZ);
         _tmpQuat.setFromEuler(_tmpEuler);
-        _tmpScale.set(p.scaleX * transitionAlpha, p.scaleY * transitionAlpha, p.scaleX * transitionAlpha);
+        _tmpScale.set(p.scaleX * env, p.scaleY * env, p.scaleX * env);
         _tmpMatrix.compose(_tmpPos, _tmpQuat, _tmpScale);
         this.petalInstanced.setMatrixAt(i, _tmpMatrix);
       }
       this.petalInstanced.instanceMatrix.needsUpdate = true;
     }
 
-    // 6. Rising blooming pollen sparkle particles
-    if (this.pollenPoints && this.pollenBasePos) {
-      const arr = this.pollenPoints.geometry.attributes.position.array as Float32Array;
-      const count = arr.length / 3;
-      for (let i = 0; i < count; i++) {
-        const baseY = this.pollenBasePos[i * 3 + 1];
-        arr[i * 3 + 1] = ((baseY + elapsed * 0.35) % 8.5) + 0.25;
-        arr[i * 3] = this.pollenBasePos[i * 3] + Math.sin(elapsed * 0.9 + i) * 0.35;
+    // 6. Subtle Atmospheric Pollen Motes (velocity-integrated, soft light catch, zero flicker)
+    if (this.pollenPoints && this.pollenPosArr && this.pollenColArr) {
+      const bloomX = this.bloomGlowLight ? this.bloomGlowLight.position.x : 0;
+      const bloomY = this.bloomGlowLight ? this.bloomGlowLight.position.y : 2;
+      const bloomZ = this.bloomGlowLight ? this.bloomGlowLight.position.z : 0;
+
+      for (let i = 0; i < this.pollenData.length; i++) {
+        const m = this.pollenData[i];
+        if (dt > 0) {
+          this.wind.sample(m.x, m.y, m.z, _wind);
+          // Pollen drifts at ~32% of petal speed with delicate buoyancy
+          const tVx = _wind.x * 0.32 + Math.sin(gardenTime * 0.24 + m.phase) * 0.055;
+          const tVz = _wind.z * 0.32 + Math.cos(gardenTime * 0.21 + m.phase) * 0.055;
+          const tVy = m.riseSpeed + _wind.y * 0.22 + Math.sin(gardenTime * 0.31 + m.phase * 1.3) * 0.025;
+
+          const dampA = 1 - Math.exp(-0.95 * dt);
+          m.vx = THREE.MathUtils.lerp(m.vx, tVx, dampA);
+          m.vy = THREE.MathUtils.lerp(m.vy, tVy, dampA);
+          m.vz = THREE.MathUtils.lerp(m.vz, tVz, dampA);
+
+          const dx = m.x - px;
+          const dz = m.z - pz;
+          const dSq = dx * dx + dz * dz;
+          if (dSq < 9.0 && pSpeed > 0.15) {
+            const w = (1 - Math.sqrt(dSq) / 3.0) * dt;
+            m.vx += pVelX * 0.14 * w;
+            m.vz += pVelZ * 0.14 * w;
+          }
+
+          m.x += m.vx * dt;
+          m.y += m.vy * dt;
+          m.z += m.vz * dt;
+
+          if (m.y > m.maxY || m.x * m.x + m.z * m.z > 20.5 * 20.5) {
+            this.recyclePollen(m, i);
+          }
+        }
+
+        // Smooth vertical & radial fade + subtle illumination boost near warm bloom light
+        const fadeLow = THREE.MathUtils.smoothstep(m.y, 0.25, 1.25);
+        const fadeHigh = 1 - THREE.MathUtils.smoothstep(m.y, m.maxY - 1.5, m.maxY);
+        const fadeR = 1 - THREE.MathUtils.smoothstep(Math.hypot(m.x, m.z), 15.5, 20.2);
+        const lDistSq =
+          (m.x - bloomX) * (m.x - bloomX) +
+          (m.y - bloomY) * (m.y - bloomY) +
+          (m.z - bloomZ) * (m.z - bloomZ);
+        const lightCatch = 0.72 + (lDistSq < 36 ? (1 - Math.sqrt(lDistSq) / 6) * 0.38 : 0);
+        // Ultra-slow gentle breathing instead of flickering sparkle
+        const softBreath = 0.88 + 0.12 * Math.sin(gardenTime * 0.45 + m.phase);
+        const lum = fadeLow * fadeHigh * fadeR * lightCatch * softBreath;
+
+        this.pollenPosArr[i * 3] = m.x;
+        this.pollenPosArr[i * 3 + 1] = m.y;
+        this.pollenPosArr[i * 3 + 2] = m.z;
+        this.pollenColArr[i * 3] = m.baseR * lum;
+        this.pollenColArr[i * 3 + 1] = m.baseG * lum;
+        this.pollenColArr[i * 3 + 2] = m.baseB * lum;
       }
       this.pollenPoints.geometry.attributes.position.needsUpdate = true;
-      (this.pollenPoints.material as THREE.PointsMaterial).opacity = 0.72 * transitionAlpha;
+      this.pollenPoints.geometry.attributes.color.needsUpdate = true;
+      (this.pollenPoints.material as THREE.PointsMaterial).opacity = 0.56 * transitionAlpha;
     }
 
-    // 7. Wishing Comets
+    // 7. Wishing Comets: silky eased arc, subtle ribbon drift, zero jitter
     for (let i = 0; i < this.comets.length; i++) {
       const c = this.comets[i];
-      const rawT = ((experienceElapsed + c.cycleOffset) % c.cycleDuration) / c.cycleDuration;
-      const activeWindow = 0.58;
-      const visible = rawT < activeWindow && transitionAlpha > 0.15;
+      const rawT = ((gardenTime + c.cycleOffset) % c.cycleDuration) / c.cycleDuration;
+      const activeWindow = 0.56;
+      const visible = rawT < activeWindow && transitionAlpha > 0.08;
 
       c.headGroup.visible = visible;
       c.trailMesh.visible = visible;
 
       if (visible) {
-        const u = rawT / activeWindow;
+        const linearU = rawT / activeWindow;
+        const u = easeInOutSine(linearU);
+        const passFade =
+          THREE.MathUtils.smoothstep(linearU, 0, 0.12) *
+          (1 - THREE.MathUtils.smoothstep(linearU, 0.84, 1.0)) *
+          transitionAlpha;
+
+        c.coreMat.opacity = 0.92 * passFade;
+        c.haloMat.opacity = 0.28 * passFade;
+        c.trailMat.opacity = 0.68 * passFade;
+
         const len = c.trailPositions.length / 3;
         for (let t = 0; t < len; t++) {
-          const lag = Math.max(0, u - t * 0.0095);
+          const lagLinear = Math.max(0, linearU - t * 0.0072);
+          const lag = easeInOutSine(lagLinear);
           const x = THREE.MathUtils.lerp(c.startPos.x, c.endPos.x, lag);
           const z = THREE.MathUtils.lerp(c.startPos.z, c.endPos.z, lag);
           const y =
@@ -855,25 +1416,192 @@ export class CelestialGardenExperience implements ISongExperience {
 
           if (t === 0) {
             c.headGroup.position.set(x, y, z);
-            c.headGroup.scale.setScalar(transitionAlpha);
+            c.headGroup.scale.setScalar(Math.max(0.01, 0.65 + 0.35 * passFade));
           }
-          const jitter = (t / len) * 0.14;
-          c.trailPositions[t * 3] = x + Math.sin(t * 7 + elapsed * 10) * jitter;
-          c.trailPositions[t * 3 + 1] = y + Math.cos(t * 5 + elapsed * 8) * jitter;
-          c.trailPositions[t * 3 + 2] = z;
+          // Subtle silky tail drift (no high-frequency jitter!)
+          const tailFactor = (t / len) * (t / len);
+          const silkySway = Math.sin(t * 0.22 - gardenTime * 1.1 + c.phase) * 0.08 * tailFactor;
+          c.trailPositions[t * 3] = x + this.wind.dirX * tailFactor * 0.45;
+          c.trailPositions[t * 3 + 1] = y + silkySway;
+          c.trailPositions[t * 3 + 2] = z + this.wind.dirZ * tailFactor * 0.45;
         }
         c.trailMesh.geometry.attributes.position.needsUpdate = true;
       }
     }
   }
 
-  public getCameraOverride(handles: ExperienceSceneHandles): { position: THREE.Vector3; lookAt: THREE.Vector3; weight: number } | null {
-    // Brief scenic reveal on entry, then let player walk & explore freely around flowers
+  private spawnRoseBurst(rose: GroundRoseEntry, isSpiral: boolean): void {
+    if (this.burstPool.length === 0) return;
+    const count = isSpiral ? 32 : 18;
+    const baseY = rose.baseY + rose.stemHeight * rose.targetScale + 0.2;
+    const seedBase = this.wind.getTime() * 11.3 + rose.x * 3.1;
+    for (let k = 0; k < count; k++) {
+      const bp = this.burstPool[this.burstCursor];
+      this.burstCursor = (this.burstCursor + 1) % this.burstPool.length;
+      const h1 = deterministicUnitHash(seedBase + k, 1.9);
+      const h2 = deterministicUnitHash(seedBase + k, 3.7);
+      const a = (k / count) * Math.PI * 2 + (h1 - 0.5) * 0.2;
+      bp.isSpiral = isSpiral;
+      bp.originX = rose.x;
+      bp.originZ = rose.z;
+      bp.angle = a;
+      bp.radius = isSpiral ? 0.24 + (k / count) * 0.4 : 0.1;
+      bp.x = rose.x + Math.cos(a) * bp.radius;
+      bp.y = baseY + (isSpiral ? (k / count) * 0.48 : 0);
+      bp.z = rose.z + Math.sin(a) * bp.radius;
+      if (isSpiral) {
+        bp.vx = 0;
+        bp.vy = 0.82 + (k % 5) * 0.12;
+        bp.vz = 0;
+        bp.maxLife = 3.2 + (k % 4) * 0.35;
+      } else {
+        const spd = 0.7 + h2 * 0.85;
+        bp.vx = Math.cos(a) * spd + this.wind.dirX * 0.25;
+        bp.vy = 0.9 + h1 * 0.75;
+        bp.vz = Math.sin(a) * spd + this.wind.dirZ * 0.25;
+        bp.maxLife = 2.0 + h2 * 0.85;
+      }
+      bp.life = bp.maxLife;
+    }
+  }
+
+  private interactWithRose(idx: number): boolean {
+    const rose = this.groundRoses[idx];
+    if (!rose) return false;
+
+    const wasBudding = rose.currentBloom < 0.78;
+    if (wasBudding) {
+      rose.bloomBonus = Math.min(1, rose.bloomBonus + 0.68);
+      rose.chimePlayed = true;
+      audioEngine.playBloomChime();
+    } else if (rose.isRare) {
+      audioEngine.playInteractionChime(1.32);
+    } else {
+      audioEngine.playInteractionChime(1.08);
+    }
+
+    rose.rippleEnergy = 1.0;
+    this.bloomLightTargetPos.set(rose.x, rose.baseY + rose.stemHeight + 0.65, rose.z);
+    this.bloomLightIntensityGoal = rose.isRare ? 12.0 : 9.5;
+
+    this.spawnRoseBurst(rose, rose.isRare);
+
+    // Gentle chain-reaction sway ripple across neighbor roses within 6.2 m
+    for (let i = 0; i < this.groundRoses.length; i++) {
+      if (i === idx) continue;
+      const other = this.groundRoses[i];
+      const d = Math.hypot(other.x - rose.x, other.z - rose.z);
+      if (d < 6.2) {
+        const w = 1 - d / 6.2;
+        other.rippleEnergy = Math.max(other.rippleEnergy, w * (rose.isRare ? 0.82 : 0.55));
+        if (rose.isRare) {
+          other.bloomBonus = Math.min(1, other.bloomBonus + w * 0.25);
+        }
+      }
+    }
+    return true;
+  }
+
+  public onInteract(): boolean {
+    if (this.nearestRoseIdx >= 0 && this.nearestRoseDist < 6.5) {
+      return this.interactWithRose(this.nearestRoseIdx);
+    }
+    return this.onSecondaryInteract();
+  }
+
+  public onSecondaryInteract(): boolean {
+    this.wind.triggerGentleGust(0.95);
+    audioEngine.playInteractionChime(0.92);
+    return true;
+  }
+
+  public onPointerClick(raycaster: THREE.Raycaster): boolean {
+    if (!raycaster.ray.intersectPlane(_groundPlane, _clickHit)) return false;
+    let bestIdx = -1;
+    let bestDist = 2.6;
+    for (let i = 0; i < this.groundRoses.length; i++) {
+      const r = this.groundRoses[i];
+      const d = Math.hypot(r.x - _clickHit.x, r.z - _clickHit.z);
+      if (d < bestDist) {
+        bestDist = d;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx >= 0) {
+      return this.interactWithRose(bestIdx);
+    }
+    return false;
+  }
+
+  public cycleCameraAngle(): boolean {
+    this.cameraAngleIndex = (this.cameraAngleIndex + 1) % CAMERA_ANGLE_LABELS.length;
+    return true;
+  }
+
+  public getCameraModeLabel(): string {
+    return CAMERA_ANGLE_LABELS[this.cameraAngleIndex];
+  }
+
+  public getContextualPrompt(): ExperiencePromptInfo {
+    const nearRose =
+      this.nearestRoseIdx >= 0 && this.nearestRoseDist < 6.5
+        ? this.groundRoses[this.nearestRoseIdx]
+        : null;
+    if (nearRose) {
+      const isBud = nearRose.currentBloom < 0.78;
+      return {
+        objectName: nearRose.isRare ? 'Celestial Golden Rose' : 'Moonlit Rose',
+        label: isBud
+          ? 'Coax Bloom'
+          : nearRose.isRare
+            ? 'Release Petal Constellation'
+            : 'Scatter Petals',
+        keyHint: 'E',
+        interactionType: 'tap',
+        secondaryLabel: 'Gentle Breeze',
+        secondaryKeyHint: 'F',
+        cameraModeLabel: CAMERA_ANGLE_LABELS[this.cameraAngleIndex],
+      };
+    }
+    return {
+      objectName: 'Celestial Rose Garden',
+      label: 'Gentle Breeze',
+      keyHint: 'E',
+      interactionType: 'tap',
+      secondaryLabel: 'Drift Gust',
+      secondaryKeyHint: 'F',
+      cameraModeLabel: CAMERA_ANGLE_LABELS[this.cameraAngleIndex],
+    };
+  }
+
+  public getCameraOverride(
+    handles: ExperienceSceneHandles
+  ): { position: THREE.Vector3; lookAt: THREE.Vector3; weight: number } | null {
     const expTime = Number(handles.camera.userData.expTime) || 0;
+    const p = handles.playerPosRef.current;
+
+    if (this.cameraAngleIndex === 1) {
+      const a = expTime * 0.085;
+      _camGoalPos.set(Math.sin(a) * 16.5, 6.2, Math.cos(a) * 16.5);
+      _camGoalLook.set(0, 2.2, 0);
+      return { position: _camGoalPos, lookAt: _camGoalLook, weight: 1.0 };
+    }
+    if (this.cameraAngleIndex === 2) {
+      const a = expTime * 0.06 + 0.4;
+      _camGoalPos.set(p.x + Math.sin(a) * 5.2, 1.85, p.z + Math.cos(a) * 5.2);
+      _camGoalLook.set(p.x * 0.4, 1.4, p.z * 0.4);
+      return { position: _camGoalPos, lookAt: _camGoalLook, weight: 1.0 };
+    }
+    if (this.cameraAngleIndex === 3) {
+      const a = expTime * 0.055;
+      _camGoalPos.set(Math.sin(a) * 11.0, 20.5, Math.cos(a) * 11.0);
+      _camGoalLook.set(0, 1.0, 0);
+      return { position: _camGoalPos, lookAt: _camGoalLook, weight: 1.0 };
+    }
+
     const hasMoved = handles.camera.userData.playerHasMovedInExp === true;
     if (expTime > 2.8 || hasMoved) return null;
 
-    const p = handles.playerPosRef.current;
     _camGoalPos.set(p.x + 13.5, 9.5, p.z + 15.5);
     _camGoalLook.set(0, 4.2, -4.0);
     return {
@@ -887,17 +1615,18 @@ export class CelestialGardenExperience implements ISongExperience {
     const budget = this.fullRosePool.length;
     if (budget === 0 || this.groundRoses.length === 0) return;
 
-    // Score distance with 1.2m hysteresis bias favoring roses already assigned a full rig
-    const scored = this.groundRoses.map((r, idx) => {
+    for (let i = 0; i < this.groundRoses.length; i++) {
+      const r = this.groundRoses[i];
       const d = Math.hypot(r.x - px, r.z - pz);
       const bias = !force && r.rig ? -1.2 : 0;
-      return { idx, score: d + bias };
-    });
-    scored.sort((a, b) => a.score - b.score);
+      this.lodScoreBuf[i].idx = i;
+      this.lodScoreBuf[i].score = d + bias;
+    }
+    this.lodScoreBuf.sort((a, b) => a.score - b.score);
 
     const winners = new Set<number>();
-    for (let i = 0; i < Math.min(budget, scored.length); i++) {
-      winners.add(scored[i].idx);
+    for (let i = 0; i < Math.min(budget, this.lodScoreBuf.length); i++) {
+      winners.add(this.lodScoreBuf[i].idx);
     }
 
     const freePoolIndices: number[] = [];
@@ -934,6 +1663,7 @@ export class CelestialGardenExperience implements ISongExperience {
 
   public dispose(handles: ExperienceSceneHandles): void {
     this.isDisposed = true;
+    this.wind.reset();
     handles.scene.remove(this.rootGroup);
     disposeObject3DTree(this.rootGroup);
     if (this.roseResources) {
@@ -958,6 +1688,7 @@ export class CelestialGardenExperience implements ISongExperience {
     }
     this.groundRoses = [];
     this.fullRosePool = [];
+    this.lodScoreBuf = [];
     this.farGroundRoseHeads = null;
     this.farGroundRoseStems = null;
     this.skyRoseInstanced = null;
@@ -968,8 +1699,14 @@ export class CelestialGardenExperience implements ISongExperience {
     this.smallGlowBlossoms = null;
     this.petalsData = [];
     this.pollenPoints = null;
-    this.pollenBasePos = null;
+    this.pollenPosArr = null;
+    this.pollenColArr = null;
+    this.pollenData = [];
     this.comets = [];
     this.petalInstanced = null;
+    this.burstPoints = null;
+    this.burstPosArr = null;
+    this.burstColArr = null;
+    this.burstPool = [];
   }
 }

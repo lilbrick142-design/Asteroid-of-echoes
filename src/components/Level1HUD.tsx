@@ -145,20 +145,46 @@ export const Level1HUD: React.FC<Level1HUDProps> = React.memo(
           </div>
         </div>
 
-        {!inSongWorld && prompt && prompt.actionId !== 'none' && !isSmallPhone && (
-          <div className="flex justify-center mb-2 transition-opacity duration-200">
-            <button
-              type="button"
-              onClick={() => onPromptAction?.(prompt.actionId)}
-              className="pointer-events-auto l1-glass rounded-xl px-4 py-2 text-xs text-[#f3eef8]/92 tracking-[0.06em] inline-flex items-center gap-2.5 cursor-pointer hover:border-[#f1dfb4]/50"
-            >
-              {prompt.keyHint && (
-                <kbd className="font-mono text-[11px] text-[#f1dfb4] border border-[#f1dfb4]/35 rounded px-1.5 py-0.5 leading-none">
-                  {prompt.keyHint}
-                </kbd>
+        {prompt && prompt.actionId !== 'none' && !isSmallPhone && (
+          <div
+            className={`flex flex-col items-center gap-1.5 transition-all duration-200 ${
+              inSongWorld ? 'mb-32 sm:mb-36' : 'mb-2'
+            }`}
+          >
+            {prompt.objectName && (
+              <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#f1dfb4]/78 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+                {prompt.objectName}
+              </div>
+            )}
+            <div className="flex flex-wrap items-center justify-center gap-2 pointer-events-auto">
+              <button
+                type="button"
+                onClick={() => onPromptAction?.(prompt.actionId)}
+                className="l1-glass rounded-xl px-4 min-h-[40px] py-2 text-xs text-[#f3eef8]/95 tracking-[0.04em] inline-flex items-center gap-2.5 cursor-pointer hover:border-[#f1dfb4]/60 transition-colors"
+              >
+                {prompt.keyHint && (
+                  <kbd className="font-mono text-[10px] text-[#f1dfb4] bg-[#120b24]/80 border border-[#f1dfb4]/38 rounded px-1.5 py-0.5 leading-none">
+                    {prompt.keyHint}
+                  </kbd>
+                )}
+                <span className="font-medium">{prompt.label}</span>
+              </button>
+
+              {prompt.secondaryLabel && (
+                <button
+                  type="button"
+                  onClick={() => onPromptAction?.('experience_secondary')}
+                  className="l1-glass rounded-xl px-3.5 min-h-[40px] py-2 text-xs text-[#f3eef8]/88 tracking-[0.04em] inline-flex items-center gap-2 cursor-pointer hover:border-[#e3b29c]/60 transition-colors"
+                >
+                  {prompt.secondaryKeyHint && (
+                    <kbd className="font-mono text-[10px] text-[#e3b29c] bg-[#120b24]/80 border border-[#e3b29c]/38 rounded px-1.5 py-0.5 leading-none">
+                      {prompt.secondaryKeyHint}
+                    </kbd>
+                  )}
+                  <span>{prompt.secondaryLabel}</span>
+                </button>
               )}
-              <span>{prompt.label}</span>
-            </button>
+            </div>
           </div>
         )}
       </div>
