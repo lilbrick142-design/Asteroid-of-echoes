@@ -1,32 +1,44 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { SongItem } from '../types';
 import { SONGS_DATA, TOTAL_SONGS_COUNT } from '../data/songs';
 import {
   Sparkles,
-  Music,
   Play,
   Square,
   RotateCcw,
   Compass,
-  Award,
   ArrowRight,
-  Disc,
 } from 'lucide-react';
 import { audioEngine } from '../services/audioEngine';
+import { TextureGenerator } from './TextureGenerator';
+import { ConstellationProgress } from './ConstellationProgress';
+import { L1Button } from '../ui/primitives';
 
 interface VictoryScreenProps {
   onReplayLevel1: () => void;
   onLaunchExperienceFromSummary: (song: SongItem) => void;
   onTravelToVerdantHaven: () => void;
+  reducedMotion?: boolean;
 }
+
+const ALL_IDS = SONGS_DATA.map((s) => s.id);
 
 export const VictoryScreen: React.FC<VictoryScreenProps> = ({
   onReplayLevel1,
   onLaunchExperienceFromSummary,
   onTravelToVerdantHaven,
+  reducedMotion = false,
 }) => {
   const [selectedSong, setSelectedSong] = useState<SongItem>(SONGS_DATA[0]);
   const [playingSongId, setPlayingSongId] = useState<number | null>(null);
+
+  const coverUrls = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const s of SONGS_DATA) {
+      map.set(s.id, TextureGenerator.getAlbumCoverDataUrl(s));
+    }
+    return map;
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -46,121 +58,133 @@ export const VictoryScreen: React.FC<VictoryScreenProps> = ({
   };
 
   const isSelectedPlaying = playingSongId === selectedSong.id;
+  const selectedCover = coverUrls.get(selectedSong.id) || '';
 
   return (
-    <div className="absolute inset-0 z-30 bg-slate-950/95 overflow-y-auto p-6 md:p-12 flex flex-col items-center justify-start animate-fade-in text-slate-100">
-      <div className="max-w-4xl w-full my-auto space-y-8">
+    <div className="fixed inset-0 z-40 bg-[#0b0a1f]/92 backdrop-blur-[6px] overflow-y-auto p-5 sm:p-10 flex flex-col items-center justify-start text-[#f3eef8] l1-safe-top l1-safe-bottom l1-safe-left l1-safe-right">
+      <div className="max-w-4xl w-full my-auto space-y-7 l1-panel-in">
         {/* Header */}
-        <div className="text-center space-y-3">
-          <div className="inline-flex items-center gap-2 text-cyan-300 text-xs font-medium tracking-wider">
-            <Award className="w-4 h-4 text-amber-300" />
-            <span>Mission Complete · Level 1</span>
+        <div className="text-center space-y-2.5">
+          <div className="flex justify-center">
+            <ConstellationProgress collectedIds={ALL_IDS} size="lg" />
           </div>
-
-          <h1 className="font-display text-4xl md:text-5xl font-semibold tracking-tight text-slate-100">
-            Asteroid of Echoes Recovered
+          <div className="text-[11px] uppercase tracking-[0.24em] text-[#e3b29c]">
+            Mission Complete · Level 1
+          </div>
+          <h1 className="font-display text-4xl sm:text-5xl font-medium tracking-[-0.01em] text-[#f3eef8]">
+            Asteroid of <span className="italic text-[#f1dfb4]">Echoes</span> Recovered
           </h1>
-
-          <p className="text-slate-300 text-sm md:text-base max-w-xl mx-auto leading-relaxed">
-            All {TOTAL_SONGS_COUNT} drifting musical memories have been cataloged inside Astronomer Vanshikha's collection container. The celestial staircase toward The Verdant Haven is open.
+          <p className="text-[#f3eef8]/74 text-sm sm:text-base max-w-xl mx-auto leading-relaxed">
+            All {TOTAL_SONGS_COUNT} drifting musical memories have been cataloged inside Astronomer
+            Vanshikha&apos;s collection container. The celestial staircase toward The Verdant Haven
+            is open.
           </p>
         </div>
 
-        {/* Music & 3D Memory Jukebox Deck */}
-        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-4">
-            <div className="flex items-center gap-2 text-cyan-300">
-              <Music className="w-5 h-5" />
-              <h3 className="font-semibold text-slate-100 text-sm md:text-base">
-                Recovered Musical Worlds ({TOTAL_SONGS_COUNT} / {TOTAL_SONGS_COUNT})
-              </h3>
-            </div>
-            <span className="text-xs text-slate-400">Select any song to listen or revisit its 3D world</span>
+        {/* Selected Song & 7-Card Deck */}
+        <div className="l1-glass-strong rounded-2xl p-5 sm:p-6 space-y-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#f1dfb4]/14 pb-3.5">
+            <h3 className="font-display text-2xl text-[#f3eef8]">
+              Recovered Musical Worlds
+            </h3>
+            <span className="text-xs font-mono tabular-nums text-[#f1dfb4]/78">
+              {TOTAL_SONGS_COUNT} / {TOTAL_SONGS_COUNT} · Select any fragment
+            </span>
           </div>
 
           {selectedSong && (
-            <div className="bg-slate-950/85 border border-slate-700/80 rounded-xl p-4 flex flex-col md:flex-row items-center justify-between gap-4">
-              <div className="flex items-center gap-4 min-w-0">
-                <div
-                  className="w-12 h-12 rounded-lg flex items-center justify-center text-white shrink-0"
-                  style={{ backgroundColor: selectedSong.color }}
-                >
-                  <Disc className="w-6 h-6" />
+            <div className="bg-[#120b24]/78 border border-[#e3b29c]/32 rounded-xl p-4 flex flex-col md:flex-row items-center justify-between gap-4">
+              <div className="flex items-center gap-4 min-w-0 w-full md:w-auto">
+                <div className="w-16 h-16 rounded-lg overflow-hidden shrink-0 border border-[#e3b29c]/45">
+                  {selectedCover ? (
+                    <img
+                      src={selectedCover}
+                      alt={selectedSong.title}
+                      className="w-full h-full object-cover block"
+                    />
+                  ) : (
+                    <div
+                      className="w-full h-full"
+                      style={{ backgroundColor: selectedSong.color }}
+                    />
+                  )}
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs text-cyan-300 font-medium">
+                  <div className="text-[11px] uppercase tracking-[0.16em] text-[#e3b29c]">
                     {selectedSong.experienceTitle}
                   </div>
-                  <h4 className="font-display text-xl font-semibold text-slate-100 truncate">
+                  <h4 className="font-display text-2xl text-[#f3eef8] truncate leading-tight">
                     {selectedSong.title}
                   </h4>
-                  <p className="text-xs text-slate-400 truncate">
+                  <p className="text-xs text-[#f3eef8]/66 truncate">
                     {selectedSong.artist} · {selectedSong.experienceSubtitle}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2 shrink-0 w-full md:w-auto justify-end">
                 {isSelectedPlaying ? (
-                  <button
-                    onClick={handleStopSong}
-                    className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-100 font-medium text-xs rounded-lg flex items-center gap-1.5 transition-colors whitespace-nowrap"
-                  >
-                    <Square className="w-3.5 h-3.5 fill-current" />
-                    <span>Stop Audio</span>
-                  </button>
+                  <L1Button variant="secondary" size="sm" onClick={handleStopSong}>
+                    <Square className="w-3.5 h-3.5 fill-current text-[#e3b29c]" />
+                    Stop
+                  </L1Button>
                 ) : (
-                  <button
+                  <L1Button
+                    variant="secondary"
+                    size="sm"
                     onClick={() => handlePlaySong(selectedSong)}
-                    className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-100 font-medium text-xs rounded-lg flex items-center gap-1.5 transition-colors whitespace-nowrap"
                   >
-                    <Play className="w-3.5 h-3.5 fill-current" />
-                    <span>Listen</span>
-                  </button>
+                    <Play className="w-3.5 h-3.5 fill-current text-[#f1dfb4]" />
+                    Listen
+                  </L1Button>
                 )}
 
-                <button
+                <L1Button
+                  variant="primary"
+                  size="sm"
+                  sparkOnClick
+                  reducedMotion={reducedMotion}
                   onClick={() => {
                     handleStopSong();
                     onLaunchExperienceFromSummary(selectedSong);
                   }}
-                  className="px-4 py-2 bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-semibold text-xs rounded-lg flex items-center gap-1.5 transition-colors whitespace-nowrap"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Enter 3D World</span>
-                </button>
+                  Enter 3D World
+                </L1Button>
               </div>
             </div>
           )}
 
-          {/* 7-Song Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-1">
+          {/* 7-Song Thumbnail Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {SONGS_DATA.map((song) => {
               const isSelected = selectedSong?.id === song.id;
+              const thumb = coverUrls.get(song.id) || '';
               return (
                 <button
                   key={song.id}
+                  type="button"
                   onClick={() => setSelectedSong(song)}
-                  className={`p-3.5 rounded-xl border text-left transition-colors flex flex-col justify-between min-h-[6.5rem] ${
+                  className={`p-2.5 rounded-xl border text-left transition-all flex items-center gap-3 cursor-pointer ${
                     isSelected
-                      ? 'bg-slate-800 border-cyan-400'
-                      : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-800/50'
+                      ? 'bg-[#2a1745]/90 border-[#f1dfb4]/75'
+                      : 'bg-[#120b24]/60 border-[#f1dfb4]/14 hover:border-[#e3b29c]/45'
                   }`}
                 >
-                  <div className="flex items-center justify-between w-full">
-                    <span className="font-mono text-[11px] text-slate-400 tabular-nums">
-                      0{song.id}
-                    </span>
-                    <div
-                      className="w-2.5 h-2.5 rounded-full"
-                      style={{ backgroundColor: song.color }}
-                    />
+                  <div className="w-10 h-10 rounded-md overflow-hidden shrink-0 border border-[#f1dfb4]/22">
+                    {thumb ? (
+                      <img src={thumb} alt="" className="w-full h-full object-cover block" />
+                    ) : (
+                      <div className="w-full h-full" style={{ backgroundColor: song.color }} />
+                    )}
                   </div>
-                  <div className="mt-2">
-                    <div className="text-xs font-semibold text-slate-100 truncate">
-                      {song.title}
+                  <div className="min-w-0">
+                    <div className="font-mono text-[10px] text-[#f1dfb4]/60 tabular-nums">
+                      0{song.id}
                     </div>
-                    <div className="text-[11px] text-slate-400 truncate">{song.artist}</div>
+                    <div className="text-xs font-medium text-[#f3eef8] truncate">{song.title}</div>
+                    <div className="text-[11px] text-[#f3eef8]/55 truncate">{song.artist}</div>
                   </div>
                 </button>
               );
@@ -168,58 +192,64 @@ export const VictoryScreen: React.FC<VictoryScreenProps> = ({
           </div>
         </div>
 
-        {/* Next Phase & Replay Actions */}
+        {/* Next Destination & Replay */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="bg-slate-900/75 border border-emerald-500/35 rounded-2xl p-6 flex flex-col justify-between items-start">
-            <div className="space-y-2">
-              <div className="flex items-center gap-2 text-emerald-300 text-xs font-medium">
-                <Compass className="w-4 h-4" />
+          <div className="l1-glass rounded-2xl p-6 flex flex-col justify-between items-start border-[#e3b29c]/35">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 text-[#f1dfb4] text-[11px] uppercase tracking-[0.18em]">
+                <Compass className="w-3.5 h-3.5" />
                 <span>Next Destination Unlocked</span>
               </div>
-              <h3 className="text-lg font-semibold text-slate-100">
+              <h3 className="font-display text-2xl text-[#f3eef8]">
                 Level 2: The Verdant Haven
               </h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Cross the glowing celestial staircase into deep space toward an inflatable botanical research outpost.
+              <p className="text-xs text-[#f3eef8]/68 leading-relaxed">
+                Cross the glowing celestial staircase into deep space toward an inflatable botanical
+                research outpost.
               </p>
             </div>
 
-            <button
+            <L1Button
+              variant="primary"
+              size="md"
+              sparkOnClick
+              reducedMotion={reducedMotion}
               onClick={() => {
                 handleStopSong();
                 onTravelToVerdantHaven();
               }}
-              className="mt-4 px-5 py-2.5 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-semibold text-xs rounded-lg flex items-center gap-2 transition-colors"
+              className="mt-5"
             >
               <span>Travel to The Verdant Haven</span>
               <ArrowRight className="w-4 h-4" />
-            </button>
+            </L1Button>
           </div>
 
-          <div className="bg-slate-900/75 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between items-start">
-            <div className="space-y-2">
-              <div className="flex items-center gap-1.5 text-cyan-300 text-xs font-medium">
-                <Sparkles className="w-4 h-4" />
+          <div className="l1-glass rounded-2xl p-6 flex flex-col justify-between items-start">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-1.5 text-[#b9a7e6] text-[11px] uppercase tracking-[0.18em]">
+                <Sparkles className="w-3.5 h-3.5" />
                 <span>Revisit Asteroid 1</span>
               </div>
-              <h3 className="text-lg font-semibold text-slate-100">
-                Explore Level 1 Again
-              </h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Reset all seven album fragments on the asteroid surface and experience each musical world anew.
+              <h3 className="font-display text-2xl text-[#f3eef8]">Explore Level 1 Again</h3>
+              <p className="text-xs text-[#f3eef8]/68 leading-relaxed">
+                Reset all seven album fragments on the asteroid surface and experience each musical
+                world anew.
               </p>
             </div>
 
-            <button
+            <L1Button
+              variant="secondary"
+              size="md"
               onClick={() => {
                 handleStopSong();
                 onReplayLevel1();
               }}
-              className="mt-4 px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 font-semibold text-xs rounded-lg flex items-center gap-2 transition-colors"
+              className="mt-5"
             >
-              <RotateCcw className="w-4 h-4 text-cyan-300" />
+              <RotateCcw className="w-3.5 h-3.5 text-[#e3b29c]" />
               <span>Replay Level 1</span>
-            </button>
+            </L1Button>
           </div>
         </div>
       </div>

@@ -18,6 +18,16 @@ export const PATHWAY_END_Y = 4.2;
 export const PATHWAY_HALF_WIDTH = 2.85;
 
 /**
+ * Eased-linear rise curve capping adjacent tread ΔY at <= 0.197 m across 24 steps
+ * (4.2 m total climb) while retaining smooth approach transitions at both landings.
+ */
+export function computePathwayRiseT(t: number): number {
+  const c = Math.max(0, Math.min(1, t));
+  const smoothT = c * c * (3 - 2 * c);
+  return c * 0.75 + smoothT * 0.25;
+}
+
+/**
  * Physical 3D architectural bridge-staircase connecting Asteroid 1 (Asteroid of Echoes)
  * to Asteroid 2 (The Verdant Haven). Features wide overlapping beveled stone treads,
  * cantilevered structural under-trusses, low curb balustrades, luminaire inlays,
@@ -35,6 +45,7 @@ export class CelestialPathway {
   private formationProgress = 0;
   private isActivating = false;
   private isReady = false;
+  private transformsSettled = false;
 
   constructor() {
     this.rootGroup.name = 'celestial_pathway';
@@ -79,8 +90,7 @@ export class CelestialPathway {
     for (let i = 0; i < stepCount; i++) {
       const t = (i + 0.5) / stepCount;
       const z = THREE.MathUtils.lerp(PATHWAY_START_Z, PATHWAY_END_Z, t);
-      const smoothT = t * t * (3 - 2 * t);
-      const targetY = THREE.MathUtils.lerp(PATHWAY_START_Y, PATHWAY_END_Y, smoothT);
+      const targetY = THREE.MathUtils.lerp(PATHWAY_START_Y, PATHWAY_END_Y, computePathwayRiseT(t));
 
       const stepGroup = new THREE.Group();
       stepGroup.position.set(0, targetY - 16, z);
@@ -143,25 +153,56 @@ export class CelestialPathway {
         pylonRight.position.set(PATHWAY_HALF_WIDTH + 0.04, 0.68, 0);
         stepGroup.add(pylonRight);
 
+        const isNorthLanding = i === stepCount - 1;
         const orbMat = new THREE.MeshBasicMaterial({
-          color: 0x8be4f2,
+          color: isNorthLanding ? 0xa4f4c8 : 0x8be4f2,
           transparent: true,
-          opacity: 0.78,
+          opacity: isNorthLanding ? 0.92 : 0.78,
         });
         const orbL = new THREE.Mesh(lanternCapGeo, orbMat);
-        orbL.position.set(0, 0.84, 0);
+        orbL.position.set(0, isNorthLanding ? 0.96 : 0.84, 0);
+        if (isNorthLanding) orbL.scale.setScalar(1.45);
         pylonLeft.add(orbL);
 
         const orbR = new THREE.Mesh(lanternCapGeo, orbMat);
-        orbR.position.set(0, 0.84, 0);
+        orbR.position.set(0, isNorthLanding ? 0.96 : 0.84, 0);
+        if (isNorthLanding) orbR.scale.setScalar(1.45);
         pylonRight.add(orbR);
+
+        // Clearer north-end landing guidance bollards & threshold light bar
+        if (isNorthLanding) {
+          const haloMat = new THREE.MeshBasicMaterial({
+            color: 0x7be8b5,
+            transparent: true,
+            opacity: 0.72,
+          });
+          const ringGeo = new THREE.TorusGeometry(0.18, 0.024, 6, 16);
+          const ringL = new THREE.Mesh(ringGeo, haloMat);
+          ringL.rotation.x = Math.PI / 2;
+          ringL.position.set(0, 0.72, 0);
+          pylonLeft.add(ringL);
+          const ringR = new THREE.Mesh(ringGeo, haloMat);
+          ringR.rotation.x = Math.PI / 2;
+          ringR.position.set(0, 0.72, 0);
+          pylonRight.add(ringR);
+
+          const thresholdBar = new THREE.Mesh(
+            new THREE.BoxGeometry(deckWidth - 0.9, 0.045, 0.22),
+            haloMat
+          );
+          thresholdBar.position.set(0, 0.022, -stepDepth * 0.42);
+          stepGroup.add(thresholdBar);
+        }
       }
 
       // Connective side handrail bars spanning along the stair incline
       if (i < stepCount - 1) {
         const nextT = (i + 1.5) / stepCount;
-        const nextSmooth = nextT * nextT * (3 - 2 * nextT);
-        const nextY = THREE.MathUtils.lerp(PATHWAY_START_Y, PATHWAY_END_Y, nextSmooth);
+        const nextY = THREE.MathUtils.lerp(
+          PATHWAY_START_Y,
+          PATHWAY_END_Y,
+          computePathwayRiseT(nextT)
+        );
         const dy = nextY - targetY;
         const segLen = Math.hypot(stepDepth, dy) + 0.08;
         const slopeAngle = Math.atan2(dy, stepDepth);
@@ -227,9 +268,11 @@ export class CelestialPathway {
       this.formationProgress = 1;
       this.isActivating = false;
       this.isReady = true;
+      this.transformsSettled = false;
     } else if (!this.isReady && !this.isActivating) {
       this.formationProgress = 0;
       this.isActivating = true;
+      this.transformsSettled = false;
     }
   }
 
@@ -258,8 +301,7 @@ export class CelestialPathway {
       0,
       1
     );
-    const smoothT = t * t * (3 - 2 * t);
-    return THREE.MathUtils.lerp(PATHWAY_START_Y, PATHWAY_END_Y, smoothT);
+    return THREE.MathUtils.lerp(PATHWAY_START_Y, PATHWAY_END_Y, computePathwayRiseT(t));
   }
 
   public update(delta: number, elapsed: number) {
@@ -270,31 +312,47 @@ export class CelestialPathway {
       if (this.formationProgress >= 1) {
         this.isActivating = false;
         this.isReady = true;
+        this.transformsSettled = false;
       }
     }
 
     const n = this.steps.length;
+    const fullyFormed = this.isFullyFormed();
+    const needsTransformUpdate = !fullyFormed || !this.transformsSettled;
+
     for (let i = 0; i < n; i++) {
       const s = this.steps[i];
-      const delay = (i / n) * 0.68;
-      const localP = THREE.MathUtils.clamp((this.formationProgress - delay) / 0.32, 0, 1);
-      const ease = 1 - Math.pow(1 - localP, 3);
+      let ease = 1;
 
-      s.group.position.y = THREE.MathUtils.lerp(s.targetY - 14, s.targetY, ease);
-      s.group.scale.setScalar(0.68 + 0.32 * ease);
-      s.group.updateMatrixWorld(true);
+      if (needsTransformUpdate) {
+        if (fullyFormed) {
+          s.group.position.y = s.targetY;
+          s.group.scale.setScalar(1);
+          s.group.updateMatrixWorld(true);
+        } else {
+          const delay = (i / n) * 0.68;
+          const localP = THREE.MathUtils.clamp((this.formationProgress - delay) / 0.32, 0, 1);
+          ease = 1 - Math.pow(1 - localP, 3);
+          s.group.position.y = THREE.MathUtils.lerp(s.targetY - 14, s.targetY, ease);
+          s.group.scale.setScalar(0.68 + 0.32 * ease);
+          s.group.updateMatrixWorld(true);
+        }
+      }
+
       s.inlayMat.opacity = ease * (0.34 + 0.11 * Math.sin(elapsed * 2.0 - i * 0.4));
 
       if (s.pylonLeft) {
-        s.pylonLeft.children.forEach((c) => {
-          c.rotation.y = elapsed * 1.4 + i;
-        });
+        const orb = s.pylonLeft.children[0];
+        if (orb) orb.rotation.y = elapsed * 1.4 + i;
       }
       if (s.pylonRight) {
-        s.pylonRight.children.forEach((c) => {
-          c.rotation.y = -elapsed * 1.4 + i;
-        });
+        const orb = s.pylonRight.children[0];
+        if (orb) orb.rotation.y = -elapsed * 1.4 + i;
       }
+    }
+
+    if (fullyFormed && !this.transformsSettled) {
+      this.transformsSettled = true;
     }
 
     const spMat = this.sparklePoints.material as THREE.PointsMaterial;

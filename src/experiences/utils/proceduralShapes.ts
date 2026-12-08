@@ -462,17 +462,31 @@ export function createAnimatedRoseRig(
       ls.pivot.rotation.z = ls.openRotZ * leafUnfurl;
     }
 
-    // Phase 3 (0.32 -> 1.0): outer petals unfold first, then middle, then inner spiral
-    const budScale = THREE.MathUtils.smoothstep(p, 0.22, 0.55);
-    bloomGroup.scale.setScalar(Math.max(0.001, 0.28 + 0.72 * budScale));
+    // Phase 3 (0.28 -> 1.0): outer petals unfold first, then middle, then inner spiral
+    // Includes gentle ~2% anticipation contraction before blooming and soft overshoot settle
+    const budScale = THREE.MathUtils.smoothstep(p, 0.2, 0.54);
+    const anticipationDip = Math.sin(THREE.MathUtils.clamp((p - 0.24) / 0.14, 0, 1) * Math.PI) * 0.022;
+    const bloomSettle = Math.sin(THREE.MathUtils.clamp((p - 0.78) / 0.22, 0, 1) * Math.PI) * 0.032;
+    bloomGroup.scale.setScalar(Math.max(0.001, 0.28 + 0.72 * budScale - anticipationDip + bloomSettle));
 
     for (let i = 0; i < petalSlots.length; i++) {
       const slot = petalSlots[i];
       // Outer petals (tierNormalized=1) begin opening earlier than tight center petals
-      const startOpen = 0.36 + (1.0 - slot.tierNormalized) * 0.28;
-      const openT = THREE.MathUtils.smoothstep(p, startOpen, Math.min(1.0, startOpen + 0.36));
-      slot.pivot.rotation.x = THREE.MathUtils.lerp(slot.closedTilt, slot.openTilt, openT);
+      const startOpen = 0.34 + (1.0 - slot.tierNormalized) * 0.28;
+      const rawT = THREE.MathUtils.clamp((p - startOpen) / 0.36, 0, 1);
+      const smoothT = rawT * rawT * (3 - 2 * rawT);
+      // Soft botanical overshoot near the end of each petal's unfurl
+      const overshoot = rawT > 0.72 ? Math.sin(((rawT - 0.72) / 0.28) * Math.PI) * 0.055 : 0;
+      const preTuck = rawT > 0 && rawT < 0.16 ? -Math.sin((rawT / 0.16) * Math.PI) * 0.028 : 0;
+      slot.pivot.rotation.x = THREE.MathUtils.lerp(
+        slot.closedTilt,
+        slot.openTilt,
+        Math.max(0, smoothT + overshoot + preTuck)
+      );
     }
+
+    // Calyx gently nods open as petals part
+    calyx.scale.setScalar(0.85 + 0.2 * THREE.MathUtils.smoothstep(p, 0.28, 0.62));
 
     // Stamen crown gently glows once inner petals part
     const stamenT = THREE.MathUtils.smoothstep(p, 0.72, 1.0);
@@ -490,6 +504,42 @@ export function createAnimatedRoseRig(
     stamenCrown,
     setBloomProgress,
   };
+}
+
+/**
+ * Lightweight (~110 tri) sculpted cup-shaped rose bloom geometry for InstancedMesh LOD
+ * (used for distant ground roses and orbiting sky roses in CelestialGardenExperience).
+ */
+export function createSimplifiedRoseGeometry(): THREE.BufferGeometry {
+  const geo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.02, 0.0),
+      new THREE.Vector2(0.11, 0.06),
+      new THREE.Vector2(0.24, 0.19),
+      new THREE.Vector2(0.32, 0.34),
+      new THREE.Vector2(0.28, 0.44),
+      new THREE.Vector2(0.17, 0.36),
+      new THREE.Vector2(0.13, 0.41),
+      new THREE.Vector2(0.05, 0.29),
+      new THREE.Vector2(0.0, 0.34),
+    ],
+    10
+  );
+  // Subtle petal ruffle modulation around circumference
+  const pos = geo.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const a = Math.atan2(z, x);
+    const r = Math.hypot(x, z);
+    if (r > 0.12) {
+      const ruffle = 1 + Math.sin(a * 5.0 + y * 9.0) * 0.12;
+      pos.setXYZ(i, x * ruffle, y + Math.cos(a * 5.0) * 0.025, z * ruffle);
+    }
+  }
+  geo.computeVertexNormals();
+  return geo;
 }
 
 /**

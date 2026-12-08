@@ -157,6 +157,8 @@ export class MemoryFlashbackManager {
       speaker: this.activeFragment.speaker,
       text: this.activeFragment.text,
       mood: this.activeFragment.mood,
+      visualPreset: this.activeFragment.visualPreset,
+      visualHint: this.activeFragment.visualHint,
       alpha,
     };
   }

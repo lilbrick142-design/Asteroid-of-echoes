@@ -1,39 +1,92 @@
-import { useState, useEffect, useRef } from 'react';
+import {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  useMemo,
+  useSyncExternalStore,
+} from 'react';
 import {
   ActiveExperienceState,
+  ContextualPromptInfo,
   GameStage,
+  PerfMetrics,
   PlayerControls,
   SongItem,
+  ToastMessage,
 } from './types';
 import { SONGS_DATA, TOTAL_SONGS_COUNT } from './data/songs';
 import { GameCanvas, VerdantCanvasActions } from './components/GameCanvas';
+import { TitleScreen } from './components/TitleScreen';
 import { IntroOverlay } from './components/IntroOverlay';
 import { LevelBriefOverlay } from './components/LevelBriefOverlay';
 import { HUD } from './components/HUD';
+import { Level1HUD } from './components/Level1HUD';
+import { TouchControls } from './components/TouchControls';
+import { RotateDevicePrompt } from './components/RotateDevicePrompt';
+import { PauseMenu } from './components/PauseMenu';
+import { SettingsPanel } from './components/SettingsPanel';
+import { AvatarCustomizer } from './components/AvatarCustomizer';
+import { PerfOverlay } from './components/PerfOverlay';
 import { ExperienceHUD } from './components/ExperienceHUD';
 import { VerdantHavenHUD } from './components/VerdantHavenHUD';
 import { AlbumJukeboxModal } from './components/AlbumJukeboxModal';
 import { CompletionOverlay } from './components/CompletionOverlay';
 import { VictoryScreen } from './components/VictoryScreen';
+import { L1ToastStack } from './ui/primitives';
 import { audioEngine } from './services/audioEngine';
 import { songExperienceManager } from './services/SongExperienceManager';
+import { qualitySettings } from './services/qualitySettings';
+import {
+  deviceProfileStore,
+  enterImmersiveLandscape,
+  releaseWakeLock,
+} from './services/deviceProfile';
+import { settingsStore } from './services/settingsStore';
+import { avatarSettings } from './services/avatarSettings';
 import {
   INITIAL_VERDANT_UI_SNAPSHOT,
   VerdantHavenUiSnapshot,
 } from './level2/types';
 
 export default function App() {
-  const [gameStage, setGameStage] = useState<GameStage>('INTRO_NARRATION');
+  const device = useSyncExternalStore(
+    deviceProfileStore.subscribe,
+    deviceProfileStore.getSnapshot
+  );
+  const settings = useSyncExternalStore(
+    settingsStore.subscribe,
+    settingsStore.getSnapshot
+  );
+  const appearance = useSyncExternalStore(
+    avatarSettings.subscribe,
+    avatarSettings.getSnapshot
+  );
+
+  const [gameStage, setGameStage] = useState<GameStage>('TITLE');
   const [collectedIds, setCollectedIds] = useState<number[]>([]);
   const [activeExperience, setActiveExperience] = useState<ActiveExperienceState>(() =>
     songExperienceManager.getState()
   );
   const [isJukeboxOpen, setIsJukeboxOpen] = useState<boolean>(false);
+  const [isPaused, setIsPaused] = useState<boolean>(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
+  const [isAvatarOpen, setIsAvatarOpen] = useState<boolean>(false);
+  const [isHudHidden, setIsHudHidden] = useState<boolean>(false);
+  const [isMuted, setIsMuted] = useState<boolean>(() => audioEngine.getMutedState());
+  const [collectingSong, setCollectingSong] = useState<SongItem | null>(null);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [inkWashKey, setInkWashKey] = useState<number>(0);
+  const [perfMetrics, setPerfMetrics] = useState<PerfMetrics | null>(null);
+
   const [verdantSnapshot, setVerdantSnapshot] = useState<VerdantHavenUiSnapshot>(
     INITIAL_VERDANT_UI_SNAPSHOT
   );
   const verdantActionsRef = useRef<VerdantCanvasActions | null>(null);
+  const wasFullscreenRef = useRef<boolean>(false);
+  const transitionTimerRef = useRef<number | null>(null);
 
+  // Legacy Level 2 virtual controls state (unchanged)
   const [playerControls, setPlayerControls] = useState<PlayerControls>({
     forward: false,
     backward: false,
@@ -42,6 +95,27 @@ export default function App() {
     joystickVector: { x: 0, y: 0 },
   });
 
+  const isInLevel1Zone =
+    !verdantSnapshot.isOnPathway &&
+    !verdantSnapshot.isOnHavenExterior &&
+    !verdantSnapshot.isInsideGreenhouse &&
+    !verdantSnapshot.isFirstPerson;
+
+  const isAnyModalOpen = isJukeboxOpen || isSettingsOpen || isAvatarOpen;
+
+  const triggerInkWash = useCallback(() => {
+    if (settings.reducedMotion) return;
+    setInkWashKey((k) => k + 1);
+  }, [settings.reducedMotion]);
+
+  const addToast = useCallback((title: string, subtitle?: string, accentColor?: string) => {
+    const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    setToasts((prev) => [...prev.slice(-1), { id, title, subtitle, accentColor }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 2800);
+  }, []);
+
   // Subscribe to SongExperienceManager state changes
   useEffect(() => {
     return songExperienceManager.subscribe((nextState) => {
@@ -49,9 +123,62 @@ export default function App() {
     });
   }, []);
 
-  // Reset virtual touch controls if gameplay pauses or a modal opens
+  // Sync audio mixer volumes & pause ducking
   useEffect(() => {
-    if (gameStage !== 'LEVEL1_GAMEPLAY' || isJukeboxOpen) {
+    audioEngine.setVolumes(
+      settings.masterVolume,
+      settings.musicVolume,
+      settings.sfxVolume
+    );
+  }, [settings.masterVolume, settings.musicVolume, settings.sfxVolume]);
+
+  useEffect(() => {
+    audioEngine.setPausedDuck(isPaused || isSettingsOpen || isAvatarOpen);
+  }, [isPaused, isSettingsOpen, isAvatarOpen]);
+
+  // Sync graphics quality preference to renderer budget
+  useEffect(() => {
+    qualitySettings.applyPreference(
+      settings.quality,
+      settings.bloomEnabled,
+      settings.particleScale
+    );
+  }, [settings.quality, settings.bloomEnabled, settings.particleScale]);
+
+  // Sync Level 1 touch/blur body hygiene & release wake lock on unmount
+  useEffect(() => {
+    return () => {
+      if (transitionTimerRef.current !== null) {
+        window.clearTimeout(transitionTimerRef.current);
+      }
+      releaseWakeLock();
+    };
+  }, []);
+
+  // Auto-pause if a mobile user exits fullscreen during active Level 1 gameplay
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      const isFs = Boolean(document.fullscreenElement);
+      if (
+        wasFullscreenRef.current &&
+        !isFs &&
+        device.isTouchFirst &&
+        isInLevel1Zone &&
+        gameStage === 'LEVEL1_GAMEPLAY'
+      ) {
+        setIsPaused(true);
+      }
+      wasFullscreenRef.current = isFs;
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+    };
+  }, [device.isTouchFirst, isInLevel1Zone, gameStage]);
+
+  // Reset legacy Level 2 virtual controls if gameplay pauses or a modal opens
+  useEffect(() => {
+    if (gameStage !== 'LEVEL1_GAMEPLAY' || isAnyModalOpen || isPaused) {
       setPlayerControls({
         forward: false,
         backward: false,
@@ -60,7 +187,14 @@ export default function App() {
         joystickVector: { x: 0, y: 0 },
       });
     }
-  }, [gameStage, isJukeboxOpen]);
+  }, [gameStage, isAnyModalOpen, isPaused]);
+
+  // Clear ink wash overlay after CSS animation finishes
+  useEffect(() => {
+    if (inkWashKey === 0) return;
+    const t = window.setTimeout(() => setInkWashKey(0), 700);
+    return () => window.clearTimeout(t);
+  }, [inkWashKey]);
 
   // Unlock audio & start ambient space pad on first valid user gesture
   useEffect(() => {
@@ -81,72 +215,238 @@ export default function App() {
     };
   }, []);
 
-  const handleBeginMission = () => {
+  // Coordinated global keyboard shortcuts (Esc priority stack, J collection in L1, H clean HUD in L1)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT')
+      ) {
+        if (e.key !== 'Escape') return;
+      }
+
+      if (e.key === 'Escape') {
+        if (activeExperience.selectedMemory) {
+          songExperienceManager.setSelectedMemory(null);
+        } else if (isSettingsOpen) {
+          setIsSettingsOpen(false);
+        } else if (isAvatarOpen) {
+          setIsAvatarOpen(false);
+        } else if (isJukeboxOpen) {
+          setIsJukeboxOpen(false);
+        } else if (!isInLevel1Zone) {
+          verdantActionsRef.current?.handleEscape();
+        } else if (gameStage === 'LEVEL1_GAMEPLAY') {
+          setIsPaused((prev) => !prev);
+        }
+        return;
+      }
+
+      if (!isInLevel1Zone || gameStage !== 'LEVEL1_GAMEPLAY') return;
+
+      const lower = e.key.toLowerCase();
+      if (lower === 'j' && !isSettingsOpen && !isAvatarOpen) {
+        setIsPaused(false);
+        setIsJukeboxOpen((prev) => !prev);
+      } else if (lower === 'h' && !isAnyModalOpen && !isPaused) {
+        setIsHudHidden((prev) => !prev);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    activeExperience.selectedMemory,
+    isSettingsOpen,
+    isAvatarOpen,
+    isJukeboxOpen,
+    isAnyModalOpen,
+    isPaused,
+    isInLevel1Zone,
+    gameStage,
+  ]);
+
+  const handlePlayFromTitle = useCallback(() => {
     audioEngine.unlockAudio();
     audioEngine.startAmbientSpacePad();
+    setIsAvatarOpen(false);
+    setIsSettingsOpen(false);
+    if (device.isTouchFirst) {
+      enterImmersiveLandscape().then((res) => {
+        if (res.fullscreenEntered) {
+          wasFullscreenRef.current = true;
+        }
+      });
+    }
+    triggerInkWash();
+    setGameStage('INTRO_NARRATION');
+  }, [device.isTouchFirst, triggerInkWash]);
+
+  const handleBeginMission = useCallback(() => {
+    audioEngine.unlockAudio();
+    audioEngine.startAmbientSpacePad();
+    settingsStore.update({ hasSeenIntro: true });
+    triggerInkWash();
     setGameStage('TRANSITION_TO_LEVEL1');
-    setTimeout(() => {
+    if (transitionTimerRef.current !== null) {
+      window.clearTimeout(transitionTimerRef.current);
+    }
+    transitionTimerRef.current = window.setTimeout(() => {
       setGameStage('LEVEL1_BRIEF');
-    }, 2500);
-  };
+      transitionTimerRef.current = null;
+    }, settings.reducedMotion ? 700 : 2100);
+  }, [settings.reducedMotion, triggerInkWash]);
 
-  // Triggered when player collects a floating album cover
-  const handleCollectSong = (song: SongItem) => {
-    if (!songExperienceManager.canCollectAlbum()) return;
+  // Triggered when a floating album finishes its 1.38s flight into the backpack core
+  const handleCollectSong = useCallback(
+    (song: SongItem) => {
+      if (!songExperienceManager.canCollectAlbum()) return;
 
-    setCollectedIds((prev) => {
-      if (prev.includes(song.id)) return prev;
-      return [...prev, song.id];
-    });
-    songExperienceManager.startExperience(song);
-  };
+      setCollectedIds((prev) => {
+        if (prev.includes(song.id)) return prev;
+        return [...prev, song.id];
+      });
+      addToast(song.title, `Fragment recovered · ${song.artist}`, song.color);
+      songExperienceManager.startExperience(song);
+    },
+    [addToast]
+  );
 
   // Triggered when user launches a collected song world from the Album Collection modal
-  const handleRevisitExperience = (song: SongItem) => {
+  const handleRevisitExperience = useCallback((song: SongItem) => {
     if (!songExperienceManager.canCollectAlbum()) return;
+    setIsJukeboxOpen(false);
+    setIsPaused(false);
     songExperienceManager.startExperience(song);
-  };
+  }, []);
 
-  const handleAllCollectedSequenceDone = () => {
+  const handleAllCollectedSequenceDone = useCallback(() => {
     setGameStage('LEVEL1_COMPLETION');
-  };
+  }, []);
 
-  const handleContinueToFinished = () => {
+  const handleContinueToFinished = useCallback(() => {
     setGameStage('LEVEL1_FINISHED');
-  };
+  }, []);
 
-  const handleWalkToVerdantHaven = () => {
+  const handleWalkToVerdantHaven = useCallback(() => {
+    setIsPaused(false);
+    setIsJukeboxOpen(false);
     setGameStage('LEVEL1_GAMEPLAY');
-    setTimeout(() => {
+    window.setTimeout(() => {
       verdantActionsRef.current?.guideToPathway();
     }, 60);
-  };
+  }, []);
 
-  const handleSkipToLevel2 = () => {
+  const handleSkipToLevel2 = useCallback(() => {
     songExperienceManager.forceReset();
     setIsJukeboxOpen(false);
+    setIsPaused(false);
+    setIsSettingsOpen(false);
+    setIsAvatarOpen(false);
+    setCollectingSong(null);
     setCollectedIds(SONGS_DATA.map((s) => s.id));
     setGameStage('LEVEL1_GAMEPLAY');
-    setTimeout(() => {
+    window.setTimeout(() => {
       verdantActionsRef.current?.skipToLevel2();
     }, 50);
-  };
+  }, []);
 
-  const handleReplayLevel1 = () => {
+  const handleReplayLevel1 = useCallback(() => {
     songExperienceManager.forceReset();
     setCollectedIds([]);
     setIsJukeboxOpen(false);
+    setIsPaused(false);
+    setIsSettingsOpen(false);
+    setIsAvatarOpen(false);
+    setCollectingSong(null);
     setVerdantSnapshot(INITIAL_VERDANT_UI_SNAPSHOT);
     setGameStage('LEVEL1_GAMEPLAY');
-  };
+  }, []);
 
-  const handleLaunchExperienceFromSummary = (song: SongItem) => {
+  const handleLaunchExperienceFromSummary = useCallback((song: SongItem) => {
     songExperienceManager.forceReset();
+    setIsPaused(false);
     setGameStage('LEVEL1_GAMEPLAY');
-    setTimeout(() => {
+    window.setTimeout(() => {
       songExperienceManager.startExperience(song);
     }, 80);
-  };
+  }, []);
+
+  const handleToggleMute = useCallback(() => {
+    const nextMuted = audioEngine.toggleMute();
+    setIsMuted(nextMuted);
+    verdantActionsRef.current?.syncMuteState();
+  }, []);
+
+  const handleMuteChange = useCallback(() => {
+    setIsMuted(audioEngine.getMutedState());
+    verdantActionsRef.current?.syncMuteState();
+  }, []);
+
+  // Level 2 callbacks (unchanged)
+  const handleVerdantInteract = useCallback(() => verdantActionsRef.current?.interact(), []);
+  const handleVerdantSecondaryInteract = useCallback(
+    () => verdantActionsRef.current?.secondaryInteract(),
+    []
+  );
+  const handleVerdantPourStart = useCallback(() => verdantActionsRef.current?.setPourHeld(true), []);
+  const handleVerdantPourEnd = useCallback(() => verdantActionsRef.current?.setPourHeld(false), []);
+  const handleVerdantCloseLetter = useCallback(() => verdantActionsRef.current?.closeLetter(), []);
+  const handleVerdantTurnLetterPage = useCallback(
+    (dir: -1 | 1) => verdantActionsRef.current?.turnLetterPage(dir),
+    []
+  );
+  const handleVerdantToggleJournal = useCallback(
+    () => verdantActionsRef.current?.toggleJournal(),
+    []
+  );
+  const handleVerdantTurnJournalPage = useCallback(
+    (dir: -1 | 1) => verdantActionsRef.current?.turnJournalPage(dir),
+    []
+  );
+
+  // Single contextual prompt for Level 1 (both desktop prompt line & mobile 72px action button)
+  const level1Prompt = useMemo<ContextualPromptInfo | null>(() => {
+    if (!isInLevel1Zone || gameStage !== 'LEVEL1_GAMEPLAY' || isPaused || isAnyModalOpen) {
+      return null;
+    }
+    if (activeExperience.selectedMemory) {
+      return {
+        label: 'Close memory',
+        keyHint: 'Esc',
+        actionId: 'close_memory',
+      };
+    }
+    if (activeExperience.nearbyMemory) {
+      return {
+        label: 'Inspect memory',
+        keyHint: 'E',
+        actionId: 'inspect_memory',
+      };
+    }
+    return null;
+  }, [
+    isInLevel1Zone,
+    gameStage,
+    isPaused,
+    isAnyModalOpen,
+    activeExperience.selectedMemory,
+    activeExperience.nearbyMemory,
+  ]);
+
+  const handlePromptAction = useCallback((actionId: ContextualPromptInfo['actionId']) => {
+    if (actionId === 'close_memory') {
+      songExperienceManager.setSelectedMemory(null);
+    } else if (actionId === 'inspect_memory') {
+      verdantActionsRef.current?.triggerExperienceInteract();
+    } else if (actionId === 'open_collection') {
+      setIsJukeboxOpen(true);
+    }
+  }, []);
 
   const locationTitle = verdantSnapshot.isInsideGreenhouse
     ? 'The Verdant Haven · Biodome'
@@ -154,68 +454,211 @@ export default function App() {
       ? 'The Verdant Haven'
       : 'Asteroid of Echoes';
 
+  const currentPreset = qualitySettings.getPreset();
+  const rootThemeClasses = isInLevel1Zone
+    ? [
+        'theme-l1',
+        settings.highContrast ? 'l1-hc' : '',
+        !currentPreset.enableUiBlur ? 'l1-no-blur' : '',
+        settings.textSize === 'large' ? 'l1-text-large' : '',
+        settings.reducedMotion ? 'l1-reduced-motion' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')
+    : '';
+
+  const showTouchControls =
+    isInLevel1Zone &&
+    device.isTouchFirst &&
+    gameStage === 'LEVEL1_GAMEPLAY' &&
+    !isPaused &&
+    !isAnyModalOpen &&
+    !(device.isSmallPhone && device.isPortrait);
+
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-slate-950 font-sans select-none text-slate-100">
+    <div
+      className={`relative w-screen h-[100dvh] overflow-hidden bg-[#0b0a1f] font-sans select-none text-slate-100 ${rootThemeClasses}`}
+    >
       {/* 3D WebGL Canvas Layer */}
       <GameCanvas
         gameStage={gameStage}
         collectedIds={collectedIds}
         activeExperience={activeExperience}
-        isModalOpen={isJukeboxOpen}
+        isModalOpen={isAnyModalOpen}
+        isPaused={isPaused}
+        isWardrobeOpen={isAvatarOpen}
+        enablePerfMetrics={device.isPerfFlag}
         onCollectSong={handleCollectSong}
+        onCollectingSongChange={setCollectingSong}
         onAllCollectedSequenceDone={handleAllCollectedSequenceDone}
+        onPerfMetrics={setPerfMetrics}
         playerControls={playerControls}
         onVerdantSnapshot={setVerdantSnapshot}
         verdantActionsRef={verdantActionsRef}
       />
 
-      {/* Intro Narration UI Overlay */}
+      {/* Cinematic Title Screen */}
+      {gameStage === 'TITLE' && !isSettingsOpen && !isAvatarOpen && (
+        <TitleScreen
+          onPlay={handlePlayFromTitle}
+          onOpenAvatar={() => setIsAvatarOpen(true)}
+          onOpenSettings={() => setIsSettingsOpen(true)}
+          isIosSafari={device.isIosSafari}
+          isStandalone={device.isStandalone}
+          isSmallPhone={device.isSmallPhone}
+          reducedMotion={settings.reducedMotion}
+        />
+      )}
+
+      {/* Intro Narration Signal Log */}
       {gameStage === 'INTRO_NARRATION' && (
-        <IntroOverlay onBeginMission={handleBeginMission} />
+        <IntroOverlay
+          onComplete={handleBeginMission}
+          autoAdvance={settings.autoAdvanceSignal}
+          reducedMotion={settings.reducedMotion}
+          isSmallPhone={device.isSmallPhone}
+        />
       )}
 
       {/* Level 1 Briefing Overlay */}
       {gameStage === 'LEVEL1_BRIEF' && (
-        <LevelBriefOverlay onDismiss={() => setGameStage('LEVEL1_GAMEPLAY')} />
+        <LevelBriefOverlay
+          onDismiss={() => setGameStage('LEVEL1_GAMEPLAY')}
+          reducedMotion={settings.reducedMotion}
+          isSmallPhone={device.isSmallPhone}
+        />
       )}
 
-      {/* Main HUD during Level 1 Gameplay & Completion + Level 2 Exploration */}
+      {/* Main Gameplay & Completion HUDs */}
       {(gameStage === 'LEVEL1_GAMEPLAY' || gameStage === 'LEVEL1_COMPLETION') && (
         <>
-          <HUD
-            collectedCount={collectedIds.length}
-            totalCount={TOTAL_SONGS_COUNT}
-            activeExperience={activeExperience}
-            onOpenJukebox={() => setIsJukeboxOpen(true)}
-            playerControls={playerControls}
-            setPlayerControls={setPlayerControls}
-            locationTitle={locationTitle}
-            hideControlsGuide={verdantSnapshot.isFirstPerson}
-            onSkipToLevel2={handleSkipToLevel2}
-            showSkipToLevel2={!verdantSnapshot.isOnHavenExterior && !verdantSnapshot.isInsideGreenhouse}
+          {isInLevel1Zone ? (
+            <>
+              <Level1HUD
+                collectedIds={collectedIds}
+                totalCount={TOTAL_SONGS_COUNT}
+                activeExperience={activeExperience}
+                locationTitle={locationTitle}
+                isMuted={isMuted}
+                isHidden={isHudHidden || isAvatarOpen}
+                isSmallPhone={device.isSmallPhone}
+                isDevFlag={device.isDevFlag}
+                prompt={device.isTouchFirst ? null : level1Prompt}
+                onOpenJukebox={() => {
+                  setIsPaused(false);
+                  setIsJukeboxOpen(true);
+                }}
+                onOpenPause={() => setIsPaused(true)}
+                onToggleMute={handleToggleMute}
+                onPromptAction={handlePromptAction}
+                onSkipToLevel2={handleSkipToLevel2}
+              />
+              {showTouchControls && (
+                <TouchControls
+                  enabled={showTouchControls}
+                  touchSize={settings.touchSize}
+                  touchOpacity={settings.touchOpacity}
+                  leftHanded={settings.leftHanded}
+                  prompt={level1Prompt}
+                  onPromptAction={handlePromptAction}
+                />
+              )}
+            </>
+          ) : (
+            <HUD
+              collectedCount={collectedIds.length}
+              totalCount={TOTAL_SONGS_COUNT}
+              activeExperience={activeExperience}
+              onOpenJukebox={() => setIsJukeboxOpen(true)}
+              playerControls={playerControls}
+              setPlayerControls={setPlayerControls}
+              locationTitle={locationTitle}
+              hideControlsGuide={verdantSnapshot.isFirstPerson}
+              onSkipToLevel2={handleSkipToLevel2}
+              showSkipToLevel2={
+                !verdantSnapshot.isOnHavenExterior && !verdantSnapshot.isInsideGreenhouse
+              }
+              onMuteChange={handleMuteChange}
+            />
+          )}
+
+          <ExperienceHUD
+            experience={activeExperience}
+            theme={isInLevel1Zone ? 'l1' : 'legacy'}
+            isSmallPhone={device.isSmallPhone}
+            isHidden={isInLevel1Zone && (isHudHidden || isAvatarOpen)}
           />
-          <ExperienceHUD experience={activeExperience} />
-          {!isJukeboxOpen && gameStage === 'LEVEL1_GAMEPLAY' && (
+
+          {!isAnyModalOpen && !isPaused && gameStage === 'LEVEL1_GAMEPLAY' && (
             <VerdantHavenHUD
               snapshot={verdantSnapshot}
-              onTriggerInteract={() => verdantActionsRef.current?.interact()}
-              onSecondaryInteract={() => verdantActionsRef.current?.secondaryInteract()}
-              onPourStart={() => verdantActionsRef.current?.setPourHeld(true)}
-              onPourEnd={() => verdantActionsRef.current?.setPourHeld(false)}
-              onCloseLetter={() => verdantActionsRef.current?.closeLetter()}
-              onTurnLetterPage={(dir) => verdantActionsRef.current?.turnLetterPage(dir)}
-              onToggleJournal={() => verdantActionsRef.current?.toggleJournal()}
-              onTurnJournalPage={(dir) => verdantActionsRef.current?.turnJournalPage(dir)}
+              onTriggerInteract={handleVerdantInteract}
+              onSecondaryInteract={handleVerdantSecondaryInteract}
+              onPourStart={handleVerdantPourStart}
+              onPourEnd={handleVerdantPourEnd}
+              onCloseLetter={handleVerdantCloseLetter}
+              onTurnLetterPage={handleVerdantTurnLetterPage}
+              onToggleJournal={handleVerdantToggleJournal}
+              onTurnJournalPage={handleVerdantTurnJournalPage}
             />
           )}
         </>
       )}
+
+      {/* Subtle Serif Title Card During 1.38s Album Collection Flight */}
+      {collectingSong && isInLevel1Zone && gameStage === 'LEVEL1_GAMEPLAY' && (
+        <div
+          aria-live="polite"
+          className="fixed inset-x-0 bottom-14 sm:bottom-20 z-25 pointer-events-none flex justify-center px-4"
+        >
+          <div className="l1-glass l1-panel-in rounded-xl px-6 py-3 text-center max-w-md">
+            <div className="text-[11px] uppercase tracking-[0.26em] text-[#f1dfb4]/85">
+              Recovering fragment
+            </div>
+            <div className="font-serif italic text-2xl sm:text-3xl text-[#f3eef8] leading-tight mt-0.5">
+              {collectingSong.title}
+            </div>
+            <div className="text-xs text-[#f3eef8]/70 mt-0.5">{collectingSong.artist}</div>
+          </div>
+        </div>
+      )}
+
+      {/* Clean HUD restore hint when hidden via H */}
+      {isInLevel1Zone &&
+        isHudHidden &&
+        !isPaused &&
+        !isAnyModalOpen &&
+        gameStage === 'LEVEL1_GAMEPLAY' && (
+          <button
+            type="button"
+            onClick={() => setIsHudHidden(false)}
+            className="fixed bottom-3 right-3 z-20 px-3 py-1.5 rounded-lg text-[11px] tracking-[0.14em] uppercase text-[#f3eef8]/55 hover:text-[#f3eef8] bg-[#0b0a1f]/40 border border-[#f3eef8]/15 transition-colors cursor-pointer l1-safe-right l1-safe-bottom"
+          >
+            Show HUD (H)
+          </button>
+        )}
 
       {/* Level 1 Completion Banner */}
       {gameStage === 'LEVEL1_COMPLETION' && (
         <CompletionOverlay
           onContinue={handleContinueToFinished}
           onWalkToVerdantHaven={handleWalkToVerdantHaven}
+          reducedMotion={settings.reducedMotion}
+        />
+      )}
+
+      {/* Pause Menu (Level 1) */}
+      {isPaused && !isAnyModalOpen && isInLevel1Zone && gameStage === 'LEVEL1_GAMEPLAY' && (
+        <PauseMenu
+          collectedIds={collectedIds}
+          onResume={() => setIsPaused(false)}
+          onOpenCollection={() => {
+            setIsPaused(false);
+            setIsJukeboxOpen(true);
+          }}
+          onOpenAvatar={() => setIsAvatarOpen(true)}
+          onOpenSettings={() => setIsSettingsOpen(true)}
+          onReplayLevel1={handleReplayLevel1}
         />
       )}
 
@@ -226,6 +669,26 @@ export default function App() {
           activeSongId={activeExperience.song?.id ?? null}
           onClose={() => setIsJukeboxOpen(false)}
           onExperienceSong={handleRevisitExperience}
+          theme={isInLevel1Zone ? 'l1' : 'legacy'}
+          isSmallPhone={device.isSmallPhone}
+          reducedMotion={settings.reducedMotion}
+        />
+      )}
+
+      {/* Settings Panel (Controls, Graphics, Audio, Accessibility) */}
+      {isSettingsOpen && (
+        <SettingsPanel
+          settings={settings}
+          isTouchFirst={device.isTouchFirst}
+          onClose={() => setIsSettingsOpen(false)}
+        />
+      )}
+
+      {/* Right-Docked Avatar Customizer (live 3/4 portrait preview) */}
+      {isAvatarOpen && (
+        <AvatarCustomizer
+          appearance={appearance}
+          onClose={() => setIsAvatarOpen(false)}
         />
       )}
 
@@ -235,8 +698,31 @@ export default function App() {
           onReplayLevel1={handleReplayLevel1}
           onLaunchExperienceFromSummary={handleLaunchExperienceFromSummary}
           onTravelToVerdantHaven={handleWalkToVerdantHaven}
+          reducedMotion={settings.reducedMotion}
         />
       )}
+
+      {/* Level 1 Toast Stack (max 2) */}
+      {isInLevel1Zone && toasts.length > 0 && (
+        <L1ToastStack toasts={toasts} isSmallPhone={device.isSmallPhone} />
+      )}
+
+      {/* Soft Moonlit Ink-Wash Stage Transition */}
+      {inkWashKey > 0 && (
+        <div
+          key={inkWashKey}
+          aria-hidden="true"
+          className="l1-ink-wash fixed inset-0 z-[70] pointer-events-none"
+        />
+      )}
+
+      {/* Dev-Only ?perf Metrics Overlay */}
+      {device.isPerfFlag && <PerfOverlay metrics={perfMetrics} />}
+
+      {/* Small Phone Portrait Rotate Prompt */}
+      <RotateDevicePrompt
+        visible={device.isSmallPhone && device.isPortrait && gameStage !== 'TITLE'}
+      />
     </div>
   );
 }

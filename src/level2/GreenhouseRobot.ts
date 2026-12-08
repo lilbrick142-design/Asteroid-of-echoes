@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { disposeObject3DTree } from '../experiences/utils/proceduralShapes';
 import { EnvironmentStatus } from './types';
+import { isInRobotKeepClear } from './InteriorWalkArea';
+import { ROBOT_KEEP_CLEAR } from './layout';
 
 const _toPlayer = new THREE.Vector3();
 const _toTarget = new THREE.Vector3();
@@ -30,7 +32,9 @@ export class GreenhouseRobot {
 
   private baseWaypoints: THREE.Vector3[] = [];
   private gardenWaypoints: THREE.Vector3[] = [];
+  private companionParkPos: THREE.Vector3;
   private gardenUnlocked = false;
+  private levelCompleted = false;
   private waypointIndex = 0;
   private dwellTimer = 2.0;
   private currentYaw = 0;
@@ -42,6 +46,8 @@ export class GreenhouseRobot {
     this.rootGroup.name = 'greenhouse_maintenance_robot';
     this.position.set(-3.3, floorY, -86.4);
     this.rootGroup.position.copy(this.position);
+    // Companion parking spot beside the Hero Rose mound (-1.65, -106.8), outside portal keep-clear & inside wall arc r<=4.0
+    this.companionParkPos = new THREE.Vector3(0.15, floorY, -106.75);
 
     this.baseWaypoints = [
       new THREE.Vector3(-3.3, floorY, -86.4),
@@ -53,8 +59,9 @@ export class GreenhouseRobot {
     ];
     this.gardenWaypoints = [
       ...this.baseWaypoints,
-      new THREE.Vector3(2.2, floorY, -99.8),
-      new THREE.Vector3(-2.1, floorY, -101.4),
+      new THREE.Vector3(2.85, floorY, -99.8),
+      new THREE.Vector3(2.45, floorY, -104.2),
+      new THREE.Vector3(-2.65, floorY, -102.2),
     ];
 
     const whiteMat = new THREE.MeshStandardMaterial({
@@ -232,6 +239,15 @@ export class GreenhouseRobot {
     this.gardenUnlocked = unlocked;
   }
 
+  public setLevelCompleted(completed: boolean) {
+    if (this.levelCompleted === completed) return;
+    this.levelCompleted = completed;
+    if (completed) {
+      this.currentStatusText = 'Sanctuary in full bloom.';
+      this.renderScreen(this.currentStatusText);
+    }
+  }
+
   public getStatusText(): string {
     return this.currentStatusText;
   }
@@ -278,7 +294,11 @@ export class GreenhouseRobot {
     if (this.messageTimer > 6.5) {
       this.messageTimer = 0;
       let nextMsg = 'Greenhouse conditions optimal.';
-      if (env.reservoirPct < 35) {
+      if (this.levelCompleted) {
+        nextMsg = env.reservoirPct < 35
+          ? 'Reservoir low — garden resting.'
+          : 'Sanctuary in full bloom.';
+      } else if (env.reservoirPct < 35) {
         nextMsg = 'Water reservoir needs attention.';
       } else if (env.humidityPct > 80) {
         nextMsg = 'Elevated misting humidity.';
@@ -293,8 +313,21 @@ export class GreenhouseRobot {
       }
     }
 
+    const inKeepClear = isInRobotKeepClear(this.position.x, this.position.z);
     const distToPlayer = Math.hypot(playerPos.x - this.position.x, playerPos.z - this.position.z);
-    if (distToPlayer < 2.35) {
+
+    // If stopped inside the portal keep-clear zone near the player, sidestep smoothly to the nearer flank
+    if (distToPlayer < 2.35 && inKeepClear) {
+      const sideSign = this.position.x >= 0 ? 1 : -1;
+      const escapeX = sideSign * (ROBOT_KEEP_CLEAR.maxX + 0.55);
+      const dx = escapeX - this.position.x;
+      const step = Math.sign(dx) * Math.min(Math.abs(dx), 0.95 * delta);
+      this.position.x += step;
+      this.rootGroup.position.copy(this.position);
+      this.wheels.forEach((w) => {
+        w.rotation.x += Math.abs(step) * 6.8;
+      });
+    } else if (distToPlayer < 2.35) {
       _toPlayer.set(playerPos.x - this.position.x, 0, playerPos.z - this.position.z);
       if (_toPlayer.lengthSq() > 0.001) {
         const targetYaw = Math.atan2(_toPlayer.x, _toPlayer.z);
@@ -307,7 +340,53 @@ export class GreenhouseRobot {
       this.headGroup.rotation.y = Math.sin(elapsed * 1.4) * 0.08;
       this.armLeft.rotation.x = Math.sin(elapsed * 2.0) * 0.04;
       this.armRight.rotation.x = -Math.sin(elapsed * 2.0) * 0.04;
-      this.scannerLensMat.emissiveIntensity = 0.55;
+      this.scannerLensMat.emissiveIntensity = this.levelCompleted ? 0.68 : 0.55;
+      return;
+    }
+
+    // Companion mode after level completion: cruise via outer flank (never linger in portal) and park beside the Hero Rose
+    if (this.levelCompleted) {
+      let goalX = this.companionParkPos.x;
+      let goalZ = this.companionParkPos.z;
+      // Route around the keep-clear rectangle if approaching from the south main dome
+      if (this.position.z > -103.2 && Math.abs(this.position.x) < ROBOT_KEEP_CLEAR.maxX + 0.35) {
+        goalX = this.position.x >= 0 ? 2.85 : -2.85;
+        goalZ = -103.6;
+      }
+      _toTarget.set(goalX - this.position.x, 0, goalZ - this.position.z);
+      const distGoal = _toTarget.length();
+      if (distGoal < 0.22 && Math.hypot(this.companionParkPos.x - this.position.x, this.companionParkPos.z - this.position.z) < 0.3) {
+        // Gently face the Hero Rose mound (-1.65, -106.8) with warm attentive motion
+        const roseYaw = Math.atan2(-1.65 - this.position.x, -106.8 - this.position.z);
+        let diff = roseYaw - this.currentYaw;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        this.currentYaw += diff * Math.min(1, delta * 2.6);
+        this.rootGroup.rotation.y = this.currentYaw;
+        this.headGroup.rotation.y = Math.sin(elapsed * 0.85) * 0.14;
+        this.armLeft.rotation.x = Math.sin(elapsed * 1.4) * 0.06;
+        this.armRight.rotation.x = Math.cos(elapsed * 1.4) * 0.06;
+        this.forearmLeft.rotation.x = Math.sin(elapsed * 1.4 + 0.5) * 0.05;
+        this.forearmRight.rotation.x = Math.cos(elapsed * 1.4 + 0.5) * 0.05;
+        this.scannerLensMat.emissiveIntensity = 0.62 + Math.sin(elapsed * 2.2) * 0.12;
+        this.statusLedMat.emissive.setHex(0x6ee7b7);
+        return;
+      }
+      _toTarget.normalize();
+      const speed = 0.78;
+      this.position.x += _toTarget.x * speed * delta;
+      this.position.z += _toTarget.z * speed * delta;
+      this.rootGroup.position.copy(this.position);
+      const desiredYaw = Math.atan2(_toTarget.x, _toTarget.z);
+      let diff = desiredYaw - this.currentYaw;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      this.currentYaw += diff * Math.min(1, delta * 4.2);
+      this.rootGroup.rotation.y = this.currentYaw;
+      this.wheels.forEach((w) => {
+        w.rotation.x += speed * delta * 6.8;
+      });
+      this.statusLedMat.emissive.setHex(0x6ee7b7);
       return;
     }
 
@@ -317,16 +396,22 @@ export class GreenhouseRobot {
     const dist = _toTarget.length();
 
     if (dist < 0.25) {
-      this.dwellTimer -= delta;
-      this.armLeft.rotation.x = Math.sin(elapsed * 3.0) * 0.14;
-      this.armRight.rotation.x = Math.cos(elapsed * 3.0) * 0.14;
-      this.forearmLeft.rotation.x = Math.sin(elapsed * 3.0 + 0.6) * 0.12;
-      this.forearmRight.rotation.x = Math.cos(elapsed * 3.0 + 0.6) * 0.12;
-      this.headGroup.rotation.y = Math.sin(elapsed * 1.5) * 0.26;
-      this.scannerLensMat.emissiveIntensity = 0.72 + Math.sin(elapsed * 5.0) * 0.22;
-      if (this.dwellTimer <= 0) {
+      // Never dwell inside the portal keep-clear zone
+      if (inKeepClear) {
         this.waypointIndex = (this.waypointIndex + 1) % activeWaypoints.length;
-        this.dwellTimer = 3.2 + (this.waypointIndex % 3) * 1.4;
+        this.dwellTimer = 3.2;
+      } else {
+        this.dwellTimer -= delta;
+        this.armLeft.rotation.x = Math.sin(elapsed * 3.0) * 0.14;
+        this.armRight.rotation.x = Math.cos(elapsed * 3.0) * 0.14;
+        this.forearmLeft.rotation.x = Math.sin(elapsed * 3.0 + 0.6) * 0.12;
+        this.forearmRight.rotation.x = Math.cos(elapsed * 3.0 + 0.6) * 0.12;
+        this.headGroup.rotation.y = Math.sin(elapsed * 1.5) * 0.26;
+        this.scannerLensMat.emissiveIntensity = 0.72 + Math.sin(elapsed * 5.0) * 0.22;
+        if (this.dwellTimer <= 0) {
+          this.waypointIndex = (this.waypointIndex + 1) % activeWaypoints.length;
+          this.dwellTimer = 3.2 + (this.waypointIndex % 3) * 1.4;
+        }
       }
     } else {
       _toTarget.normalize();

@@ -1,4 +1,5 @@
 export type GameStage =
+  | 'TITLE'
   | 'INTRO_NARRATION'
   | 'TRANSITION_TO_LEVEL1'
   | 'LEVEL1_BRIEF'
@@ -6,7 +7,18 @@ export type GameStage =
   | 'LEVEL1_COMPLETION'
   | 'LEVEL1_FINISHED';
 
-export type VisualQualityLevel = 'high' | 'balanced' | 'performance';
+export type VisualQualityLevel = 'low' | 'balanced' | 'high' | 'ultra' | 'performance';
+
+export type QualityPreference = 'auto' | 'low' | 'balanced' | 'high' | 'ultra';
+
+export type SongMotif =
+  | 'petals'
+  | 'binary_lights'
+  | 'lavender_pulse'
+  | 'star_glints'
+  | 'ray_fan'
+  | 'photo_motes'
+  | 'duet_lights';
 
 export type ExperienceType =
   | 'CELESTIAL_GARDEN'
@@ -36,6 +48,7 @@ export interface SongExperienceConfig {
   experienceType: ExperienceType;
   experienceTitle: string;
   experienceSubtitle: string;
+  motif?: SongMotif;
   color: string;
   secondaryColor: string;
   accentColor: string;
@@ -81,4 +94,66 @@ export interface PlayerControls {
   left: boolean;
   right: boolean;
   joystickVector: { x: number; y: number };
+}
+
+export type HelmetFinish = 'satin' | 'pearl' | 'rose_gold';
+
+export interface AppearanceConfig {
+  presetId: string;
+  suitColor: string;
+  helmetColor: string;
+  visorTint: string;
+  trimAccent: string;
+  coreGlow: string;
+  helmetFinish: HelmetFinish;
+  accessories: {
+    moonPin: boolean;
+    flowerSprig: boolean;
+    scarf: boolean;
+  };
+}
+
+export interface SettingsState {
+  sensitivity: number;
+  touchSensitivity: number;
+  invertY: boolean;
+  touchSize: number;
+  touchOpacity: number;
+  leftHanded: boolean;
+  autoAdvanceSignal: boolean;
+  hasSeenIntro: boolean;
+  quality: QualityPreference;
+  bloomEnabled: boolean;
+  particleScale: number;
+  masterVolume: number;
+  musicVolume: number;
+  sfxVolume: number;
+  textSize: 'normal' | 'large';
+  highContrast: boolean;
+  reducedMotion: boolean;
+}
+
+export interface ToastMessage {
+  id: string;
+  title: string;
+  subtitle?: string;
+  accentColor?: string;
+}
+
+export interface PerfMetrics {
+  fps: number;
+  p95Ms: number;
+  drawCalls: number;
+  triangles: number;
+  geometries: number;
+  textures: number;
+  activeLights: number;
+  pixelRatio: number;
+  heapMb: number | null;
+}
+
+export interface ContextualPromptInfo {
+  label: string;
+  keyHint?: string;
+  actionId: 'inspect_memory' | 'close_memory' | 'open_collection' | 'none';
 }

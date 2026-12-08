@@ -25,7 +25,25 @@ interface VerdantHavenHUDProps {
   onTurnJournalPage: (dir: -1 | 1) => void;
 }
 
-export const VerdantHavenHUD: React.FC<VerdantHavenHUDProps> = ({
+function getMemoryVignetteRgba(key?: string): string {
+  switch (key) {
+    case 'starlight_cool':
+    case 'melancholic':
+      return 'rgba(56, 98, 168, 0.28)';
+    case 'pink_bloom':
+    case 'nostalgic':
+      return 'rgba(196, 108, 146, 0.26)';
+    case 'water_light':
+    case 'gentle':
+      return 'rgba(72, 148, 176, 0.24)';
+    case 'golden_canopy':
+    case 'warm':
+    default:
+      return 'rgba(208, 152, 76, 0.28)';
+  }
+}
+
+export const VerdantHavenHUD: React.FC<VerdantHavenHUDProps> = React.memo(({
   snapshot,
   onTriggerInteract,
   onSecondaryInteract,
@@ -42,16 +60,34 @@ export const VerdantHavenHUD: React.FC<VerdantHavenHUDProps> = ({
     snapshot.state === 'letter_revealing' ||
     snapshot.state === 'letter_opening' ||
     snapshot.state === 'letter_reading' ||
-    snapshot.state === 'letter_closing' ||
-    snapshot.state === 'letter_open';
+    snapshot.state === 'letter_closing';
 
   const journalEligible =
     snapshot.isFirstPerson &&
     !isLetterActive &&
     snapshot.state !== 'flower_being_carried';
 
+  const memoryTint = snapshot.activeMemory
+    ? getMemoryVignetteRgba(
+        snapshot.activeMemory.visualPreset ||
+          snapshot.activeMemory.visualHint ||
+          snapshot.activeMemory.mood
+      )
+    : null;
+
   return (
     <div className="absolute inset-0 z-10 pointer-events-none select-none">
+      {/* Subtle mood-tinted radial memory vignette (no blur, no pulse) */}
+      {snapshot.activeMemory && snapshot.activeMemory.alpha > 0.01 && memoryTint && (
+        <div
+          className="fixed inset-0 z-[5] pointer-events-none"
+          style={{
+            opacity: snapshot.activeMemory.alpha,
+            background: `radial-gradient(ellipse at center, rgba(0,0,0,0) 46%, ${memoryTint} 100%)`,
+          }}
+        />
+      )}
+
       {/* Restrained Discovery Banner when Pathway Unlocks */}
       {snapshot.discoveryBannerVisible && !snapshot.isInsideGreenhouse && (
         <div className="fixed top-20 left-1/2 -translate-x-1/2 z-20 animate-fade-in">
@@ -344,4 +380,6 @@ export const VerdantHavenHUD: React.FC<VerdantHavenHUDProps> = ({
       )}
     </div>
   );
-};
+});
+
+VerdantHavenHUD.displayName = 'VerdantHavenHUD';

@@ -37,6 +37,74 @@ class AudioEngine {
   private activeCallbacks: ExperienceAudioCallbacks = {};
   private activeSong: SongItem | null = null;
 
+  // Additive volume & pause ducking controls (defaults match legacy levels)
+  private masterVolume = 1.0;
+  private musicVolume = 0.88;
+  private sfxVolume = 0.85;
+  private externalAmbientDucked = false;
+  private pauseDucked = false;
+  private lastBloomChimeMs = 0;
+
+  private computeAmbientTarget(): number {
+    if (this.isMuted) return 0;
+    const base = this.activeSong || this.externalAmbientDucked ? 0.018 : 0.12;
+    const duck = this.pauseDucked ? 0.35 : 1.0;
+    return base * this.masterVolume * this.musicVolume * duck;
+  }
+
+  private computeHtmlMusicVolume(): number {
+    const duck = this.pauseDucked ? 0.25 : 1.0;
+    return Math.max(0, Math.min(1, this.masterVolume * this.musicVolume * duck));
+  }
+
+  private computeSynthGain(): number {
+    if (this.isMuted || this.isPaused) return 0;
+    const duck = this.pauseDucked ? 0.25 : 1.0;
+    return 0.22 * this.masterVolume * this.musicVolume * duck;
+  }
+
+  private computeSfxGain(base: number): number {
+    if (this.isMuted) return 0;
+    return Math.max(0.0001, base * this.masterVolume * this.sfxVolume);
+  }
+
+  public setVolumes(master: number, music: number, sfx: number) {
+    this.masterVolume = Math.max(0, Math.min(1, master));
+    this.musicVolume = Math.max(0, Math.min(1, music));
+    this.sfxVolume = Math.max(0, Math.min(1, sfx));
+    this.applyCurrentLevels();
+  }
+
+  public setPausedDuck(paused: boolean) {
+    if (this.pauseDucked === paused) return;
+    this.pauseDucked = paused;
+    this.applyCurrentLevels();
+  }
+
+  private applyCurrentLevels() {
+    if (this.ctx && this.ambientGain) {
+      this.ambientGain.gain.setTargetAtTime(
+        this.computeAmbientTarget(),
+        this.ctx.currentTime,
+        0.14
+      );
+    }
+    if (this.sharedAudioEl && this.activeSong && this.fadeTimer === null) {
+      try {
+        this.sharedAudioEl.volume = this.computeHtmlMusicVolume();
+      } catch {
+        // Ignore read-only volume on mobile Safari
+      }
+    }
+    if (this.ctx && this.activeSynthGain) {
+      this.activeSynthGain.gain.setTargetAtTime(
+        this.computeSynthGain(),
+        this.ctx.currentTime,
+        0.12
+      );
+    }
+  }
+
   private initContext() {
     if (!this.ctx) {
       const AudioCtx =
@@ -101,23 +169,10 @@ class AudioEngine {
 
   public toggleMute(): boolean {
     this.isMuted = !this.isMuted;
-    if (this.ctx && this.ambientGain) {
-      this.ambientGain.gain.setTargetAtTime(
-        this.isMuted ? 0 : this.activeSong ? 0.02 : 0.12,
-        this.ctx.currentTime,
-        0.1
-      );
-    }
     if (this.sharedAudioEl) {
       this.sharedAudioEl.muted = this.isMuted;
     }
-    if (this.ctx && this.activeSynthGain) {
-      this.activeSynthGain.gain.setTargetAtTime(
-        this.isMuted || this.isPaused ? 0 : 0.2,
-        this.ctx.currentTime,
-        0.08
-      );
-    }
+    this.applyCurrentLevels();
     return this.isMuted;
   }
 
@@ -180,12 +235,15 @@ class AudioEngine {
 
   private setAmbientDucked(ducked: boolean) {
     if (!this.ctx || !this.ambientGain) return;
-    const target = this.isMuted ? 0 : ducked ? 0.015 : 0.12;
+    const base = ducked || this.externalAmbientDucked ? 0.015 : 0.12;
+    const duck = this.pauseDucked ? 0.35 : 1.0;
+    const target = this.isMuted ? 0 : base * this.masterVolume * this.musicVolume * duck;
     this.ambientGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.35);
   }
 
   public setExternalAmbientDuck(ducked: boolean) {
-    this.setAmbientDucked(ducked);
+    this.externalAmbientDucked = ducked;
+    this.setAmbientDucked(ducked || Boolean(this.activeSong));
   }
 
   private clearHtmlAudioListeners(el: HTMLAudioElement) {
@@ -279,8 +337,8 @@ class AudioEngine {
 
           this.activeCallbacks.onReady?.(getValidDuration(), false);
 
-          // Smooth fade-in to 0.88
-          let vol = 0.05;
+          // Smooth fade-in to configured music volume
+          let vol = 0.04;
           this.fadeTimer = window.setInterval(() => {
             if (sessionId !== this.activeSessionId) {
               if (this.fadeTimer !== null) {
@@ -289,13 +347,14 @@ class AudioEngine {
               }
               return;
             }
-            vol = Math.min(0.88, vol + 0.09);
+            const targetVol = this.computeHtmlMusicVolume();
+            vol = Math.min(targetVol, vol + 0.08);
             try {
               audio.volume = vol;
             } catch {
               // Some mobile browsers treat volume as read-only
             }
-            if (vol >= 0.88 && this.fadeTimer !== null) {
+            if (vol >= targetVol - 0.005 && this.fadeTimer !== null) {
               window.clearInterval(this.fadeTimer);
               this.fadeTimer = null;
             }
@@ -474,7 +533,7 @@ class AudioEngine {
     if (!this.usingFallback && this.sharedAudioEl) {
       this.sharedAudioEl.muted = this.isMuted;
       try {
-        this.sharedAudioEl.volume = 0.88;
+        this.sharedAudioEl.volume = this.computeHtmlMusicVolume();
       } catch {
         // Ignore read-only volume
       }
@@ -482,7 +541,7 @@ class AudioEngine {
     }
     if (this.ctx && this.activeSynthGain) {
       this.activeSynthGain.gain.setTargetAtTime(
-        this.isMuted ? 0 : 0.2,
+        this.computeSynthGain(),
         this.ctx.currentTime,
         0.08
       );
@@ -548,7 +607,7 @@ class AudioEngine {
     try {
       const now = this.ctx.currentTime;
       const gain = this.ctx.createGain();
-      gain.gain.setValueAtTime(0.26, now);
+      gain.gain.setValueAtTime(this.computeSfxGain(0.26), now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 1.1);
       gain.connect(this.ctx.destination);
 
@@ -573,6 +632,47 @@ class AudioEngine {
     }
   }
 
+  /**
+   * Soft harp-like chime for Celestial Garden rose blooms, throttled to <= 2/sec.
+   */
+  public playBloomChime() {
+    if (!this.ctx || this.isMuted || this.ctx.state !== 'running') return;
+    const nowMs = performance.now();
+    if (nowMs - this.lastBloomChimeMs < 520) return;
+    this.lastBloomChimeMs = nowMs;
+
+    try {
+      const palette = [523.25, 659.25, 783.99, 987.77, 1046.5, 1174.66];
+      const base = palette[Math.floor(Math.random() * palette.length)];
+      const t = this.ctx.currentTime;
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(this.computeSfxGain(0.045), t + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.72);
+      gain.connect(this.ctx.destination);
+
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(base, t);
+      osc.connect(gain);
+      osc.start(t);
+      osc.stop(t + 0.76);
+
+      const overtone = this.ctx.createOscillator();
+      overtone.type = 'sine';
+      overtone.frequency.setValueAtTime(base * 2, t);
+      const ovGain = this.ctx.createGain();
+      ovGain.gain.setValueAtTime(0.22, t);
+      overtone.connect(ovGain);
+      ovGain.connect(gain);
+      overtone.start(t);
+      overtone.stop(t + 0.55);
+    } catch {
+      // Ignore chime error
+    }
+  }
+
   public playBridgeRisingSound() {
     this.initContext();
     if (!this.ctx || this.isMuted) return;
@@ -580,8 +680,8 @@ class AudioEngine {
     try {
       const now = this.ctx.currentTime;
       const gain = this.ctx.createGain();
-      gain.gain.setValueAtTime(0.01, now);
-      gain.gain.linearRampToValueAtTime(0.26, now + 1.5);
+      gain.gain.setValueAtTime(0.005, now);
+      gain.gain.linearRampToValueAtTime(this.computeSfxGain(0.26), now + 1.5);
       gain.gain.linearRampToValueAtTime(0.001, now + 4.5);
       gain.connect(this.ctx.destination);
 

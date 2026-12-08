@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createSoftGlowTexture, disposeObject3DTree } from './utils/proceduralShapes';
 import { QualityPreset } from '../services/qualitySettings';
+import { TextureGenerator } from '../components/TextureGenerator';
 
 export interface CelestialModulation {
   starBrightness?: number;
@@ -67,6 +68,8 @@ export class CelestialEnvironmentSystem {
   private constellationStars: THREE.Points;
 
   private comets: SkyComet[] = [];
+  private nebulaSpriteList: { sprite: THREE.Sprite; baseAngle: number; dist: number; y: number; speed: number }[] = [];
+  private nebulaCloudTex: THREE.CanvasTexture;
   private glowTexture: THREE.CanvasTexture;
   private cometFreqMultiplier = 1.0;
 
@@ -74,6 +77,8 @@ export class CelestialEnvironmentSystem {
     this.rootGroup.name = 'celestial_environment_system';
     this.glowTexture = createSoftGlowTexture(128);
     this.glowTexture.userData.sharedAsset = false;
+    this.nebulaCloudTex = TextureGenerator.createNebulaCloudTexture(256);
+    this.nebulaCloudTex.userData.sharedAsset = false;
 
     // 1. Multi-Size Spectral Twinkling Starfield Shader
     const positions = new Float32Array(MAX_STARS * 3);
@@ -411,7 +416,31 @@ export class CelestialEnvironmentSystem {
         cooldown: 1.5 + i * 3.8,
       };
       this.resetCometTrajectory(comet);
+      comet.cooldown = 12 + i * 22 + Math.random() * 14;
       this.comets.push(comet);
+    }
+
+    // 5. Four large slow-drifting additive nebula sprites (lavender, rose, champagne, rare teal)
+    const spriteSpecs = [
+      { angle: -1.85, dist: 162, y: 38, scale: 96, color: 0xb9a7e6, opacity: 0.16, speed: 0.004 },
+      { angle: -1.1, dist: 170, y: 26, scale: 108, color: 0xe3b29c, opacity: 0.13, speed: -0.003 },
+      { angle: 0.55, dist: 165, y: 42, scale: 92, color: 0xf1dfb4, opacity: 0.11, speed: 0.0032 },
+      { angle: 2.3, dist: 172, y: 30, scale: 88, color: 0x7fd6dc, opacity: 0.09, speed: -0.0028 },
+    ];
+    for (const s of spriteSpecs) {
+      const mat = new THREE.SpriteMaterial({
+        map: this.nebulaCloudTex,
+        color: s.color,
+        transparent: true,
+        opacity: s.opacity,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const sprite = new THREE.Sprite(mat);
+      sprite.position.set(Math.cos(s.angle) * s.dist, s.y, Math.sin(s.angle) * s.dist);
+      sprite.scale.set(s.scale, s.scale * 0.62, 1);
+      this.rootGroup.add(sprite);
+      this.nebulaSpriteList.push({ sprite, baseAngle: s.angle, dist: s.dist, y: s.y, speed: s.speed });
     }
   }
 
@@ -430,16 +459,21 @@ export class CelestialEnvironmentSystem {
 
     comet.age = 0;
     comet.duration = 1.8 + Math.random() * 1.8;
-    comet.cooldown = (4.0 + Math.random() * 7.5) / Math.max(0.25, this.cometFreqMultiplier);
+    // Restrained poetic cadence (40-85s) at baseline; speeds up during boosted song experiences
+    const baseCd = this.cometFreqMultiplier <= 1.05 ? 40 + Math.random() * 45 : 4.5 + Math.random() * 7.5;
+    comet.cooldown = baseCd / Math.max(0.25, this.cometFreqMultiplier);
   }
 
   public applyQualityPreset(preset: QualityPreset, isSoftwareGl: boolean) {
-    const baseMax = isSoftwareGl ? 1600 : MAX_STARS;
-    const count = Math.max(500, Math.floor(baseMax * preset.particleDensity));
+    const targetStars = isSoftwareGl ? Math.min(1400, preset.starCount) : preset.starCount;
+    const count = Math.max(500, Math.min(MAX_STARS, Math.round(targetStars)));
     this.starGeo.setDrawRange(0, count);
     this.starUniforms.uPixelRatio.value = isSoftwareGl
       ? 1
       : Math.min(window.devicePixelRatio, preset.maxPixelRatio);
+    for (let i = 0; i < this.nebulaSpriteList.length; i++) {
+      this.nebulaSpriteList[i].sprite.visible = i < preset.nebulaSprites;
+    }
   }
 
   public setModulation(mod: CelestialModulation) {
@@ -532,6 +566,17 @@ export class CelestialEnvironmentSystem {
     }
     this.constellationPivot.rotation.y = elapsed * 0.0045;
 
+    for (let i = 0; i < this.nebulaSpriteList.length; i++) {
+      const ns = this.nebulaSpriteList[i];
+      if (!ns.sprite.visible) continue;
+      const a = ns.baseAngle + elapsed * ns.speed;
+      ns.sprite.position.set(
+        Math.cos(a) * ns.dist,
+        ns.y + Math.sin(elapsed * 0.08 + i * 1.4) * 3.2,
+        Math.sin(a) * ns.dist
+      );
+    }
+
     for (let i = 0; i < this.comets.length; i++) {
       const c = this.comets[i];
       if (c.cooldown > 0) {
@@ -565,5 +610,6 @@ export class CelestialEnvironmentSystem {
   public dispose() {
     disposeObject3DTree(this.rootGroup);
     this.glowTexture.dispose();
+    this.nebulaCloudTex.dispose();
   }
 }

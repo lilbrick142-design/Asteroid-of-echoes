@@ -12,6 +12,8 @@ export class VerdantHavenAudio {
   // Sanctuary background music & ambience
   private musicActive = false;
   private musicMasterGain: GainNode | null = null;
+  private musicBusFilter: BiquadFilterNode | null = null;
+  private lastFilterTargetHz = 2600;
   private musicOscs: OscillatorNode[] = [];
   private ventSource: AudioBufferSourceNode | null = null;
   private ventGain: GainNode | null = null;
@@ -24,6 +26,12 @@ export class VerdantHavenAudio {
   private pourSource: AudioBufferSourceNode | null = null;
   private pourSplashTimer: number | null = null;
   private isPouringSoundActive = false;
+
+  // Continuous vertical garden drip-line trickle/mist state
+  private dripGain: GainNode | null = null;
+  private dripSource: AudioBufferSourceNode | null = null;
+  private dripDropTimer: number | null = null;
+  private isDripSoundActive = false;
 
   private lastFootstepMs = 0;
   private audioMode: 'greenhouse' | 'letter' | 'memory' | 'resting' | 'garden' = 'greenhouse';
@@ -132,10 +140,18 @@ export class VerdantHavenAudio {
     this.musicActive = true;
 
     const now = ctx.currentTime;
+    const busFilter = ctx.createBiquadFilter();
+    busFilter.type = 'lowpass';
+    busFilter.frequency.setValueAtTime(2600, now);
+    busFilter.Q.setValueAtTime(0.6, now);
+    busFilter.connect(this.masterGain);
+    this.musicBusFilter = busFilter;
+    this.lastFilterTargetHz = 2600;
+
     const musicGain = ctx.createGain();
     musicGain.gain.setValueAtTime(0.0001, now);
     musicGain.gain.linearRampToValueAtTime(0.24, now + 2.8);
-    musicGain.connect(this.masterGain);
+    musicGain.connect(busFilter);
     this.musicMasterGain = musicGain;
 
     // Warm, peaceful Fmaj9 ambient pad (low-passed softly)
@@ -265,6 +281,8 @@ export class VerdantHavenAudio {
   public stopGreenhouseSanctuaryAudio(fadeSec = 1.1) {
     this.musicActive = false;
     this.stopPouringWater();
+    this.stopDripLineWater();
+    this.musicBusFilter = null;
 
     if (this.pianoTimer !== null) {
       window.clearInterval(this.pianoTimer);
@@ -366,6 +384,66 @@ export class VerdantHavenAudio {
     g.connect(this.masterGain);
     osc.start(now);
     osc.stop(now + 0.15);
+  }
+
+  /**
+   * Subtle surface-aware interior footstep switching between main dome composite deck
+   * and Heaven's Garden natural stone stepping slabs.
+   */
+  public playInteriorFootstep(surface: 'deck' | 'stone') {
+    const nowMs = performance.now();
+    if (nowMs - this.lastFootstepMs < 180) return;
+    this.lastFootstepMs = nowMs;
+
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const og = ctx.createGain();
+    if (surface === 'stone') {
+      osc.type = 'triangle';
+      const base = 245 + Math.random() * 48;
+      osc.frequency.setValueAtTime(base, now);
+      osc.frequency.exponentialRampToValueAtTime(base * 0.42, now + 0.055);
+      og.gain.setValueAtTime(0.0008, now);
+      og.gain.linearRampToValueAtTime(0.026, now + 0.005);
+      og.gain.exponentialRampToValueAtTime(0.0005, now + 0.085);
+    } else {
+      osc.type = 'sine';
+      const base = 165 + Math.random() * 34;
+      osc.frequency.setValueAtTime(base, now);
+      osc.frequency.exponentialRampToValueAtTime(base * 0.48, now + 0.065);
+      og.gain.setValueAtTime(0.0008, now);
+      og.gain.linearRampToValueAtTime(0.024, now + 0.007);
+      og.gain.exponentialRampToValueAtTime(0.0005, now + 0.095);
+    }
+    osc.connect(og);
+    og.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.105);
+
+    // Brief soft heel texture burst
+    const nSrc = ctx.createBufferSource();
+    nSrc.buffer = this.getNoiseBuffer(ctx);
+    const nFilt = ctx.createBiquadFilter();
+    if (surface === 'stone') {
+      nFilt.type = 'bandpass';
+      nFilt.frequency.setValueAtTime(920 + Math.random() * 240, now);
+      nFilt.Q.setValueAtTime(1.5, now);
+    } else {
+      nFilt.type = 'lowpass';
+      nFilt.frequency.setValueAtTime(420 + Math.random() * 110, now);
+    }
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.0005, now);
+    ng.gain.linearRampToValueAtTime(surface === 'stone' ? 0.032 : 0.024, now + 0.004);
+    ng.gain.exponentialRampToValueAtTime(0.0004, now + 0.048);
+    nSrc.connect(nFilt);
+    nFilt.connect(ng);
+    ng.connect(this.masterGain);
+    const offset = Math.random() * Math.max(0.1, nSrc.buffer.duration - 0.12);
+    nSrc.start(now, offset, 0.06);
   }
 
   public playAsteroidArrival() {
@@ -635,6 +713,86 @@ export class VerdantHavenAudio {
     }
   }
 
+  /**
+   * Soft mist hiss and staggered water-droplet pings while holding a vertical wall drip-line valve open.
+   */
+  public startDripLineWater() {
+    if (this.isDripSoundActive) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+    this.isDripSoundActive = true;
+
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.getNoiseBuffer(ctx);
+    src.loop = true;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(2100, now);
+    filter.Q.setValueAtTime(1.4, now);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.065, now + 0.16);
+
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(this.masterGain);
+    src.start(now);
+
+    this.dripSource = src;
+    this.dripGain = g;
+
+    this.dripDropTimer = window.setInterval(() => {
+      if (!this.isDripSoundActive || !this.ctx || !this.masterGain) return;
+      const t = this.ctx.currentTime;
+      const drop = this.ctx.createOscillator();
+      drop.type = 'sine';
+      const f = 920 + Math.random() * 640;
+      drop.frequency.setValueAtTime(f, t);
+      drop.frequency.exponentialRampToValueAtTime(f * 1.28, t + 0.04);
+      const dg = this.ctx.createGain();
+      dg.gain.setValueAtTime(0.0006, t);
+      dg.gain.linearRampToValueAtTime(0.022, t + 0.006);
+      dg.gain.exponentialRampToValueAtTime(0.0004, t + 0.065);
+      drop.connect(dg);
+      dg.connect(this.masterGain);
+      drop.start(t);
+      drop.stop(t + 0.075);
+    }, 140);
+  }
+
+  public stopDripLineWater() {
+    if (!this.isDripSoundActive) return;
+    this.isDripSoundActive = false;
+
+    if (this.dripDropTimer !== null) {
+      window.clearInterval(this.dripDropTimer);
+      this.dripDropTimer = null;
+    }
+
+    if (this.ctx && this.dripGain && this.dripSource) {
+      const now = this.ctx.currentTime;
+      const g = this.dripGain;
+      const s = this.dripSource;
+      this.dripGain = null;
+      this.dripSource = null;
+      g.gain.cancelScheduledValues(now);
+      g.gain.setValueAtTime(g.gain.value, now);
+      g.gain.linearRampToValueAtTime(0.0001, now + 0.18);
+      window.setTimeout(() => {
+        try {
+          s.stop();
+          s.disconnect();
+          g.disconnect();
+        } catch {
+          // ignore
+        }
+      }, 220);
+    }
+  }
+
   public playFlowerBloom() {
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain) return;
@@ -885,6 +1043,64 @@ export class VerdantHavenAudio {
       g.connect(this.masterGain!);
       osc.start(now + idx * 0.2);
       osc.stop(now + idx * 0.2 + 5.0);
+    });
+  }
+
+  /**
+   * Smoothly sweeps the sanctuary music bus low-pass filter to colour active memories.
+   */
+  public setMemoryFilterPreset(presetOrMood: string | null, alpha = 0) {
+    if (!this.ctx || !this.musicBusFilter) return;
+    const baseHz = this.audioMode === 'letter' ? 1650 : 2600;
+    let targetHz = baseHz;
+    if (presetOrMood && alpha > 0.01) {
+      let dippedHz = 860;
+      if (
+        presetOrMood === 'melancholic' ||
+        presetOrMood === 'starlight' ||
+        presetOrMood === 'starlight_cool'
+      ) {
+        dippedHz = 520;
+      } else if (presetOrMood === 'nostalgic' || presetOrMood === 'pink_bloom') {
+        dippedHz = 680;
+      } else if (presetOrMood === 'gentle' || presetOrMood === 'water_light') {
+        dippedHz = 820;
+      } else {
+        dippedHz = 960;
+      }
+      const clamped = Math.max(0, Math.min(1, alpha));
+      targetHz = baseHz + (dippedHz - baseHz) * clamped;
+    }
+    if (Math.abs(targetHz - this.lastFilterTargetHz) > 8) {
+      this.lastFilterTargetHz = targetHz;
+      this.musicBusFilter.frequency.setTargetAtTime(targetHz, this.ctx.currentTime, 0.35);
+    }
+  }
+
+  /**
+   * Warm major-9th breath shimmer played once when stepping across the portal into Heaven's Garden.
+   */
+  public playGardenEntryCue() {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+    const now = ctx.currentTime;
+    const notes = [349.23, 440.0, 523.25, 783.99]; // F4, A4, C5, G5
+    notes.forEach((f, idx) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now + idx * 0.22);
+      const lpf = ctx.createBiquadFilter();
+      lpf.type = 'lowpass';
+      lpf.frequency.setValueAtTime(1400, now + idx * 0.22);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now + idx * 0.22);
+      g.gain.linearRampToValueAtTime(0.055, now + idx * 0.22 + 0.4);
+      g.gain.exponentialRampToValueAtTime(0.0006, now + idx * 0.22 + 3.6);
+      osc.connect(lpf);
+      lpf.connect(g);
+      g.connect(this.masterGain!);
+      osc.start(now + idx * 0.22);
+      osc.stop(now + idx * 0.22 + 3.8);
     });
   }
 

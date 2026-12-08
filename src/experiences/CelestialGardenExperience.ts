@@ -3,11 +3,14 @@ import { SongItem } from '../types';
 import { ExperienceFrameState, ExperienceSceneHandles, ISongExperience } from './types';
 import { assetManager } from '../services/assetManager';
 import { qualitySettings } from '../services/qualitySettings';
+import { audioEngine } from '../services/audioEngine';
+import { evaluateIslandSurfaceY } from '../level1/IslandTerrain';
 import {
   AnimatedRoseRig,
   createAnimatedRoseRig,
   createRoseSharedResources,
   createSculptedPetalGeometry,
+  createSimplifiedRoseGeometry,
   createSoftGlowTexture,
   disposeObject3DTree,
   disposeRoseSharedResources,
@@ -35,7 +38,10 @@ const _camGoalPos = new THREE.Vector3();
 const _camGoalLook = new THREE.Vector3();
 
 interface GroundRoseEntry {
-  rig: AnimatedRoseRig;
+  rig: AnimatedRoseRig | null;
+  rigPoolIdx: number;
+  variety: number;
+  stemHeight: number;
   x: number;
   z: number;
   baseY: number;
@@ -45,6 +51,7 @@ interface GroundRoseEntry {
   swayPhase: number;
   tiltX: number;
   tiltZ: number;
+  chimePlayed: boolean;
 }
 
 interface FloatingIslandEntry {
@@ -58,12 +65,12 @@ interface FloatingIslandEntry {
 }
 
 interface SkyRoseEntry {
-  rig: AnimatedRoseRig;
   basePos: THREE.Vector3;
   orbitSpeed: number;
   bobSpeed: number;
   bobAmp: number;
   rotSpeedY: number;
+  rotY: number;
   phase: number;
   baseScale: number;
 }
@@ -104,6 +111,17 @@ export class CelestialGardenExperience implements ISongExperience {
   private isDisposed = false;
 
   private groundRoses: GroundRoseEntry[] = [];
+  private fullRosePool: AnimatedRoseRig[] = [];
+  private farGroundRoseHeads: THREE.InstancedMesh | null = null;
+  private farGroundRoseStems: THREE.InstancedMesh | null = null;
+  private skyRoseInstanced: THREE.InstancedMesh | null = null;
+  private simplifiedRoseGeo: THREE.BufferGeometry | null = null;
+  private simplifiedStemGeo: THREE.BufferGeometry | null = null;
+  private lodEvalTimer = 0;
+  private bloomGlowLight: THREE.PointLight | null = null;
+  private bloomLightTargetPos = new THREE.Vector3(0, 2, 0);
+  private bloomLightIntensityGoal = 0;
+
   private floatingIslands: FloatingIslandEntry[] = [];
   private skyRoses: SkyRoseEntry[] = [];
   private smallGlowBlossoms: THREE.InstancedMesh | null = null;
@@ -125,29 +143,68 @@ export class CelestialGardenExperience implements ISongExperience {
     this.sharedDriftPetalGeo = createSculptedPetalGeometry(0.28, 0.34, 0.11, 0.08);
     this.glowSpriteTex = createSoftGlowTexture(96);
 
-    const density = qualitySettings.getPreset().particleDensity;
+    const preset = qualitySettings.getPreset();
+    const density = preset.particleDensity;
+    const fullRigBudget = Math.max(4, Math.min(16, preset.fullRoseCount));
 
-    // 1. Staggered Organic Rose Garden across the Asteroid Surface (3 distinct botanical varieties)
-    const groundCount = Math.round((Number(this.song.experienceParams.groundFlowersCount) || 44) * Math.max(0.7, density));
+    // Shared simplified rose geometry for instanced far/sky LOD (cuts ~1,800 meshes -> 3 draw calls!)
+    this.simplifiedRoseGeo = createSimplifiedRoseGeometry();
+    this.simplifiedStemGeo = new THREE.CylinderGeometry(0.025, 0.032, 1.0, 5);
+    this.simplifiedStemGeo.translate(0, 0.5, 0);
+
+    const varietyPalette = [
+      new THREE.Color(0xd94e75),
+      new THREE.Color(0xf4a6b8),
+      new THREE.Color(0xf2c29b),
+    ];
+
+    // 1. Staggered Organic Rose Garden with Dynamic Distance LOD
+    const groundCount = Math.round(
+      (Number(this.song.experienceParams.groundFlowersCount) || 44) * Math.max(0.7, density)
+    );
+
+    // Pre-allocate full AnimatedRoseRig pool sized to preset.fullRoseCount (4/8/12/16)
+    for (let p = 0; p < fullRigBudget; p++) {
+      const rig = createAnimatedRoseRig(this.roseResources, p % 3, 0.92, p * 1.37);
+      rig.root.visible = false;
+      this.rootGroup.add(rig.root);
+      this.fullRosePool.push(rig);
+    }
+
+    const farRoseMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0x5c1a32,
+      emissiveIntensity: 0.28,
+      roughness: 0.44,
+      metalness: 0.05,
+    });
+    const farStemMat = new THREE.MeshStandardMaterial({
+      color: 0x3b6e52,
+      roughness: 0.78,
+    });
+    this.farGroundRoseHeads = new THREE.InstancedMesh(this.simplifiedRoseGeo, farRoseMat, groundCount);
+    this.farGroundRoseHeads.frustumCulled = false;
+    this.farGroundRoseStems = new THREE.InstancedMesh(this.simplifiedStemGeo, farStemMat, groundCount);
+    this.farGroundRoseStems.frustumCulled = false;
+    this.rootGroup.add(this.farGroundRoseHeads, this.farGroundRoseStems);
+
     for (let i = 0; i < groundCount; i++) {
-      // Phyllotaxis spiral distribution with organic jitter so flowers bloom in natural waves
       const spiralAngle = i * 2.39996 + (Math.random() - 0.5) * 0.35;
       const radius = 2.8 + Math.sqrt((i + 0.5) / groundCount) * 14.2;
       const x = Math.cos(spiralAngle) * radius;
       const z = Math.sin(spiralAngle) * radius;
-      const baseY = Math.sin(x * 0.35) * Math.cos(z * 0.35) * 0.14;
+      const baseY = evaluateIslandSurfaceY(x, z);
 
       const variety = i % 3;
       const stemHeight = 0.72 + (i % 5) * 0.12 + Math.random() * 0.18;
-      const rig = createAnimatedRoseRig(this.roseResources, variety, stemHeight, i * 1.37);
-      rig.root.position.set(x, baseY, z);
-      rig.root.scale.setScalar(0.001);
-      this.rootGroup.add(rig.root);
+      this.farGroundRoseHeads.setColorAt(i, varietyPalette[variety]);
 
-      // Organic blooming wave: inner flowers awaken early, outer rim & clusters continue blooming over 16s
       const delay = 0.25 + (radius / 17) * 9.0 + Math.random() * 4.5;
       this.groundRoses.push({
-        rig,
+        rig: null,
+        rigPoolIdx: -1,
+        variety,
+        stemHeight,
         x,
         z,
         baseY,
@@ -157,8 +214,20 @@ export class CelestialGardenExperience implements ISongExperience {
         swayPhase: Math.random() * Math.PI * 2,
         tiltX: 0,
         tiltZ: 0,
+        chimePlayed: false,
       });
     }
+    if (this.farGroundRoseHeads.instanceColor) {
+      this.farGroundRoseHeads.instanceColor.needsUpdate = true;
+    }
+
+    // Single shared warm PointLight illuminating the newest blooming rose
+    this.bloomGlowLight = new THREE.PointLight(0xffd7b5, 0, 9.5, 1.8);
+    this.bloomGlowLight.position.set(0, 1.8, 0);
+    this.rootGroup.add(this.bloomGlowLight);
+
+    // Seed initial LOD assignment right around spawn/player
+    this.reassignRoseLod(handles.playerPosRef.current.x, handles.playerPosRef.current.z, true);
 
     // 2. Small Glowing Celestial Ground Blossoms (InstancedMesh)
     const glowBlossomCount = Math.round(75 * density);
@@ -184,7 +253,7 @@ export class CelestialGardenExperience implements ISongExperience {
       const r = 2.6 + Math.random() * 14.8;
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
-      const y = Math.sin(x * 0.35) * Math.cos(z * 0.35) * 0.14 + 0.18;
+      const y = evaluateIslandSurfaceY(x, z) + 0.18;
       this.glowBlossomData.push({
         x,
         y,
@@ -312,28 +381,38 @@ export class CelestialGardenExperience implements ISongExperience {
     // 4. Async CC0 Botanical Wildflowers & Ferns nestled around the asteroid perimeter boulders
     this.populatePerimeterBotanicals();
 
-    // 5. Sky Full of Orbiting Sculpted 3D Roses (near & far celestial bloom clusters)
-    const skyRoseCount = Math.round((Number(this.song.experienceParams.skyRosesCount) || 28) * Math.max(0.75, density));
+    // 5. Sky Full of Orbiting Sculpted 3D Roses (1 InstancedMesh instead of 28×26 meshes)
+    const skyRoseCount = Math.round(
+      (Number(this.song.experienceParams.skyRosesCount) || 28) * Math.max(0.75, density)
+    );
+    const skyRoseMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0x7c2948,
+      emissiveIntensity: 0.38,
+      roughness: 0.38,
+    });
+    this.skyRoseInstanced = new THREE.InstancedMesh(this.simplifiedRoseGeo, skyRoseMat, skyRoseCount);
+    this.skyRoseInstanced.frustumCulled = false;
     for (let i = 0; i < skyRoseCount; i++) {
       const angle = (i / skyRoseCount) * Math.PI * 2 + Math.random() * 0.35;
       const radius = 10 + Math.random() * 24;
       const y = 4.2 + Math.random() * 14.5;
-      const rig = createAnimatedRoseRig(this.roseResources, (i + 1) % 3, 0.42, i * 2.1);
-      rig.root.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
-      rig.root.scale.setScalar(0.001);
-      this.rootGroup.add(rig.root);
-
+      this.skyRoseInstanced.setColorAt(i, varietyPalette[(i + 1) % varietyPalette.length]);
       this.skyRoses.push({
-        rig,
-        basePos: rig.root.position.clone(),
+        basePos: new THREE.Vector3(Math.cos(angle) * radius, y, Math.sin(angle) * radius),
         orbitSpeed: 0.032 + Math.random() * 0.04,
         bobSpeed: 0.65 + Math.random() * 0.55,
         bobAmp: 0.45 + Math.random() * 0.45,
         rotSpeedY: (Math.random() - 0.5) * 0.35,
+        rotY: Math.random() * Math.PI * 2,
         phase: Math.random() * Math.PI * 2,
-        baseScale: 0.8 + Math.random() * 0.8,
+        baseScale: 1.05 + Math.random() * 0.95,
       });
     }
+    if (this.skyRoseInstanced.instanceColor) {
+      this.skyRoseInstanced.instanceColor.needsUpdate = true;
+    }
+    this.rootGroup.add(this.skyRoseInstanced);
 
     // 6. Dedicated Instanced Floating Petal Particle System (wind + spiral + player swirl)
     const petalCount = Math.round(260 * density);
@@ -486,7 +565,7 @@ export class CelestialGardenExperience implements ISongExperience {
       const r = 13.5 + (i % 3) * 1.8;
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
-      const y = Math.sin(x * 0.35) * Math.cos(z * 0.35) * 0.14;
+      const y = evaluateIslandSurfaceY(x, z);
 
       const template = i % 3 === 0 ? empodium : i % 3 === 1 ? fern : sorrel;
       if (!template) continue;
@@ -541,7 +620,14 @@ export class CelestialGardenExperience implements ISongExperience {
     const px = playerPosRef.current.x;
     const pz = playerPosRef.current.z;
 
-    // 1. Update Ground Roses: staggered bud-to-flower unfolding + proximity opening & gentle sway
+    // Re-evaluate nearest full-rose LOD pool every 0.5s with 1.2m hysteresis
+    this.lodEvalTimer += delta;
+    if (this.lodEvalTimer >= 0.5) {
+      this.lodEvalTimer = 0;
+      this.reassignRoseLod(px, pz, false);
+    }
+
+    // 1. Update Ground Roses: staggered bud-to-flower unfolding + LOD instanced fallback + chime
     for (let i = 0; i < this.groundRoses.length; i++) {
       const f = this.groundRoses[i];
       const rawGrow = THREE.MathUtils.clamp((experienceElapsed - f.delay) / f.bloomDuration, 0, 1);
@@ -552,15 +638,24 @@ export class CelestialGardenExperience implements ISongExperience {
       const dist = Math.hypot(dx, dz);
 
       const proximityFactor = dist < 4.5 ? 1 - dist / 4.5 : 0;
-      // Flowers slowly open wider / awaken faster when the player walks near them
-      const bloomWithProximity = Math.min(1, easeGrow * 0.85 + proximityFactor * 0.35 + (easeGrow > 0.2 ? 0.15 * easeGrow : 0));
-      f.rig.setBloomProgress(bloomWithProximity);
+      const bloomWithProximity = Math.min(
+        1,
+        easeGrow * 0.85 + proximityFactor * 0.35 + (easeGrow > 0.2 ? 0.15 * easeGrow : 0)
+      );
+
+      // Soft bloom chime & shared warm glow light on newly unfolding nearby roses
+      if (!f.chimePlayed && rawGrow > 0.38 && dist < 13) {
+        f.chimePlayed = true;
+        this.bloomLightTargetPos.set(f.x, f.baseY + f.stemHeight + 0.55, f.z);
+        this.bloomLightIntensityGoal = 10.5;
+        audioEngine.playBloomChime();
+      }
+
       const scaleVal =
         f.targetScale *
         (1 + proximityFactor * 0.16) *
         THREE.MathUtils.smoothstep(rawGrow, 0, 0.25) *
         transitionAlpha;
-      f.rig.root.scale.setScalar(Math.max(0.001, scaleVal));
 
       let targetTiltX = Math.sin(elapsed * 1.25 + f.swayPhase) * 0.06;
       let targetTiltZ = Math.cos(elapsed * 1.05 + f.swayPhase) * 0.06;
@@ -573,8 +668,55 @@ export class CelestialGardenExperience implements ISongExperience {
 
       f.tiltX = THREE.MathUtils.damp(f.tiltX, targetTiltX, 6, delta);
       f.tiltZ = THREE.MathUtils.damp(f.tiltZ, targetTiltZ, 6, delta);
-      f.rig.root.rotation.set(f.tiltX, f.swayPhase, f.tiltZ);
-      f.rig.bloomGroup.rotation.y = elapsed * 0.14 + f.swayPhase;
+
+      if (f.rig) {
+        f.rig.root.visible = scaleVal > 0.004;
+        f.rig.root.position.set(f.x, f.baseY, f.z);
+        f.rig.setBloomProgress(bloomWithProximity);
+        f.rig.root.scale.setScalar(Math.max(0.001, scaleVal));
+        f.rig.root.rotation.set(f.tiltX, f.swayPhase, f.tiltZ);
+        f.rig.bloomGroup.rotation.y = elapsed * 0.14 + f.swayPhase;
+
+        // Hide corresponding instanced LOD slot
+        _tmpScale.setScalar(0.0001);
+        _tmpPos.set(f.x, -50, f.z);
+        _tmpQuat.identity();
+        _tmpMatrix.compose(_tmpPos, _tmpQuat, _tmpScale);
+        this.farGroundRoseHeads?.setMatrixAt(i, _tmpMatrix);
+        this.farGroundRoseStems?.setMatrixAt(i, _tmpMatrix);
+      } else {
+        // Instanced simplified rose LOD
+        const stemH = f.stemHeight * THREE.MathUtils.smoothstep(bloomWithProximity, 0, 0.55) * scaleVal;
+        _tmpEuler.set(f.tiltX, f.swayPhase, f.tiltZ);
+        _tmpQuat.setFromEuler(_tmpEuler);
+        _tmpPos.set(f.x, f.baseY, f.z);
+        _tmpScale.set(Math.max(0.0001, scaleVal), Math.max(0.0001, stemH), Math.max(0.0001, scaleVal));
+        _tmpMatrix.compose(_tmpPos, _tmpQuat, _tmpScale);
+        this.farGroundRoseStems?.setMatrixAt(i, _tmpMatrix);
+
+        const headScale = Math.max(
+          0.0001,
+          scaleVal * (0.35 + 0.92 * THREE.MathUtils.smoothstep(bloomWithProximity, 0.25, 1.0))
+        );
+        _tmpPos.set(f.x + f.tiltZ * stemH * 0.4, f.baseY + stemH, f.z + f.tiltX * stemH * 0.4);
+        _tmpEuler.set(f.tiltX, elapsed * 0.14 + f.swayPhase, f.tiltZ);
+        _tmpQuat.setFromEuler(_tmpEuler);
+        _tmpScale.set(headScale, headScale * (0.72 + 0.35 * bloomWithProximity), headScale);
+        _tmpMatrix.compose(_tmpPos, _tmpQuat, _tmpScale);
+        this.farGroundRoseHeads?.setMatrixAt(i, _tmpMatrix);
+      }
+    }
+    if (this.farGroundRoseHeads) this.farGroundRoseHeads.instanceMatrix.needsUpdate = true;
+    if (this.farGroundRoseStems) this.farGroundRoseStems.instanceMatrix.needsUpdate = true;
+
+    if (this.bloomGlowLight) {
+      this.bloomGlowLight.position.lerp(this.bloomLightTargetPos, Math.min(1, delta * 3.5));
+      this.bloomLightIntensityGoal = THREE.MathUtils.lerp(
+        this.bloomLightIntensityGoal,
+        3.2,
+        Math.min(1, delta * 1.4)
+      );
+      this.bloomGlowLight.intensity = this.bloomLightIntensityGoal * transitionAlpha;
     }
 
     // 2. Small glowing ground blossoms
@@ -611,23 +753,29 @@ export class CelestialGardenExperience implements ISongExperience {
       }
     }
 
-    // 4. Sky Roses unfolding & drifting through space
-    for (let i = 0; i < this.skyRoses.length; i++) {
-      const sr = this.skyRoses[i];
-      const appear = THREE.MathUtils.clamp((experienceElapsed - i * 0.22) / 2.6, 0, 1);
-      sr.rig.setBloomProgress(0.35 + 0.65 * appear);
-      sr.rig.root.scale.setScalar(Math.max(0.001, sr.baseScale * appear * transitionAlpha));
+    // 4. Sky Roses unfolding & drifting through space (InstancedMesh)
+    if (this.skyRoseInstanced) {
+      for (let i = 0; i < this.skyRoses.length; i++) {
+        const sr = this.skyRoses[i];
+        const appear = THREE.MathUtils.clamp((experienceElapsed - i * 0.22) / 2.6, 0, 1);
+        const angle = elapsed * sr.orbitSpeed;
+        const cosA = Math.cos(angle);
+        const sinA = Math.sin(angle);
+        sr.rotY += sr.rotSpeedY * delta;
 
-      const angle = elapsed * sr.orbitSpeed;
-      const cosA = Math.cos(angle);
-      const sinA = Math.sin(angle);
-      sr.rig.root.position.set(
-        sr.basePos.x * cosA - sr.basePos.z * sinA,
-        sr.basePos.y + Math.sin(elapsed * sr.bobSpeed + sr.phase) * sr.bobAmp,
-        sr.basePos.x * sinA + sr.basePos.z * cosA
-      );
-      sr.rig.root.rotation.y += sr.rotSpeedY * delta;
-      sr.rig.root.rotation.x = Math.sin(elapsed * 0.55 + sr.phase) * 0.28;
+        _tmpPos.set(
+          sr.basePos.x * cosA - sr.basePos.z * sinA,
+          sr.basePos.y + Math.sin(elapsed * sr.bobSpeed + sr.phase) * sr.bobAmp,
+          sr.basePos.x * sinA + sr.basePos.z * cosA
+        );
+        _tmpEuler.set(Math.sin(elapsed * 0.55 + sr.phase) * 0.28, sr.rotY, 0);
+        _tmpQuat.setFromEuler(_tmpEuler);
+        const s = Math.max(0.0001, sr.baseScale * appear * transitionAlpha);
+        _tmpScale.set(s, s * (0.75 + 0.3 * appear), s);
+        _tmpMatrix.compose(_tmpPos, _tmpQuat, _tmpScale);
+        this.skyRoseInstanced.setMatrixAt(i, _tmpMatrix);
+      }
+      this.skyRoseInstanced.instanceMatrix.needsUpdate = true;
     }
 
     // 5. Spiraling Instanced Rose Petals with subtle wind currents & astronaut swirl reaction
@@ -735,6 +883,55 @@ export class CelestialGardenExperience implements ISongExperience {
     };
   }
 
+  private reassignRoseLod(px: number, pz: number, force: boolean): void {
+    const budget = this.fullRosePool.length;
+    if (budget === 0 || this.groundRoses.length === 0) return;
+
+    // Score distance with 1.2m hysteresis bias favoring roses already assigned a full rig
+    const scored = this.groundRoses.map((r, idx) => {
+      const d = Math.hypot(r.x - px, r.z - pz);
+      const bias = !force && r.rig ? -1.2 : 0;
+      return { idx, score: d + bias };
+    });
+    scored.sort((a, b) => a.score - b.score);
+
+    const winners = new Set<number>();
+    for (let i = 0; i < Math.min(budget, scored.length); i++) {
+      winners.add(scored[i].idx);
+    }
+
+    const freePoolIndices: number[] = [];
+    const usedPool = new Set<number>();
+
+    for (let i = 0; i < this.groundRoses.length; i++) {
+      const entry = this.groundRoses[i];
+      if (entry.rig && !winners.has(i)) {
+        entry.rig.root.visible = false;
+        freePoolIndices.push(entry.rigPoolIdx);
+        entry.rig = null;
+        entry.rigPoolIdx = -1;
+      } else if (entry.rig) {
+        usedPool.add(entry.rigPoolIdx);
+      }
+    }
+
+    for (let p = 0; p < budget; p++) {
+      if (!usedPool.has(p) && !freePoolIndices.includes(p)) {
+        freePoolIndices.push(p);
+      }
+    }
+
+    for (const idx of winners) {
+      const entry = this.groundRoses[idx];
+      if (!entry.rig && freePoolIndices.length > 0) {
+        const poolIdx = freePoolIndices.pop()!;
+        entry.rigPoolIdx = poolIdx;
+        entry.rig = this.fullRosePool[poolIdx];
+        entry.rig.root.visible = true;
+      }
+    }
+  }
+
   public dispose(handles: ExperienceSceneHandles): void {
     this.isDisposed = true;
     handles.scene.remove(this.rootGroup);
@@ -747,11 +944,24 @@ export class CelestialGardenExperience implements ISongExperience {
       this.sharedDriftPetalGeo.dispose();
       this.sharedDriftPetalGeo = null;
     }
+    if (this.simplifiedRoseGeo) {
+      this.simplifiedRoseGeo.dispose();
+      this.simplifiedRoseGeo = null;
+    }
+    if (this.simplifiedStemGeo) {
+      this.simplifiedStemGeo.dispose();
+      this.simplifiedStemGeo = null;
+    }
     if (this.glowSpriteTex) {
       this.glowSpriteTex.dispose();
       this.glowSpriteTex = null;
     }
     this.groundRoses = [];
+    this.fullRosePool = [];
+    this.farGroundRoseHeads = null;
+    this.farGroundRoseStems = null;
+    this.skyRoseInstanced = null;
+    this.bloomGlowLight = null;
     this.floatingIslands = [];
     this.skyRoses = [];
     this.glowBlossomData = [];

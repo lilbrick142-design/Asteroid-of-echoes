@@ -86,7 +86,19 @@
       "speaker": "Memory",
       "text": "Both of you leaning by a window in the dark, listening to old tracks while the city lights blurred below.",
       "visualHint": "starlight",
+      "visualPreset": "starlight_cool",
       "letterKeywords": ["song", "dark", "memory", "sunlight", "bloomed"]
+    },
+    {
+      "id": "mem_heavens_garden_threshold",
+      "triggers": ["garden_entered"],
+      "weight": 1.4,
+      "duration": 5.8,
+      "mood": "warm",
+      "speaker": "Him",
+      "text": "\"Every dome needs one quiet wall of green that remembers the rain.\"",
+      "visualHint": "garden_horizon",
+      "visualPreset": "golden_canopy"
     }
   ]
 }

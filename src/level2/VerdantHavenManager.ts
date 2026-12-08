@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { audioEngine } from '../services/audioEngine';
+import { qualitySettings } from '../services/qualitySettings';
 import { PlayerControls } from '../types';
 import {
   createInitialJournalEntries,
@@ -14,6 +15,7 @@ import {
 } from './CelestialPathway';
 import { FirstPersonHandsRig } from './FirstPersonHandsRig';
 import {
+  ensureLevel2FontsLoaded,
   GreenhouseInterior,
   HEAVENS_GARDEN_MOUND_POS,
   INTERIOR_AIRLOCK_POS,
@@ -55,10 +57,18 @@ const _lookTarget = new THREE.Vector3();
 const _groundRaycaster = new THREE.Raycaster();
 const _groundRayOrigin = new THREE.Vector3();
 const _groundRayDown = new THREE.Vector3(0, -1, 0);
+const _eyePos = new THREE.Vector3();
+const _resCamPos = new THREE.Vector3();
+const _dirToPlayer = new THREE.Vector3();
+const _closePos = new THREE.Vector3();
+const _fpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+const _revealCamPos = new THREE.Vector3(12, 11.5, -14);
+const _revealCamLook = new THREE.Vector3(0, HAVEN_BASE_Y + 2.5, HAVEN_CENTER_Z + 8);
 
 const EYE_HEIGHT = 1.65;
 const SEATED_EYE_HEIGHT = 1.18;
 const GROUND_FOOT_EMBED = 0.01;
+const UI_SNAPSHOT_MIN_INTERVAL = 0.2; // 5 Hz periodic cap
 
 const FIRST_PERSON_STATES = new Set<VerdantHavenState>([
   'greenhouse_entered',
@@ -76,12 +86,9 @@ const FIRST_PERSON_STATES = new Set<VerdantHavenState>([
   'letter_revealing',
   'letter_opening',
   'letter_reading',
-  'letter_memory_flash',
   'letter_closing',
-  'letter_open',
   'replanting_available',
   'flower_being_carried',
-  'heavens_garden_entered',
   'flower_replanted',
   'level_completed',
 ]);
@@ -120,6 +127,8 @@ export class VerdantHavenManager {
   private fpYaw = 0;
   private fpPitch = -0.06;
   private fpVel = new THREE.Vector3();
+  private fpStepDist = 0;
+  private lastWayfindingKey = '';
   private isPointerLocked = false;
 
   // Action lock & hand states
@@ -130,6 +139,8 @@ export class VerdantHavenManager {
 
   // Watering & growth
   private pouringActive = false;
+  private wallTendHeld = false;
+  private wallTendActive = false;
   private wateringProgress = 0;
   private gardenWaterProgress = 0;
   private bloomProgress = 0;
@@ -139,6 +150,9 @@ export class VerdantHavenManager {
   private selectedSpeciesId: PlantSpeciesId = 'pink_rose';
   private carriedSecondarySpecies: PlantSpeciesId | null = null;
   private journalEntries: BotanicalJournalEntry[] = createInitialJournalEntries();
+  private cachedJournalEntries: BotanicalJournalEntry[] = [];
+  private journalVersion = 0;
+  private cachedJournalVersion = -1;
   private isJournalOpen = false;
   private journalPage = 0;
   private preJournalHandAction: FirstPersonHandAction = 'idle';
@@ -165,17 +179,22 @@ export class VerdantHavenManager {
   private isRestingAtWindow = false;
   private restingBlend = 0;
   private heroReplanted = false;
+  private gardenEntered = false;
+  private gardenEntryAlpha = 0;
   private gardenWarmBoost = 0;
   private gardenResolutionCamTimer = 0;
   private activeMemory: ActiveMemoryDisplay | null = null;
   private wasMemoryActive = false;
   private idleGardenTimer = 0;
 
+  // Quality subscription teardown
+  private unsubscribeQuality: (() => void) | null = null;
+
   // Transient HUD feedback toast (locked sectors, robot inspection, species rotation, etc.)
   private statusBannerText: string | null = null;
   private statusBannerTimer = 0;
 
-  private lastUiEmitTime = 0;
+  private lastUiEmitTime = -1;
   private lastSnapshotJson = '';
 
   constructor(
@@ -208,14 +227,16 @@ export class VerdantHavenManager {
     return FIRST_PERSON_STATES.has(this.state);
   }
 
+  public syncMuteState() {
+    this.audio.syncMuteState();
+  }
+
   public isLetterSequenceActive(): boolean {
     return (
       this.state === 'letter_revealing' ||
       this.state === 'letter_opening' ||
       this.state === 'letter_reading' ||
-      this.state === 'letter_memory_flash' ||
-      this.state === 'letter_closing' ||
-      this.state === 'letter_open'
+      this.state === 'letter_closing'
     );
   }
 
@@ -228,6 +249,33 @@ export class VerdantHavenManager {
       return false;
     }
     return this.state === 'watering_in_progress' || this.holdingWateringCanForFreeCare;
+  }
+
+  public hasPourTarget(): boolean {
+    if (!this.isFirstPersonMode() || !this.interior) return false;
+    if (this.getPourTargetForCurrentPosition() !== null) return true;
+    return this.getNearbyWallTendStationForInteract() !== null;
+  }
+
+  public hasWallTendTarget(): boolean {
+    return this.getNearbyWallTendStationForInteract() !== null;
+  }
+
+  private getNearbyWallTendStationForInteract() {
+    if (
+      !this.isFirstPersonMode() ||
+      !this.interior ||
+      this.isAirlockTransitioning() ||
+      this.actionLockTimer > 0 ||
+      this.isJournalOpen ||
+      this.isLetterSequenceActive() ||
+      this.isRestingAtWindow ||
+      this.state === 'flower_being_carried' ||
+      this.carriedSecondarySpecies !== null
+    ) {
+      return null;
+    }
+    return this.interior.getNearbyWallTendStation(this.fpPos, 2.15);
   }
 
   public isCameraRevealingPathway(): boolean {
@@ -248,8 +296,7 @@ export class VerdantHavenManager {
       isReadingLetter:
         this.state === 'letter_opening' ||
         this.state === 'letter_reading' ||
-        this.state === 'letter_closing' ||
-        this.state === 'letter_open',
+        this.state === 'letter_closing',
       spotlightAlpha: this.letterSpotlightAlpha,
       memoryAlpha: this.activeMemory ? this.activeMemory.alpha : 0,
       growLightLevel: this.env.growLightLevel,
@@ -316,47 +363,75 @@ export class VerdantHavenManager {
   }
 
   public setPourHeld(held: boolean) {
-    if (!this.canPourWaterNow() || !this.interior) {
+    if (!held) {
       this.stopPouring();
+      this.stopWallTending();
       return;
     }
-    if (held) {
+    if (!this.interior) return;
+
+    if (this.canPourWaterNow()) {
       const target = this.getPourTargetForCurrentPosition();
-      if (target && this.env.reservoirPct > 0.5) {
-        if (target.kind === 'central') {
-          _pourTargetPos.set(
-            STATION_PLANT_BED_POS.x,
-            STATION_PLANT_BED_POS.y + 0.88,
-            STATION_PLANT_BED_POS.z
-          );
-        } else if (target.kind === 'garden') {
-          _pourTargetPos.set(
-            HEAVENS_GARDEN_MOUND_POS.x,
-            HEAVENS_GARDEN_MOUND_POS.y + 0.34,
-            HEAVENS_GARDEN_MOUND_POS.z
-          );
-        } else if (target.secondaryBed) {
-          _pourTargetPos.set(
-            target.secondaryBed.pos.x,
-            target.secondaryBed.pos.y + 0.68,
-            target.secondaryBed.pos.z
-          );
+      if (target) {
+        this.stopWallTending();
+        if (this.env.reservoirPct > 0.5) {
+          if (target.kind === 'central') {
+            _pourTargetPos.set(
+              STATION_PLANT_BED_POS.x,
+              STATION_PLANT_BED_POS.y + 0.88,
+              STATION_PLANT_BED_POS.z
+            );
+          } else if (target.kind === 'garden') {
+            _pourTargetPos.set(
+              HEAVENS_GARDEN_MOUND_POS.x,
+              HEAVENS_GARDEN_MOUND_POS.y + 0.34,
+              HEAVENS_GARDEN_MOUND_POS.z
+            );
+          } else if (target.secondaryBed) {
+            _pourTargetPos.set(
+              target.secondaryBed.pos.x,
+              target.secondaryBed.pos.y + 0.68,
+              target.secondaryBed.pos.z
+            );
+          }
+          this.interior.setActivePourTarget(_pourTargetPos);
+          if (!this.pouringActive) {
+            this.pouringActive = true;
+            this.handsRig?.setAction('pour_water');
+            this.audio.startPouringWater();
+          }
+        } else {
+          this.showStatusBanner('Irrigation reservoir depleted — refill at Environmental Console.');
+          this.stopPouring();
         }
-        this.interior.setActivePourTarget(_pourTargetPos);
-        if (!this.pouringActive) {
-          this.pouringActive = true;
-          this.handsRig?.setAction('pour_water');
-          this.audio.startPouringWater();
+        return;
+      }
+    }
+
+    // Curb wall drip-line tending valve (works with or without watering vessel)
+    const wallSt = this.getNearbyWallTendStationForInteract();
+    if (wallSt) {
+      this.stopPouring();
+      if (this.env.reservoirPct > 2) {
+        this.wallTendHeld = true;
+        if (!this.wallTendActive) {
+          this.wallTendActive = true;
+          this.audio.playEquipmentToggle();
+          this.audio.startDripLineWater();
+          if (this.handsRig && this.handsRig.getAction() === 'idle') {
+            this.handsRig.setAction('operate_panel');
+          }
+          this.emitUiSnapshot(true);
         }
       } else {
-        if (target && this.env.reservoirPct <= 0.5) {
-          this.showStatusBanner('Irrigation reservoir depleted — refill at Environmental Console.');
-        }
-        this.stopPouring();
+        this.showStatusBanner('Irrigation reservoir depleted — refill at Environmental Console.');
+        this.stopWallTending();
       }
-    } else {
-      this.stopPouring();
+      return;
     }
+
+    this.stopPouring();
+    this.stopWallTending();
   }
 
   private stopPouring() {
@@ -372,6 +447,24 @@ export class VerdantHavenManager {
     }
   }
 
+  private stopWallTending() {
+    this.wallTendHeld = false;
+    this.audio.stopDripLineWater();
+    if (this.wallTendActive) {
+      this.wallTendActive = false;
+      if (this.handsRig && !this.isJournalOpen && this.actionLockTimer <= 0) {
+        if (this.state === 'watering_in_progress' || this.holdingWateringCanForFreeCare) {
+          this.handsRig.setAction('carry_watering_can');
+        } else if (this.state === 'planting_available') {
+          this.handsRig.setAction('carry_seedling');
+        } else if (this.handsRig.getAction() === 'operate_panel') {
+          this.handsRig.setAction('idle');
+        }
+      }
+      this.emitUiSnapshot(true);
+    }
+  }
+
   private showStatusBanner(msg: string, duration = 2.8) {
     this.statusBannerText = msg;
     this.statusBannerTimer = duration;
@@ -383,7 +476,7 @@ export class VerdantHavenManager {
     this.pathway = new CelestialPathway();
     this.exterior = new VerdantHavenExterior(this.isSoftwareGl, this.maxAniso);
     this.interior = new GreenhouseInterior(this.isSoftwareGl, this.maxAniso);
-    this.handsRig = new FirstPersonHandsRig();
+    this.handsRig = new FirstPersonHandsRig(this.interior.getRoseSharedResources());
 
     this.scene.add(this.pathway.rootGroup);
     this.scene.add(this.exterior.rootGroup);
@@ -392,8 +485,24 @@ export class VerdantHavenManager {
     if (!this.camera.parent) {
       this.scene.add(this.camera);
     }
+
+    this.interior.applyQualityPreset(qualitySettings.getPreset());
+    this.unsubscribeQuality?.();
+    this.unsubscribeQuality = qualitySettings.subscribe((preset) => {
+      this.interior?.applyQualityPreset(preset);
+    });
+
     this.memoryManager.loadFromContent();
     this.interior.renderEnvMonitor(this.env);
+    void ensureLevel2FontsLoaded().then(() => {
+      if (!this.disposed && this.handsRig) {
+        this.handsRig.updateJournalPages(
+          this.journalEntries,
+          this.journalPage,
+          this.heroReplanted
+        );
+      }
+    });
     this.isInitialized = true;
   }
 
@@ -595,9 +704,25 @@ export class VerdantHavenManager {
     patch: Partial<BotanicalJournalEntry>
   ) {
     const entry = this.journalEntries.find((e) => e.id === speciesId);
-    if (entry) {
-      Object.assign(entry, patch);
-    }
+    if (!entry) return;
+    let changed = false;
+    (Object.keys(patch) as (keyof BotanicalJournalEntry)[]).forEach((key) => {
+      const nextVal = patch[key];
+      if (nextVal === undefined) return;
+      if (key === 'growthStage' && typeof nextVal === 'number') {
+        const prevNum = entry.growthStage;
+        const roundedNext = Math.round(nextVal * 200) / 200;
+        if (Math.abs(roundedNext - prevNum) >= 0.005) {
+          entry.growthStage = roundedNext;
+          changed = true;
+        }
+      } else if (entry[key] !== nextVal) {
+        (entry as unknown as Record<string, unknown>)[key] = nextVal;
+        changed = true;
+      }
+    });
+    if (!changed) return;
+    this.journalVersion++;
     if (this.isJournalOpen && this.handsRig) {
       this.handsRig.updateJournalPages(
         this.journalEntries,
@@ -814,7 +939,7 @@ export class VerdantHavenManager {
     }
 
     // Close Letter cleanly during letter reading
-    if (this.state === 'letter_reading' || this.state === 'letter_open') {
+    if (this.state === 'letter_reading') {
       this.closeLetter();
       return true;
     }
@@ -822,7 +947,7 @@ export class VerdantHavenManager {
       return false;
     }
 
-    if (this.pouringActive) {
+    if (this.pouringActive || this.wallTendActive) {
       return true;
     }
 
@@ -906,6 +1031,7 @@ export class VerdantHavenManager {
         this.carriedSecondarySpecies = null;
         targetBed.planted = true;
         targetBed.seedlingMesh.visible = true;
+        targetBed.plantRig.triggerPlantSettle?.();
         this.audio.playPlantSoil();
         this.handsRig.setAction('plant_seedling');
         this.restoreHandActionAfterTouch = 'idle';
@@ -1162,7 +1288,7 @@ export class VerdantHavenManager {
       this.exitRestingMode();
       return true;
     }
-    if (this.state === 'letter_reading' || this.state === 'letter_open') {
+    if (this.state === 'letter_reading') {
       this.closeLetter();
       return true;
     }
@@ -1170,7 +1296,7 @@ export class VerdantHavenManager {
   }
 
   public closeLetter() {
-    if (this.state !== 'letter_reading' && this.state !== 'letter_open') return;
+    if (this.state !== 'letter_reading') return;
     this.memoryManager.clearActive();
     this.state = 'letter_closing';
     this.handsRig?.setAction('fold_letter');
@@ -1187,15 +1313,22 @@ export class VerdantHavenManager {
     this.audio.playAirlockOpen();
     audioEngine.setExternalAmbientDuck(true);
     this.audio.startGreenhouseSanctuaryAudio();
-    this.audio.setAudioMode(this.heroReplanted ? 'garden' : 'greenhouse');
+    this.audio.setAudioMode(this.heroReplanted || this.gardenEntered ? 'garden' : 'greenhouse');
     this.emitUiSnapshot(true);
   }
 
   private beginExitGreenhouse(thirdPersonPos: THREE.Vector3) {
     if (!this.exterior || !this.handsRig) return;
     this.stopPouring();
+    this.stopWallTending();
     this.exitRestingMode();
     this.holdingWateringCanForFreeCare = false;
+    if (this.interior && this.state !== 'watering_in_progress') {
+      this.interior.setWateringStationVisible(
+        true,
+        this.state === 'watering_available' || this.state === 'flower_replanted'
+      );
+    }
     this.isExitingAirlock = true;
     this.airlockAnimTimer = 0;
     this.closeupMode = 'none';
@@ -1287,12 +1420,8 @@ export class VerdantHavenManager {
       playerGroup.visible = ease < 0.72;
       this.handsRig.rootGroup.visible = ease >= 0.72;
 
-      const eyePos = new THREE.Vector3(
-        this.fpPos.x,
-        this.fpPos.y + EYE_HEIGHT,
-        this.fpPos.z
-      );
-      this.camera.position.lerp(eyePos, 1 - Math.exp(-8 * delta));
+      _eyePos.set(this.fpPos.x, this.fpPos.y + EYE_HEIGHT, this.fpPos.z);
+      this.camera.position.lerp(_eyePos, 1 - Math.exp(-8 * delta));
       _lookTarget.set(0, HAVEN_BASE_Y + 1.35, GREENHOUSE_CENTER_Z);
       this.camera.lookAt(_lookTarget);
       this.camera.fov = THREE.MathUtils.lerp(50, 64, ease);
@@ -1363,12 +1492,43 @@ export class VerdantHavenManager {
       // Update Memory Flashbacks + Audio/Lighting atmosphere
       this.activeMemory = this.memoryManager.update(delta);
       const memActive = this.activeMemory !== null;
+      const memPresetKey = this.activeMemory
+        ? (this.activeMemory.visualPreset || this.activeMemory.visualHint || this.activeMemory.mood)
+        : null;
+      const memAlpha = this.activeMemory ? this.activeMemory.alpha : 0;
+      this.interior.setMemoryVisualMood(memPresetKey, memAlpha);
+      this.audio.setMemoryFilterPreset(memPresetKey, memAlpha);
       if (memActive && !this.wasMemoryActive && this.isLetterSequenceActive()) {
         this.audio.setAudioMode('memory');
       } else if (!memActive && this.wasMemoryActive && this.isLetterSequenceActive()) {
         this.audio.setAudioMode('letter');
       }
-      this.wasMemoryActive = memActive;
+      if (memActive !== this.wasMemoryActive) {
+        this.wasMemoryActive = memActive;
+        this.emitUiSnapshot(true);
+      }
+
+      // First-time Heaven's Garden threshold discovery beat
+      if (
+        !this.gardenEntered &&
+        this.fpPos.z < -98.5 &&
+        this.actionLockTimer <= 0 &&
+        !this.isLetterSequenceActive() &&
+        !this.isJournalOpen &&
+        this.state !== 'flower_being_carried'
+      ) {
+        this.gardenEntered = true;
+        this.audio.setAudioMode('garden');
+        this.audio.playGardenEntryCue();
+        const mem = this.memoryManager.triggerRandom('garden_entered', true, 1.0);
+        if (mem) {
+          this.audio.playMemoryCue(mem.mood);
+        }
+      }
+      if (this.gardenEntered && this.gardenEntryAlpha < 1) {
+        this.gardenEntryAlpha = Math.min(1, this.gardenEntryAlpha + delta / 3.0);
+        this.interior.setGardenEntryAlpha(this.gardenEntryAlpha);
+      }
 
       // Brief return-to-idle timer for non-story panel/touch/secondary pickup animations
       if (this.panelOperateTimer > 0) {
@@ -1433,6 +1593,7 @@ export class VerdantHavenManager {
               this.state = 'level_completed';
               this.milestoneState = 'level_completed';
               this.gardenResolutionCamTimer = 2.6;
+              this.interior.robot.setLevelCompleted(true);
               this.audio.startHeavensGardenResolution();
               this.interior.updateMachineScreen('level_completed', 5);
               this.emitUiSnapshot(true);
@@ -1449,6 +1610,21 @@ export class VerdantHavenManager {
               matured: sb.growth >= 0.99,
             });
           }
+        }
+      }
+
+      // Vertical Garden Wall Drip-Line Tending
+      if (this.wallTendHeld) {
+        const wallSt = this.getNearbyWallTendStationForInteract();
+        if (!wallSt || this.env.reservoirPct <= 2) {
+          if (wallSt && this.env.reservoirPct <= 2) {
+            this.showStatusBanner('Irrigation reservoir depleted — refill at Environmental Console.');
+          }
+          this.stopWallTending();
+        } else {
+          this.interior.tendWallStation(wallSt.index, delta);
+          this.env.reservoirPct = Math.max(0, this.env.reservoirPct - delta * 3.8);
+          this.env.humidityPct = Math.min(88, this.env.humidityPct + delta * 1.1);
         }
       }
 
@@ -1620,13 +1796,53 @@ export class VerdantHavenManager {
           this.fpVel.z = THREE.MathUtils.lerp(this.fpVel.z, 0, dec);
         }
 
-        this.fpPos.x += this.fpVel.x * delta;
-        this.fpPos.z += this.fpVel.z * delta;
+        const prevX = this.fpPos.x;
+        const prevZ = this.fpPos.z;
+        const desX = this.fpVel.x * delta;
+        const desZ = this.fpVel.z * delta;
+        this.fpPos.x += desX;
+        this.fpPos.z += desZ;
         this.interior.resolveInteriorCollision(this.fpPos);
-        moveSpeedNorm = Math.min(1, Math.hypot(this.fpVel.x, this.fpVel.z) / maxWalk);
+
+        // Gentle wall-slide: remove only the inward normal velocity component when brushing a
+        // collider or dome wall so the player glides cleanly along curves without sticking.
+        const corrX = this.fpPos.x - (prevX + desX);
+        const corrZ = this.fpPos.z - (prevZ + desZ);
+        const corrLen = Math.hypot(corrX, corrZ);
+        if (corrLen > 1e-4) {
+          const nx = corrX / corrLen;
+          const nz = corrZ / corrLen;
+          const vn = this.fpVel.x * nx + this.fpVel.z * nz;
+          if (vn < 0) {
+            this.fpVel.x -= vn * nx;
+            this.fpVel.z -= vn * nz;
+          }
+        }
+
+        const actualMoved = Math.hypot(this.fpPos.x - prevX, this.fpPos.z - prevZ);
+        moveSpeedNorm =
+          delta > 1e-5 ? Math.min(1, actualMoved / (maxWalk * delta)) : 0;
+
+        // Distance-driven subtle footsteps switching between composite deck and garden stone
+        if (actualMoved > 1e-4) {
+          this.fpStepDist += actualMoved;
+          const stepStride = 1.45;
+          if (this.fpStepDist >= stepStride) {
+            this.fpStepDist -= stepStride;
+            const onStone =
+              this.fpPos.z < -101.2 ||
+              (Math.abs(this.fpPos.x) < 1.35 && this.fpPos.z < -94.6);
+            this.audio.playInteriorFootstep(onStone ? 'stone' : 'deck');
+          }
+        } else {
+          this.fpStepDist = Math.min(this.fpStepDist, 0.85);
+        }
       } else {
         this.fpVel.set(0, 0, 0);
+        this.fpStepDist = Math.min(this.fpStepDist, 0.85);
       }
+
+      this.syncActiveWayfindingTarget();
 
       // Smooth Rest & Observe height blend + Close-up framing
       this.restingBlend = THREE.MathUtils.damp(
@@ -1653,8 +1869,8 @@ export class VerdantHavenManager {
 
       if (this.gardenResolutionCamTimer > 0) {
         this.gardenResolutionCamTimer = Math.max(0, this.gardenResolutionCamTimer - delta);
-        const resCamPos = new THREE.Vector3(0.45, HAVEN_BASE_Y + 1.58, -103.5);
-        this.camera.position.lerp(resCamPos, 1 - Math.exp(-2.8 * delta));
+        _resCamPos.set(0.45, HAVEN_BASE_Y + 1.58, -103.5);
+        this.camera.position.lerp(_resCamPos, 1 - Math.exp(-2.8 * delta));
         _lookTarget.set(
           HEAVENS_GARDEN_MOUND_POS.x - 0.35,
           HAVEN_BASE_Y + 1.22,
@@ -1666,19 +1882,19 @@ export class VerdantHavenManager {
           this.camera.position.z - _lookTarget.z
         );
       } else if (this.closeupMode === 'flower' || this.closeupMode === 'letter') {
-        const dirToPlayer = new THREE.Vector3(
+        _dirToPlayer.set(
           this.fpPos.x - STATION_PLANT_BED_POS.x,
           0,
           this.fpPos.z - STATION_PLANT_BED_POS.z
         );
-        if (dirToPlayer.lengthSq() < 0.01) dirToPlayer.set(0, 0, 1);
-        dirToPlayer.normalize();
-        const closePos = new THREE.Vector3(
-          STATION_PLANT_BED_POS.x + dirToPlayer.x * 2.45,
+        if (_dirToPlayer.lengthSq() < 0.01) _dirToPlayer.set(0, 0, 1);
+        _dirToPlayer.normalize();
+        _closePos.set(
+          STATION_PLANT_BED_POS.x + _dirToPlayer.x * 2.45,
           HAVEN_BASE_Y + EYE_HEIGHT + 0.14,
-          STATION_PLANT_BED_POS.z + dirToPlayer.z * 2.45
+          STATION_PLANT_BED_POS.z + _dirToPlayer.z * 2.45
         );
-        _camGoalPos.lerp(closePos, this.closeupFocusWeight);
+        _camGoalPos.lerp(_closePos, this.closeupFocusWeight);
         this.camera.position.lerp(_camGoalPos, 1 - Math.exp(-8 * delta));
         _lookTarget.set(
           STATION_PLANT_BED_POS.x,
@@ -1687,12 +1903,12 @@ export class VerdantHavenManager {
         );
         this.camera.lookAt(_lookTarget);
       } else if (this.closeupMode === 'garden_plant') {
-        const closePos = new THREE.Vector3(
+        _closePos.set(
           HEAVENS_GARDEN_MOUND_POS.x + 0.85,
           HAVEN_BASE_Y + 1.38,
           HEAVENS_GARDEN_MOUND_POS.z + 1.45
         );
-        _camGoalPos.lerp(closePos, this.closeupFocusWeight);
+        _camGoalPos.lerp(_closePos, this.closeupFocusWeight);
         this.camera.position.lerp(_camGoalPos, 1 - Math.exp(-7 * delta));
         _lookTarget.set(
           HEAVENS_GARDEN_MOUND_POS.x - 0.15,
@@ -1702,16 +1918,112 @@ export class VerdantHavenManager {
         this.camera.lookAt(_lookTarget);
       } else {
         this.camera.position.lerp(_camGoalPos, 1 - Math.exp(-16 * delta));
-        const euler = new THREE.Euler(this.fpPitch, this.fpYaw, 0, 'YXZ');
-        this.camera.quaternion.setFromEuler(euler);
+        const seatedDriftYaw = this.isRestingAtWindow
+          ? Math.sin(elapsed * ((Math.PI * 2) / 40)) * 0.026
+          : 0;
+        _fpEuler.set(this.fpPitch, this.fpYaw + seatedDriftYaw, 0, 'YXZ');
+        this.camera.quaternion.setFromEuler(_fpEuler);
       }
 
       this.handsRig.update(delta, elapsed, moveSpeedNorm, this.pouringActive);
     }
 
-    if (elapsed - this.lastUiEmitTime > 0.08) {
+    if (elapsed - this.lastUiEmitTime >= UI_SNAPSHOT_MIN_INTERVAL) {
       this.lastUiEmitTime = elapsed;
       this.emitUiSnapshot(false);
+    }
+  }
+
+  private syncActiveWayfindingTarget() {
+    if (!this.interior) return;
+    const hide =
+      this.isJournalOpen ||
+      this.isRestingAtWindow ||
+      this.closeupMode !== 'none' ||
+      this.isLetterSequenceActive();
+    if (hide) {
+      if (this.lastWayfindingKey !== 'none') {
+        this.lastWayfindingKey = 'none';
+        this.interior.setActiveWayfindingTarget(null);
+      }
+      return;
+    }
+
+    if (this.carriedSecondarySpecies) {
+      const slot = this.interior.secondaryBeds.find(
+        (sb) => sb.speciesId === this.carriedSecondarySpecies && !sb.planted
+      );
+      const key = slot ? `sec:${slot.speciesId}` : 'none';
+      if (key !== this.lastWayfindingKey) {
+        this.lastWayfindingKey = key;
+        this.interior.setActiveWayfindingTarget(slot ? slot.pos : null, 1.05, 0x86efac);
+      }
+      return;
+    }
+
+    let key = 'none';
+    let pos: { x: number; z: number } | null = null;
+    let radius = 1.35;
+    let color = 0x86efac;
+
+    switch (this.state) {
+      case 'seedling_collection_available':
+        key = 'seedling';
+        pos = STATION_SEEDLING_POS;
+        radius = 1.28;
+        color = 0x86efac;
+        break;
+      case 'planting_available':
+        key = 'plant_bed';
+        pos = STATION_PLANT_BED_POS;
+        radius = 2.18;
+        color = 0x86efac;
+        break;
+      case 'watering_available':
+        key = 'watering_stand';
+        pos = STATION_WATERING_POS;
+        radius = 1.22;
+        color = 0x7dd3fc;
+        break;
+      case 'watering_in_progress':
+        key = 'water_bed';
+        pos = STATION_PLANT_BED_POS;
+        radius = 2.18;
+        color = 0x7dd3fc;
+        break;
+      case 'flower_interaction_available':
+      case 'replanting_available':
+        key = 'flower_bed';
+        pos = STATION_PLANT_BED_POS;
+        radius = 2.18;
+        color = 0xfcd34d;
+        break;
+      case 'flower_being_carried':
+        key = 'garden_mound_carry';
+        pos = HEAVENS_GARDEN_MOUND_POS;
+        radius = 1.22;
+        color = 0xf9a8d4;
+        break;
+      case 'flower_replanted':
+        if (!this.holdingWateringCanForFreeCare) {
+          key = 'garden_get_can';
+          pos = STATION_WATERING_POS;
+          radius = 1.22;
+          color = 0x7dd3fc;
+        } else {
+          key = 'garden_mound_water';
+          pos = HEAVENS_GARDEN_MOUND_POS;
+          radius = 1.22;
+          color = 0x7dd3fc;
+        }
+        break;
+      default:
+        break;
+    }
+
+    if (key !== this.lastWayfindingKey) {
+      this.lastWayfindingKey = key;
+      this.interior.setActiveWayfindingTarget(pos, radius, color);
     }
   }
 
@@ -1805,10 +2117,15 @@ export class VerdantHavenManager {
   private syncHandsAndPropsForState() {
     if (!this.interior || !this.handsRig) return;
     const s = this.state;
+    const isCompleted = s === 'level_completed';
+    this.interior.robot.setLevelCompleted(isCompleted);
+    this.interior.setGardenEntryAlpha(this.gardenEntryAlpha);
+
     if (s === 'planting_available') {
       this.handsRig.setCarriedSpecies('pink_rose');
       this.handsRig.setAction('carry_seedling');
       this.interior.setDeskSeedlingVisible(false);
+      this.interior.setWateringStationVisible(true, false);
     } else if (s === 'watering_available') {
       this.handsRig.setAction('idle');
       this.interior.setPlantedSeedlingVisible(true);
@@ -1818,27 +2135,35 @@ export class VerdantHavenManager {
       this.interior.setPlantedSeedlingVisible(true);
       this.interior.setWateringStationVisible(false, false);
     } else if (s === 'flower_interaction_available' || s === 'replanting_available') {
-      this.handsRig.setAction('idle');
+      this.handsRig.setAction(this.holdingWateringCanForFreeCare ? 'carry_watering_can' : 'idle');
       this.interior.setBloomProgress(1);
+      this.interior.setWateringStationVisible(!this.holdingWateringCanForFreeCare, false);
     } else if (s === 'flower_being_carried') {
       this.interior.liftHeroFlowerFromCentralBed();
       this.handsRig.setAction('carry_hero_flower');
       this.interior.setGardenMoundHighlight(true);
+      this.interior.setWateringStationVisible(true, false);
     } else if (s === 'flower_replanted' || s === 'level_completed') {
       this.heroReplanted = true;
       this.interior.placeHeroFlowerInHeavensGarden();
-      this.handsRig.setAction('idle');
-      if (s === 'level_completed') {
+      this.handsRig.setAction(this.holdingWateringCanForFreeCare ? 'carry_watering_can' : 'idle');
+      this.interior.setWateringStationVisible(
+        !this.holdingWateringCanForFreeCare,
+        s === 'flower_replanted' && !this.holdingWateringCanForFreeCare
+      );
+      if (isCompleted) {
         this.audio.setAudioMode('garden');
       }
+    } else {
+      this.interior.setWateringStationVisible(!this.holdingWateringCanForFreeCare, false);
     }
   }
 
   public getPathwayRevealCamera(): { position: THREE.Vector3; lookAt: THREE.Vector3 } | null {
     if (this.cameraRevealTimer <= 0) return null;
     return {
-      position: new THREE.Vector3(12, 11.5, -14),
-      lookAt: new THREE.Vector3(0, HAVEN_BASE_Y + 2.5, HAVEN_CENTER_Z + 8),
+      position: _revealCamPos,
+      lookAt: _revealCamLook,
     };
   }
 
@@ -1881,7 +2206,7 @@ export class VerdantHavenManager {
       };
     }
 
-    if (this.state === 'letter_reading' || this.state === 'letter_open') {
+    if (this.state === 'letter_reading') {
       return {
         ...empty,
         promptText: 'Fold & Put Away Letter',
@@ -2013,6 +2338,22 @@ export class VerdantHavenManager {
           secondaryPromptKey: 'F',
         };
       }
+    }
+
+    // 3b. Heaven's Garden Vertical Wall Drip-Line Tending Valves
+    const wallSt = this.getNearbyWallTendStationForInteract();
+    if (wallSt) {
+      return {
+        ...empty,
+        promptText: this.wallTendActive
+          ? `Irrigating ${wallSt.label}...`
+          : `Hold [E] to open ${wallSt.label}`,
+        promptSubtext: `Bay moisture ${Math.round(wallSt.hydration * 100)}% · Reservoir ${Math.round(
+          this.env.reservoirPct
+        )}%`,
+        promptKey: 'E',
+        canHoldPour: true,
+      };
     }
 
     // 4. Supply Desk (5 species tray)
@@ -2205,9 +2546,7 @@ export class VerdantHavenManager {
     const instKey =
       this.state === 'greenhouse_entered'
         ? 'system_initialized'
-        : this.state === 'letter_opening' ||
-            this.state === 'letter_closing' ||
-            this.state === 'letter_open'
+        : this.state === 'letter_opening' || this.state === 'letter_closing'
           ? 'letter_reading'
           : this.state;
 
@@ -2227,8 +2566,7 @@ export class VerdantHavenManager {
                 this.state === 'letter_revealing' ||
                 this.state === 'letter_opening' ||
                 this.state === 'letter_reading' ||
-                this.state === 'letter_closing' ||
-                this.state === 'letter_open'
+                this.state === 'letter_closing'
               ? 4
               : this.state === 'replanting_available' ||
                   this.state === 'flower_being_carried' ||
@@ -2246,6 +2584,14 @@ export class VerdantHavenManager {
     const isOnHavenExterior =
       !this.isFirstPersonMode() && this.state !== 'locked' && tpZ < PATHWAY_END_Z;
 
+    if (this.cachedJournalVersion !== this.journalVersion) {
+      this.cachedJournalEntries = this.journalEntries.map((e) => ({ ...e }));
+      this.cachedJournalVersion = this.journalVersion;
+    }
+
+    const rawWater =
+      this.state === 'flower_replanted' ? this.gardenWaterProgress : this.wateringProgress;
+
     return {
       state: this.state,
       isUnlocked: this.isUnlocked(),
@@ -2260,9 +2606,8 @@ export class VerdantHavenManager {
       secondaryPromptText: prompt.secondaryPromptText,
       secondaryPromptKey: prompt.secondaryPromptKey,
       canHoldPour: prompt.canHoldPour,
-      wateringProgress:
-        this.state === 'flower_replanted' ? this.gardenWaterProgress : this.wateringProgress,
-      bloomProgress: this.bloomProgress,
+      wateringProgress: Math.round(rawWater * 100) / 100,
+      bloomProgress: Math.round(this.bloomProgress * 100) / 100,
       discoveryBannerVisible: this.discoveryBannerTimer > 0,
       machineHeader: inst.header,
       machineLines: inst.lines,
@@ -2270,15 +2615,24 @@ export class VerdantHavenManager {
       letterLoadError: this.interior?.getPoemLoadError() ?? null,
       letterPage: this.interior?.getLetterPageIndex() ?? 0,
       letterTotalPages: this.interior?.getLetterPageCount() ?? 1,
-      isReadingLetter: this.state === 'letter_reading' || this.state === 'letter_open',
+      isReadingLetter: this.state === 'letter_reading',
       isRestingAtWindow: this.isRestingAtWindow,
       isJournalOpen: this.isJournalOpen,
       journalPage: this.journalPage,
-      journalEntries: this.journalEntries.map((e) => ({ ...e })),
+      journalEntries: this.cachedJournalEntries,
       selectedSpeciesId: this.selectedSpeciesId,
-      environment: { ...this.env },
+      environment: {
+        temperatureC: Math.round(this.env.temperatureC * 10) / 10,
+        humidityPct: Math.round(this.env.humidityPct),
+        ventilationOn: this.env.ventilationOn,
+        growLightLevel: this.env.growLightLevel,
+        reservoirPct: Math.round(this.env.reservoirPct),
+        condensationLevel: Math.round(this.env.condensationLevel * 100) / 100,
+      },
       robotStatusText: this.interior?.robot.getStatusText() ?? 'Humidity levels stable.',
-      activeMemory: this.activeMemory ? { ...this.activeMemory } : null,
+      activeMemory: this.activeMemory
+        ? { ...this.activeMemory, alpha: Math.round(this.activeMemory.alpha * 100) / 100 }
+        : null,
       heroReplanted: this.heroReplanted,
       statusBannerText: this.statusBannerText,
     };
@@ -2296,6 +2650,11 @@ export class VerdantHavenManager {
 
   public resetToLocked() {
     this.stopPouring();
+    this.stopWallTending();
+    if (this.unsubscribeQuality) {
+      this.unsubscribeQuality();
+      this.unsubscribeQuality = null;
+    }
     this.audio.stopGreenhouseSanctuaryAudio(0.1);
     audioEngine.setExternalAmbientDuck(false);
     this.memoryManager.resetSession();
@@ -2325,6 +2684,8 @@ export class VerdantHavenManager {
     this.state = 'locked';
     this.milestoneState = 'locked';
     this.fpBlend = 0;
+    this.fpStepDist = 0;
+    this.lastWayfindingKey = '';
     this.isEnteringAirlock = false;
     this.isExitingAirlock = false;
     this.wateringProgress = 0;
@@ -2334,14 +2695,21 @@ export class VerdantHavenManager {
     this.carriedSecondarySpecies = null;
     this.selectedSpeciesId = 'pink_rose';
     this.journalEntries = createInitialJournalEntries();
+    this.journalVersion++;
+    this.cachedJournalVersion = -1;
     this.isJournalOpen = false;
     this.journalPage = 0;
     this.isRestingAtWindow = false;
     this.restingBlend = 0;
     this.heroReplanted = false;
+    this.gardenEntered = false;
+    this.gardenEntryAlpha = 0;
     this.gardenWarmBoost = 0;
     this.gardenResolutionCamTimer = 0;
     this.activeMemory = null;
+    this.wasMemoryActive = false;
+    this.lastUiEmitTime = -1;
+    this.lastSnapshotJson = '';
     this.statusBannerText = null;
     this.statusBannerTimer = 0;
     this.letterRevealProgress = 0;

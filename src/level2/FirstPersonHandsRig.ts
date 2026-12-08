@@ -116,6 +116,7 @@ export class FirstPersonHandsRig {
   private readonly accentStripeMat: THREE.MeshStandardMaterial;
   private readonly cuffLedMat: THREE.MeshStandardMaterial;
   private readonly roseShared: RoseSharedResources;
+  private readonly ownsRoseShared: boolean;
 
   private currentAction: FirstPersonHandAction = 'idle';
   private actionTime = 0;
@@ -124,12 +125,18 @@ export class FirstPersonHandsRig {
   private lookSwayX = 0;
   private lookSwayY = 0;
 
-  constructor() {
+  constructor(sharedRose?: RoseSharedResources) {
     this.rootGroup.name = 'first_person_eva_hands';
     this.rootGroup.visible = false;
 
     this.evaTexture = createEvaFabricTexture();
-    this.roseShared = createRoseSharedResources();
+    if (sharedRose) {
+      this.roseShared = sharedRose;
+      this.ownsRoseShared = false;
+    } else {
+      this.roseShared = createRoseSharedResources();
+      this.ownsRoseShared = true;
+    }
 
     this.whiteFabricMat = new THREE.MeshStandardMaterial({
       color: 0xf1f3f7,
@@ -1087,6 +1094,8 @@ export class FirstPersonHandsRig {
     this.gripPadMat.dispose();
     this.accentStripeMat.dispose();
     this.cuffLedMat.dispose();
-    disposeRoseSharedResources(this.roseShared);
+    if (this.ownsRoseShared) {
+      disposeRoseSharedResources(this.roseShared);
+    }
   }
 }

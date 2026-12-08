@@ -1,57 +1,75 @@
 import React from 'react';
-import { Sparkles, CheckCircle2, ArrowRight } from 'lucide-react';
+import { Sparkles, ArrowRight } from 'lucide-react';
+import { SONGS_DATA } from '../data/songs';
+import { ConstellationProgress } from './ConstellationProgress';
+import { L1Button } from '../ui/primitives';
 
 interface CompletionOverlayProps {
   onContinue: () => void;
   onWalkToVerdantHaven: () => void;
+  reducedMotion?: boolean;
 }
+
+const ALL_SONG_IDS = SONGS_DATA.map((s) => s.id);
 
 export const CompletionOverlay: React.FC<CompletionOverlayProps> = ({
   onContinue,
   onWalkToVerdantHaven,
+  reducedMotion = false,
 }) => {
   return (
-    <div className="absolute inset-0 z-20 pointer-events-none flex flex-col items-center justify-end p-6 md:p-12 animate-fade-in">
-      <div className="w-full max-w-xl bg-slate-900/95 border border-emerald-400/40 rounded-2xl p-8 shadow-2xl text-center relative overflow-hidden pointer-events-auto">
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-cyan-400 via-emerald-400 to-teal-300" />
+    <div className="fixed inset-0 z-25 pointer-events-none flex flex-col items-center justify-end p-4 sm:p-10 l1-safe-bottom l1-safe-left l1-safe-right">
+      <div className="w-full max-w-xl l1-glass-strong l1-panel-in rounded-2xl p-6 sm:p-8 text-center relative overflow-hidden pointer-events-auto">
+        <div
+          aria-hidden="true"
+          className="l1-signal-sweep absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#f1dfb4] to-transparent"
+        />
 
-        <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-slate-800 border border-emerald-400/50 mb-4 text-emerald-300">
-          <CheckCircle2 className="w-6 h-6" />
+        <div className="flex justify-center mb-3">
+          <ConstellationProgress collectedIds={ALL_SONG_IDS} size="lg" />
         </div>
 
-        <div className="text-xs font-medium tracking-wider text-emerald-300 mb-1">
-          Level 1 Complete
+        <div className="text-[11px] uppercase tracking-[0.22em] text-[#e3b29c] mb-1">
+          Level 1 Complete · 7 / 7 Recovered
         </div>
 
-        <h2 className="font-display text-3xl font-semibold text-slate-100 mb-3">
+        <h2 className="font-display text-3xl sm:text-4xl font-medium text-[#f3eef8] mb-3">
           The Verdant Haven Awaits
         </h2>
 
-        <div className="space-y-1.5 text-slate-200 text-sm md:text-base mb-6">
-          <p className="text-cyan-300 font-medium">"All seven musical memories recovered."</p>
-          <p className="text-slate-300 text-sm">
-            "A celestial staircase has formed across space toward a second asteroid."
+        <div className="l1-hairline mb-4" />
+
+        <div className="space-y-1.5 text-sm sm:text-base mb-6">
+          <p className="font-display italic text-xl text-[#f1dfb4]">
+            &ldquo;All seven musical memories recovered.&rdquo;
+          </p>
+          <p className="text-[#f3eef8]/78 text-sm">
+            &ldquo;A celestial staircase has formed across space toward a second asteroid.&rdquo;
           </p>
         </div>
 
         <div className="flex flex-wrap items-center justify-center gap-3">
-          <button
+          <L1Button
+            variant="primary"
+            size="lg"
+            sparkOnClick
+            reducedMotion={reducedMotion}
             onClick={onWalkToVerdantHaven}
             id="walk-to-verdant-haven-button"
-            className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-full shadow-lg transition-colors"
           >
             <span>Cross Celestial Staircase</span>
             <ArrowRight className="w-4 h-4" />
-          </button>
+          </L1Button>
 
-          <button
+          <L1Button
+            variant="secondary"
+            size="lg"
             onClick={onContinue}
             id="continue-mission-button"
-            className="inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-full shadow-lg transition-colors"
           >
             <span>Mission Summary</span>
-            <Sparkles className="w-4 h-4 text-cyan-300" />
-          </button>
+            <Sparkles className="w-4 h-4 text-[#f1dfb4]" />
+          </L1Button>
         </div>
       </div>
     </div>

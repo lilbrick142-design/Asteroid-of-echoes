@@ -5,35 +5,44 @@ import {
   disposeObject3DTree,
 } from '../experiences/utils/proceduralShapes';
 
-export const HAVEN_CENTER_Z = -91.0;
-export const HAVEN_BASE_Y = 4.2;
-export const HAVEN_WALK_RADIUS = 31.5;
+import {
+  HAVEN_CENTER_Z,
+  HAVEN_BASE_Y,
+  HAVEN_WALK_RADIUS,
+  GREENHOUSE_CENTER_X,
+  GREENHOUSE_CENTER_Z,
+  GREENHOUSE_DOME_RADIUS,
+  APSE_CENTER_X,
+  APSE_CENTER_Z,
+  APSE_RADIUS,
+  AIRLOCK_CENTER_Z,
+  SHELL_PORTAL_HALF_W,
+  SHELL_PORTAL_Z,
+  SIDE_TUNNEL_X,
+  SIDE_TUNNEL_Z,
+  type CircleCollider2D,
+  type OrientedBoxCollider2D,
+} from './layout';
+import { pushOutOrientedBox } from './InteriorWalkArea';
 
-export const GREENHOUSE_CENTER_X = 0.0;
-export const GREENHOUSE_CENTER_Z = -92.5;
-export const GREENHOUSE_DOME_RADIUS = 12.2;
+export {
+  HAVEN_CENTER_Z,
+  HAVEN_BASE_Y,
+  HAVEN_WALK_RADIUS,
+  GREENHOUSE_CENTER_X,
+  GREENHOUSE_CENTER_Z,
+  GREENHOUSE_DOME_RADIUS,
+  APSE_CENTER_X,
+  APSE_CENTER_Z,
+  APSE_RADIUS,
+  AIRLOCK_CENTER_Z,
+};
 
-export const APSE_CENTER_X = 0.0;
-export const APSE_CENTER_Z = -104.8;
-export const APSE_RADIUS = 8.2;
-
-export const AIRLOCK_CENTER_Z = -79.4;
 export const AIRLOCK_TRIGGER_POS = new THREE.Vector3(0, HAVEN_BASE_Y, -76.3);
 export const AIRLOCK_ENTRY_POS = new THREE.Vector3(0, HAVEN_BASE_Y, -83.2);
 
-interface CircleCollider {
-  x: number;
-  z: number;
-  radius: number;
-}
-
-interface OrientedBoxCollider {
-  cx: number;
-  cz: number;
-  halfW: number;
-  halfD: number;
-  yaw: number;
-}
+type CircleCollider = CircleCollider2D;
+type OrientedBoxCollider = OrientedBoxCollider2D;
 
 export interface LockedSectorDoorInfo {
   id: string;
@@ -46,50 +55,117 @@ export interface LockedSectorDoorInfo {
   basePos: THREE.Vector3;
 }
 
-function createInflatableFabricTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d')!;
+function createInflatableFabricTextures(): {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+} {
+  const w = 512;
+  const h = 512;
+  const colorCanvas = document.createElement('canvas');
+  colorCanvas.width = w;
+  colorCanvas.height = h;
+  const ctx = colorCanvas.getContext('2d')!;
 
-  ctx.fillStyle = '#dde2e8';
-  ctx.fillRect(0, 0, 512, 512);
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = w;
+  bumpCanvas.height = h;
+  const bCtx = bumpCanvas.getContext('2d')!;
 
-  for (let y = 0; y < 512; y += 64) {
-    const grad = ctx.createLinearGradient(0, y, 0, y + 64);
-    grad.addColorStop(0, 'rgba(112, 124, 142, 0.36)');
-    grad.addColorStop(0.2, 'rgba(255, 255, 255, 0.35)');
-    grad.addColorStop(0.8, 'rgba(220, 226, 234, 0.14)');
-    grad.addColorStop(1, 'rgba(104, 118, 136, 0.4)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, y, 512, 64);
+  // Base multi-layer aerospace Kevlar/Vectran off-white
+  ctx.fillStyle = '#dde2e9';
+  ctx.fillRect(0, 0, w, h);
+  bCtx.fillStyle = '#909090';
+  bCtx.fillRect(0, 0, w, h);
 
-    ctx.strokeStyle = 'rgba(84, 98, 116, 0.5)';
-    ctx.lineWidth = 2;
+  // Subtle woven ripstop grain
+  ctx.strokeStyle = 'rgba(130, 142, 160, 0.07)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < w; i += 8) {
     ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(512, y);
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i, h);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, i);
+    ctx.lineTo(w, i);
     ctx.stroke();
   }
 
-  for (let x = 0; x < 512; x += 64) {
-    ctx.strokeStyle = 'rgba(92, 106, 124, 0.35)';
-    ctx.lineWidth = 2;
+  // 4 puffed radial gore panels per repeat (repeat.x = 4 => 16 gores aligned to the 16 dome ribs)
+  const goreW = w / 4;
+  for (let gx = 0; gx < w; gx += goreW) {
+    const pillow = ctx.createLinearGradient(gx, 0, gx + goreW, 0);
+    pillow.addColorStop(0.0, 'rgba(94, 108, 128, 0.42)');
+    pillow.addColorStop(0.12, 'rgba(248, 251, 255, 0.34)');
+    pillow.addColorStop(0.5, 'rgba(255, 255, 255, 0.16)');
+    pillow.addColorStop(0.88, 'rgba(242, 246, 250, 0.28)');
+    pillow.addColorStop(1.0, 'rgba(90, 104, 124, 0.46)');
+    ctx.fillStyle = pillow;
+    ctx.fillRect(gx, 0, goreW, h);
+
+    const bPillow = bCtx.createLinearGradient(gx, 0, gx + goreW, 0);
+    bPillow.addColorStop(0.0, '#2c2c2c');
+    bPillow.addColorStop(0.12, '#cfcfcf');
+    bPillow.addColorStop(0.5, '#f4f4f4');
+    bPillow.addColorStop(0.88, '#cfcfcf');
+    bPillow.addColorStop(1.0, '#2c2c2c');
+    bCtx.fillStyle = bPillow;
+    bCtx.fillRect(gx, 0, goreW, h);
+
+    // Welded gore seam tape + dual stitching
+    ctx.fillStyle = 'rgba(104, 118, 136, 0.48)';
+    ctx.fillRect(gx - 2, 0, 4, h);
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = 'rgba(66, 78, 94, 0.55)';
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, 512);
+    ctx.moveTo(gx + 6, 0);
+    ctx.lineTo(gx + 6, h);
+    ctx.moveTo(gx + goreW - 6, 0);
+    ctx.lineTo(gx + goreW - 6, h);
     ctx.stroke();
+    ctx.setLineDash([]);
   }
 
-  ctx.fillStyle = 'rgba(54, 126, 108, 0.72)';
-  ctx.fillRect(0, 416, 512, 16);
+  // Horizontal tension-strap latitude seams (matching hoop bands, NOT square tiles)
+  const latSeamYs = [128, 272, 404];
+  for (const sy of latSeamYs) {
+    ctx.fillStyle = 'rgba(92, 106, 124, 0.44)';
+    ctx.fillRect(0, sy - 4, w, 8);
+    ctx.fillStyle = 'rgba(245, 248, 252, 0.32)';
+    ctx.fillRect(0, sy + 4, w, 3);
+    bCtx.fillStyle = '#383838';
+    bCtx.fillRect(0, sy - 4, w, 8);
+  }
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(4, 2);
-  return tex;
+  // Recessed service access hatch graphic on alternate gores
+  ctx.strokeStyle = 'rgba(62, 74, 90, 0.65)';
+  ctx.lineWidth = 2;
+  ctx.fillStyle = 'rgba(182, 192, 204, 0.55)';
+  ctx.fillRect(goreW + 34, 312, 60, 42);
+  ctx.strokeRect(goreW + 34, 312, 60, 42);
+  bCtx.strokeStyle = '#1f1f1f';
+  bCtx.lineWidth = 3;
+  bCtx.strokeRect(goreW + 34, 312, 60, 42);
+
+  // Botanical mission livery stripe
+  ctx.fillStyle = 'rgba(54, 126, 108, 0.78)';
+  ctx.fillRect(0, 422, w, 14);
+  ctx.fillStyle = 'rgba(218, 162, 78, 0.58)';
+  ctx.fillRect(0, 439, w, 4);
+
+  const map = new THREE.CanvasTexture(colorCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(4, 1);
+
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  bumpMap.wrapS = THREE.RepeatWrapping;
+  bumpMap.wrapT = THREE.RepeatWrapping;
+  bumpMap.repeat.set(4, 1);
+
+  return { map, bumpMap };
 }
 
 function createSolarCellTexture(): THREE.CanvasTexture {
@@ -169,6 +245,7 @@ export class VerdantHavenExterior {
   private readonly boxColliders: OrientedBoxCollider[] = [];
   private readonly terrainMat: THREE.MeshStandardMaterial;
   private readonly fabricTex: THREE.CanvasTexture;
+  private readonly fabricBumpTex: THREE.CanvasTexture;
   private readonly solarTex: THREE.CanvasTexture;
   private readonly signTex: THREE.CanvasTexture;
   private readonly lockedSignTextures: THREE.CanvasTexture[] = [];
@@ -192,8 +269,11 @@ export class VerdantHavenExterior {
     this.rootGroup.name = 'verdant_haven_exterior';
     this.rootGroup.visible = false;
 
-    this.fabricTex = createInflatableFabricTexture();
+    const fabricMaps = createInflatableFabricTextures();
+    this.fabricTex = fabricMaps.map;
+    this.fabricBumpTex = fabricMaps.bumpMap;
     this.fabricTex.anisotropy = Math.min(4, maxAniso);
+    this.fabricBumpTex.anisotropy = Math.min(4, maxAniso);
     this.solarTex = createSolarCellTexture();
     this.signTex = createStationSignTexture(
       'VH-02 · THE VERDANT HAVEN',
@@ -274,7 +354,9 @@ export class VerdantHavenExterior {
     const inflatableMat = new THREE.MeshStandardMaterial({
       color: 0xe6eaf0,
       map: this.fabricTex,
-      roughness: 0.68,
+      bumpMap: this.fabricBumpTex,
+      bumpScale: 0.045,
+      roughness: 0.66,
       metalness: 0.08,
     });
     const compositeWallMat = new THREE.MeshStandardMaterial({
@@ -317,6 +399,11 @@ export class VerdantHavenExterior {
     domeGroup.position.set(GREENHOUSE_CENTER_X, HAVEN_BASE_Y, GREENHOUSE_CENTER_Z);
     this.rootGroup.add(domeGroup);
 
+    // Angular half-gap for the north portal opening between main dome (12.2m) and apse (8.2m)
+    const portalHalfGap = Math.asin(SHELL_PORTAL_HALF_W / GREENHOUSE_DOME_RADIUS) + 0.015;
+    const collarArc = Math.PI * 2 - portalHalfGap * 2;
+    const torusStart = -Math.PI * 0.5 + portalHalfGap;
+
     const baseCollar = new THREE.Mesh(
       new THREE.CylinderGeometry(
         GREENHOUSE_DOME_RADIUS + 0.38,
@@ -324,28 +411,118 @@ export class VerdantHavenExterior {
         1.35,
         48,
         1,
-        true
+        true,
+        Math.PI + portalHalfGap,
+        collarArc
       ),
       compositeWallMat
     );
     baseCollar.position.y = 0.66;
     domeGroup.add(baseCollar);
 
+    // Segmented pressure-seal gasket rings at collar base & lip (open across north portal)
+    const lowerGasket = new THREE.Mesh(
+      new THREE.TorusGeometry(GREENHOUSE_DOME_RADIUS + 0.76, 0.075, 8, 52, collarArc),
+      rubberSealMat
+    );
+    lowerGasket.rotation.set(Math.PI / 2, 0, torusStart);
+    lowerGasket.position.y = 0.06;
+    domeGroup.add(lowerGasket);
+
+    const upperGasket = new THREE.Mesh(
+      new THREE.TorusGeometry(GREENHOUSE_DOME_RADIUS + 0.39, 0.065, 8, 52, collarArc),
+      rubberSealMat
+    );
+    upperGasket.rotation.set(Math.PI / 2, 0, torusStart);
+    upperGasket.position.y = 1.06;
+    domeGroup.add(upperGasket);
+
     const compressionRing = new THREE.Mesh(
-      new THREE.TorusGeometry(GREENHOUSE_DOME_RADIUS + 0.36, 0.28, 12, 56),
+      new THREE.TorusGeometry(GREENHOUSE_DOME_RADIUS + 0.36, 0.28, 12, 56, collarArc),
       inflatableMat
     );
-    compressionRing.rotation.x = Math.PI / 2;
+    compressionRing.rotation.set(Math.PI / 2, 0, torusStart);
     compressionRing.position.y = 1.28;
     domeGroup.add(compressionRing);
 
     const flangeRing = new THREE.Mesh(
-      new THREE.TorusGeometry(GREENHOUSE_DOME_RADIUS + 0.68, 0.14, 8, 56),
+      new THREE.TorusGeometry(GREENHOUSE_DOME_RADIUS + 0.68, 0.14, 8, 56, collarArc),
       structuralSteelMat
     );
-    flangeRing.rotation.x = Math.PI / 2;
+    flangeRing.rotation.set(Math.PI / 2, 0, torusStart);
     flangeRing.position.y = 0.12;
     domeGroup.add(flangeRing);
+
+    // Visible vertical panel joints & external service access hatches on the main dome collar
+    const panelJointGeo = new THREE.BoxGeometry(0.06, 1.32, 0.08);
+    const accessHatchGeo = new THREE.BoxGeometry(0.68, 0.56, 0.09);
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      if (Math.cos(a) < -Math.cos(portalHalfGap - 0.04)) continue;
+      if (Math.cos(a) > 0.92) continue;
+      const sinA = Math.sin(a);
+      const cosA = Math.cos(a);
+      const joint = new THREE.Mesh(panelJointGeo, structuralSteelMat);
+      joint.position.set(
+        sinA * (GREENHOUSE_DOME_RADIUS + 0.58),
+        0.66,
+        cosA * (GREENHOUSE_DOME_RADIUS + 0.58)
+      );
+      joint.rotation.y = a;
+      domeGroup.add(joint);
+
+      if (i % 4 === 2) {
+        const hatch = new THREE.Mesh(accessHatchGeo, darkCompositeMat);
+        hatch.position.set(
+          sinA * (GREENHOUSE_DOME_RADIUS + 0.61),
+          0.62,
+          cosA * (GREENHOUSE_DOME_RADIUS + 0.61)
+        );
+        hatch.rotation.y = a;
+        domeGroup.add(hatch);
+      }
+    }
+
+    // Visible locked circular docking hatch rings where side pressurized tunnels meet main dome (x = ±11.8)
+    [-1, 1].forEach((side) => {
+      const dockCollar = new THREE.Group();
+      dockCollar.position.set(
+        side * SIDE_TUNNEL_X,
+        1.55,
+        SIDE_TUNNEL_Z - GREENHOUSE_CENTER_Z
+      );
+      dockCollar.rotation.y = side * (Math.PI / 2);
+
+      const outerRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.36, 0.13, 10, 24),
+        structuralSteelMat
+      );
+      const sealRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.24, 0.065, 8, 24),
+        rubberSealMat
+      );
+      const bulkheadPlate = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.18, 1.18, 0.16, 20),
+        darkCompositeMat
+      );
+      bulkheadPlate.rotation.x = Math.PI / 2;
+      bulkheadPlate.position.z = -0.06;
+
+      const lockBar = new THREE.Mesh(
+        new THREE.BoxGeometry(1.75, 0.14, 0.22),
+        structuralSteelMat
+      );
+      lockBar.position.z = 0.02;
+
+      const lockLed = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28, 0.07, 0.06),
+        new THREE.MeshBasicMaterial({ color: 0xe65c4f })
+      );
+      lockLed.position.set(0, 1.05, 0.06);
+
+      dockCollar.add(outerRing, sealRing, bulkheadPlate, lockBar, lockLed);
+      domeGroup.add(dockCollar);
+    });
 
     // 14 external buttress piers & diagonal tension braces around perimeter (skipping south doorway & north apse opening)
     for (let i = 0; i < 16; i++) {
@@ -372,43 +549,91 @@ export class VerdantHavenExterior {
       domeGroup.add(buttress);
     }
 
-    const glassShell = new THREE.Mesh(
+    // Split dome glassShell into upper continuous cap + lower segmented skirt so no translucent
+    // glass wall bisects the open walkthrough between the main dome and Heaven's Garden apse.
+    const glassPortalCutY = 6.45;
+    const glassCutTheta = Math.acos((glassPortalCutY - 1.15) / GREENHOUSE_DOME_RADIUS);
+    const glassUpperCap = new THREE.Mesh(
       new THREE.SphereGeometry(
         GREENHOUSE_DOME_RADIUS,
         44,
-        22,
+        14,
         0,
         Math.PI * 2,
         0,
-        Math.PI * 0.48
+        glassCutTheta
       ),
       domeGlassMat
     );
-    glassShell.position.y = 1.15;
-    domeGroup.add(glassShell);
+    glassUpperCap.position.y = 1.15;
+    domeGroup.add(glassUpperCap);
 
+    // SphereGeometry azimuth phi has north (-Z) at 3*PI/2 (-PI/2)
+    const glassLowerSkirt = new THREE.Mesh(
+      new THREE.SphereGeometry(
+        GREENHOUSE_DOME_RADIUS,
+        44,
+        10,
+        Math.PI * 1.5 + portalHalfGap,
+        collarArc,
+        glassCutTheta,
+        Math.PI * 0.48 - glassCutTheta
+      ),
+      domeGlassMat
+    );
+    glassLowerSkirt.position.y = 1.15;
+    domeGroup.add(glassLowerSkirt);
+
+    // 16 non-duplicated half-ribs (equator -> apex); trim north-portal ribs above apse crown
+    // and the south airlock rib above the bulkhead roof so zero bars drop into doorways.
     const ribCount = 16;
+    const northPortalRibStart = Math.PI * 0.5 - glassCutTheta; // ~0.45 rad (yRel ~6.45 m)
+    const southAirlockRibStart = 0.24; // yRel ~4.05 m above front airlock roof
     for (let i = 0; i < ribCount; i++) {
-      const a = (i / ribCount) * Math.PI * 2;
-      const rib = new THREE.Mesh(
-        new THREE.TorusGeometry(GREENHOUSE_DOME_RADIUS + 0.06, 0.1, 8, 32, Math.PI),
-        structuralSteelMat
+      const a = (i / ribCount) * Math.PI * 2; // x = sin(a)*R, z = cos(a)*R
+      const cosA = Math.cos(a);
+      const inNorthPortal = cosA < -Math.cos(portalHalfGap + 0.02);
+      const inSouthDoor = cosA > 0.96;
+      const elevStart = inNorthPortal
+        ? northPortalRibStart
+        : inSouthDoor
+          ? southAirlockRibStart
+          : 0;
+      const ribArc = Math.PI * 0.5 - elevStart;
+
+      const ribGeo = new THREE.TorusGeometry(
+        GREENHOUSE_DOME_RADIUS + 0.06,
+        0.1,
+        8,
+        inNorthPortal ? 12 : 18,
+        ribArc
       );
+      if (elevStart > 0) {
+        ribGeo.rotateZ(elevStart);
+      }
+      const rib = new THREE.Mesh(ribGeo, structuralSteelMat);
       rib.position.y = 1.15;
-      rib.rotation.y = a;
+      // Three.js Ry(theta) maps local +X to (cos(theta), 0, -sin(theta)), so theta = a - PI/2 -> (sin(a), 0, cos(a))
+      rib.rotation.y = a - Math.PI * 0.5;
       domeGroup.add(rib);
     }
 
+    // Horizontal tension rings: open across north portal below the apse shell intersection height
     [3.1, 6.2, 9.2, 11.4].forEach((ringY) => {
       const dy = ringY - 1.15;
       const r = Math.sqrt(
         Math.max(0.6, GREENHOUSE_DOME_RADIUS * GREENHOUSE_DOME_RADIUS - dy * dy)
       );
+      const needsPortalGap = ringY < glassPortalCutY;
       const hRing = new THREE.Mesh(
-        new THREE.TorusGeometry(r + 0.07, 0.08, 8, 48),
+        new THREE.TorusGeometry(r + 0.07, 0.08, 8, 48, needsPortalGap ? collarArc : Math.PI * 2),
         structuralSteelMat
       );
-      hRing.rotation.x = Math.PI / 2;
+      if (needsPortalGap) {
+        hRing.rotation.set(Math.PI / 2, 0, torusStart);
+      } else {
+        hRing.rotation.x = Math.PI / 2;
+      }
       hRing.position.y = ringY;
       domeGroup.add(hRing);
     });
@@ -432,16 +657,24 @@ export class VerdantHavenExterior {
     obsApseGroup.position.set(APSE_CENTER_X, HAVEN_BASE_Y, APSE_CENTER_Z);
     this.rootGroup.add(obsApseGroup);
 
+    // Extend apse exterior skirt slightly south to meet main dome shell corners (z ≈ -101.97)
+    const apseSouthExt = Math.asin(
+      THREE.MathUtils.clamp((SHELL_PORTAL_Z - APSE_CENTER_Z) / APSE_RADIUS, 0, 0.45)
+    );
+    const apseArc = Math.PI + apseSouthExt * 2;
+
+    // IMPORTANT: openEnded = true so CylinderGeometry does NOT generate a solid opaque horizontal
+    // top cap disc across Heaven's Garden at y = floorY + 1.045 m!
     const apseBase = new THREE.Mesh(
       new THREE.CylinderGeometry(
         APSE_RADIUS + 0.2,
         APSE_RADIUS + 0.6,
         1.05,
-        32,
+        36,
         1,
-        false,
-        Math.PI * 0.5,
-        Math.PI
+        true,
+        Math.PI * 0.5 - apseSouthExt,
+        apseArc
       ),
       compositeWallMat
     );
@@ -449,16 +682,49 @@ export class VerdantHavenExterior {
     obsApseGroup.add(apseBase);
 
     const apseRim = new THREE.Mesh(
-      new THREE.TorusGeometry(APSE_RADIUS + 0.12, 0.16, 10, 32, Math.PI),
+      new THREE.TorusGeometry(APSE_RADIUS + 0.12, 0.16, 10, 36, apseArc),
       structuralSteelMat
     );
-    apseRim.rotation.x = Math.PI / 2;
-    apseRim.rotation.z = Math.PI;
+    apseRim.rotation.set(Math.PI / 2, 0, Math.PI - apseSouthExt);
     apseRim.position.y = 1.02;
     obsApseGroup.add(apseRim);
 
+    // Exterior junction pilasters bridging the ~0.31 m outer collar seam between
+    // main dome baseCollar endpoints (±8.08, -102.14) and apseBase endpoints (±7.88, -101.90).
+    // Positioned outside |x| >= 7.55 so they never intrude on the portal span (|x| <= 6.72).
+    const seamPierGeo = new THREE.BoxGeometry(0.96, 1.46, 1.04);
+    const seamCapGeo = new THREE.BoxGeometry(1.06, 0.16, 1.12);
+    const seamGasketGeo = new THREE.BoxGeometry(1.02, 0.1, 1.08);
+    const seamRibGeo = new THREE.BoxGeometry(0.18, 1.54, 0.32);
+    [-1, 1].forEach((side) => {
+      const seamGroup = new THREE.Group();
+      seamGroup.name = side < 0 ? 'exterior_collar_seam_west' : 'exterior_collar_seam_east';
+      seamGroup.position.set(side * 8.18, HAVEN_BASE_Y, -102.08);
+      seamGroup.rotation.y = side * -0.52;
+
+      const pier = new THREE.Mesh(seamPierGeo, compositeWallMat);
+      pier.position.y = 0.72;
+      const cap = new THREE.Mesh(seamCapGeo, structuralSteelMat);
+      cap.position.y = 1.42;
+      const baseSeal = new THREE.Mesh(seamGasketGeo, rubberSealMat);
+      baseSeal.position.y = 0.06;
+      const outerRib = new THREE.Mesh(seamRibGeo, darkCompositeMat);
+      outerRib.position.set(side * 0.44, 0.76, 0);
+
+      seamGroup.add(pier, cap, baseSeal, outerRib);
+      this.rootGroup.add(seamGroup);
+    });
+
     const apseGlass = new THREE.Mesh(
-      new THREE.SphereGeometry(APSE_RADIUS, 32, 18, Math.PI, Math.PI, 0, Math.PI * 0.48),
+      new THREE.SphereGeometry(
+        APSE_RADIUS,
+        32,
+        18,
+        Math.PI - apseSouthExt,
+        apseArc,
+        0,
+        Math.PI * 0.48
+      ),
       domeGlassMat
     );
     apseGlass.position.y = 0.95;
@@ -1066,31 +1332,7 @@ export class VerdantHavenExterior {
 
     // 3. Oriented Box Colliders (airlock side walls, corridors, protruding locked vestibules, solar wings)
     for (let i = 0; i < this.boxColliders.length; i++) {
-      const b = this.boxColliders[i];
-      const dx = pos.x - b.cx;
-      const dz = pos.z - b.cz;
-      const cos = Math.cos(-b.yaw);
-      const sin = Math.sin(-b.yaw);
-      const lx = dx * cos - dz * sin;
-      const lz = dx * sin + dz * cos;
-
-      const ex = b.halfW + PLAYER_R;
-      const ez = b.halfD + PLAYER_R;
-      if (Math.abs(lx) < ex && Math.abs(lz) < ez) {
-        const penX = ex - Math.abs(lx);
-        const penZ = ez - Math.abs(lz);
-        let pushLx = lx;
-        let pushLz = lz;
-        if (penX < penZ) {
-          pushLx = lx >= 0 ? ex : -ex;
-        } else {
-          pushLz = lz >= 0 ? ez : -ez;
-        }
-        const invCos = Math.cos(b.yaw);
-        const invSin = Math.sin(b.yaw);
-        pos.x = b.cx + pushLx * invCos - pushLz * invSin;
-        pos.z = b.cz + pushLx * invSin + pushLz * invCos;
-      }
+      pushOutOrientedBox(pos, this.boxColliders[i], PLAYER_R);
     }
 
     // 4. Main Greenhouse Dome Wall & Northern Conservatory Apse Exterior Push-Out
@@ -1202,6 +1444,7 @@ export class VerdantHavenExterior {
   public dispose() {
     this.disposed = true;
     this.fabricTex.dispose();
+    this.fabricBumpTex.dispose();
     this.solarTex.dispose();
     this.signTex.dispose();
     this.dustTex.dispose();

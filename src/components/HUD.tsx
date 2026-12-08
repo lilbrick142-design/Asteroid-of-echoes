@@ -15,12 +15,15 @@ interface HUDProps {
   hideControlsGuide?: boolean;
   onSkipToLevel2?: () => void;
   showSkipToLevel2?: boolean;
+  onMuteChange?: (muted: boolean) => void;
 }
 
 const QUALITY_ORDER: VisualQualityLevel[] = ['high', 'balanced', 'performance'];
 const QUALITY_LABELS: Record<VisualQualityLevel, string> = {
+  ultra: 'Ultra',
   high: 'High',
   balanced: 'Balanced',
+  low: 'Low',
   performance: 'Perf',
 };
 
@@ -34,6 +37,7 @@ export const HUD: React.FC<HUDProps> = ({
   hideControlsGuide = false,
   onSkipToLevel2,
   showSkipToLevel2 = false,
+  onMuteChange,
 }) => {
   const [isMuted, setIsMuted] = useState(false);
   const [showControlsGuide, setShowControlsGuide] = useState(true);
@@ -48,6 +52,7 @@ export const HUD: React.FC<HUDProps> = ({
   const handleToggleSound = () => {
     const muted = audioEngine.toggleMute();
     setIsMuted(muted);
+    onMuteChange?.(muted);
   };
 
   const handleCycleQuality = () => {

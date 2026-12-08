@@ -19,12 +19,9 @@ export type VerdantHavenState =
   | 'letter_revealing'
   | 'letter_opening'
   | 'letter_reading'
-  | 'letter_memory_flash'
   | 'letter_closing'
-  | 'letter_open'
   | 'replanting_available'
   | 'flower_being_carried'
-  | 'heavens_garden_entered'
   | 'flower_replanted'
   | 'level_completed';
 
@@ -60,6 +57,7 @@ export type MemoryTriggerContext =
   | 'equipment'
   | 'observation_window'
   | 'idle_garden'
+  | 'garden_entered'
   | 'letter_passage';
 
 export interface MemoryFragment {
@@ -71,6 +69,7 @@ export interface MemoryFragment {
   speaker: string;
   text: string;
   visualHint: string;
+  visualPreset?: string;
   letterKeywords?: string[];
 }
 
@@ -113,6 +112,8 @@ export interface ActiveMemoryDisplay {
   speaker: string;
   text: string;
   mood: 'warm' | 'gentle' | 'nostalgic' | 'melancholic';
+  visualPreset?: string;
+  visualHint?: string;
   alpha: number;
 }
 
