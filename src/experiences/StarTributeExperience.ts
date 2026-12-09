@@ -504,7 +504,7 @@ export class StarTributeExperience implements ISongExperience {
     sunLight.color.copy(baseline.sunColor).lerp(_nurserySun, transitionAlpha);
     sunLight.intensity = THREE.MathUtils.lerp(
       baseline.sunIntensity,
-      1.28 + newbornLightLift * 0.62,
+      1.16 + newbornLightLift * 0.32,
       transitionAlpha
     );
     cyanLight.color.copy(baseline.cyanLightColor).lerp(_nurseryCyan, transitionAlpha);

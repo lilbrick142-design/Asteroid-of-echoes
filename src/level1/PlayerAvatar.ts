@@ -23,7 +23,7 @@ import {
 
 const ASTRONAUT_GLB_URL = '/models/astronaut.glb';
 /** Exact foot bone height in public/models/astronaut.glb (sole lies at Y = 0.000). */
-const FOOT_BONE_REST_Y = 0.125;
+const FOOT_BONE_REST_Y = 0.120;
 
 export interface ModelInventory {
   triangles: number;
@@ -31,6 +31,8 @@ export interface ModelInventory {
   regions: string[];
   loaded: boolean;
 }
+
+export type AvatarLoadState = 'loading' | 'ready' | 'error';
 
 export interface PlayerAvatarHandle {
   group: THREE.Group;
@@ -43,6 +45,12 @@ export interface PlayerAvatarHandle {
   setPreviewAnimation: (mode: WardrobePreviewAnim | null) => void;
   /** Returns true once the skinned GLB astronaut model is attached. */
   isModelLoaded: () => boolean;
+  /** Returns current GLB asset load state ('loading' | 'ready' | 'error'). */
+  getLoadState: () => AvatarLoadState;
+  /** Subscribes to GLB load state changes; immediately receives future transitions and returns unsubscribe. */
+  onLoadStateChange: (cb: (state: AvatarLoadState, errorMessage?: string) => void) => () => void;
+  /** Retries fetching /models/astronaut.glb after a transient load failure. */
+  retryLoad: () => void;
   /** Returns triangle count, bone count, and semantic region names of the live GLB. */
   getModelInventory: () => ModelInventory;
   /** Returns total triangle count of the active skinned GLB + visible modular attachments. */
@@ -63,13 +71,13 @@ export interface PlayerAvatarHandle {
 type TripoRegionName =
   | 'mat_face'
   | 'mat_hair'
-  | 'mat_helmet_ring'
-  | 'mat_orig_clip'
   | 'mat_suit_main'
+  | 'mat_suit_secondary'
   | 'mat_suit_trim'
   | 'mat_gloves'
   | 'mat_kneepads'
-  | 'mat_boots';
+  | 'mat_boots'
+  | 'mat_boot_soles';
 
 interface RegionBinding {
   mesh: THREE.SkinnedMesh;
@@ -80,26 +88,26 @@ interface RegionBinding {
 }
 
 const REGION_BASE_LUM: Record<TripoRegionName, { lum: number; skinMaskOnly: boolean }> = {
-  mat_face: { lum: 0.36, skinMaskOnly: true },
-  mat_hair: { lum: 0.08, skinMaskOnly: false },
-  mat_helmet_ring: { lum: 0.68, skinMaskOnly: false },
-  mat_orig_clip: { lum: 0.78, skinMaskOnly: false },
+  mat_face: { lum: 0.40, skinMaskOnly: true },
+  mat_hair: { lum: 0.12, skinMaskOnly: false },
   mat_suit_main: { lum: 0.72, skinMaskOnly: false },
-  mat_suit_trim: { lum: 0.32, skinMaskOnly: false },
-  mat_gloves: { lum: 0.72, skinMaskOnly: false },
-  mat_kneepads: { lum: 0.56, skinMaskOnly: false },
+  mat_suit_secondary: { lum: 0.68, skinMaskOnly: false },
+  mat_suit_trim: { lum: 0.42, skinMaskOnly: false },
+  mat_gloves: { lum: 0.70, skinMaskOnly: false },
+  mat_kneepads: { lum: 0.62, skinMaskOnly: false },
   mat_boots: { lum: 0.68, skinMaskOnly: false },
+  mat_boot_soles: { lum: 0.42, skinMaskOnly: false },
 };
 
-// Hair clip anchor positions in HairCrown bone local space (HairCrown rest = [0, 1.48, -0.04])
-// Facing +Z, +X = character LEFT (viewer right), -X = character RIGHT (viewer left)
+// Hair clip anchor positions in HairCrown bone local space (HairCrown rest = [0, 1.52, -0.01]).
+// Facing +Z, +X = character LEFT (viewer right), -X = character RIGHT (viewer left).
 const HAIR_CLIP_ANCHORS: Record<
   HairClipSlot,
   { pos: [number, number, number]; rot: [number, number, number]; scale: number }
 > = {
-  hairLeft: { pos: [0.265, 0.23, 0.165], rot: [-0.22, 0.52, -0.32], scale: 1.15 },
-  hairRight: { pos: [-0.265, 0.23, 0.165], rot: [-0.22, -0.52, 0.32], scale: 1.15 },
-  hairTop: { pos: [0, 0.405, 0.06], rot: [-0.12, 0, 0], scale: 1.18 },
+  hairLeft: { pos: [0.285, 0.105, 0.375], rot: [-0.22, 0.52, -0.18], scale: 1.05 },
+  hairRight: { pos: [-0.255, 0.115, 0.375], rot: [-0.22, -0.52, 0.18], scale: 1.05 },
+  hairTop: { pos: [-0.01, 0.432, 0.058], rot: [-0.10, 0.0, 0.0], scale: 1.12 },
 };
 
 // Singleton GLTF template cache so repeated mounts never re-fetch or duplicate 2K GPU textures
@@ -221,15 +229,16 @@ export function createPlayerAvatar(
   // Ground contact shadow (always visible under boots)
   const shadowTex = createContactShadowTexture();
   if (shadowTex) ownedTextures.push(shadowTex);
-  const contactShadowMat = trackMat(
-    new THREE.MeshBasicMaterial({
-      map: shadowTex ?? undefined,
-      color: shadowTex ? 0xffffff : 0x090c18,
-      transparent: true,
-      opacity: shadowTex ? 0.85 : 0.34,
-      depthWrite: false,
-    })
-  );
+  const contactShadowParams: THREE.MeshBasicMaterialParameters = {
+    color: shadowTex ? 0xffffff : 0x090c18,
+    transparent: true,
+    opacity: shadowTex ? 0.85 : 0.34,
+    depthWrite: false,
+  };
+  if (shadowTex) {
+    contactShadowParams.map = shadowTex;
+  }
+  const contactShadowMat = trackMat(new THREE.MeshBasicMaterial(contactShadowParams));
   const contactShadow = new THREE.Mesh(
     trackGeo(new THREE.CircleGeometry(0.62, 28)),
     contactShadowMat
@@ -344,11 +353,15 @@ export function createPlayerAvatar(
       new THREE.MeshPhysicalMaterial({
         color: 0x1b2342,
         emissive: 0x0f1a36,
-        emissiveIntensity: 0.24,
-        roughness: 0.1,
-        metalness: 0.72,
+        emissiveIntensity: 0.14,
+        roughness: 0.09,
+        metalness: 0.34,
+        transparent: true,
+        opacity: 0.44,
+        reflectivity: 0.85,
         clearcoat: isSoftwareGl ? 0 : 1.0,
         clearcoatRoughness: 0.06,
+        depthWrite: false,
       })
     ),
     trim: trackMat(
@@ -367,6 +380,15 @@ export function createPlayerAvatar(
         emissiveIntensity: 1.15,
         roughness: 0.2,
         metalness: 0.1,
+      })
+    ),
+    coreHalo: trackMat(
+      new THREE.MeshBasicMaterial({
+        color: 0x9ae4ff,
+        transparent: true,
+        opacity: 0.28,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
       })
     ),
     gold: trackMat(
@@ -464,6 +486,30 @@ export function createPlayerAvatar(
   // Build modular 3D gear rig (mounted onto real bones once GLB attaches)
   const gearRig: ModularGearRig = buildModularGearRig(gearMats, trackGeo);
 
+  // Optional classic right-brow white daisy hairpin (replaces baked lump cleanly)
+  const origClipGroup = new THREE.Group();
+  origClipGroup.name = 'OriginalDaisyClip';
+  origClipGroup.position.set(-0.242, 0.125, 0.378);
+  origClipGroup.rotation.set(-0.22, -0.50, 0.18);
+  for (let p = 0; p < 6; p++) {
+    const pa = (p / 6) * Math.PI * 2;
+    const petal = new THREE.Mesh(
+      trackGeo(new THREE.SphereGeometry(0.028, 10, 8)),
+      clipMats.petalMat
+    );
+    petal.scale.set(1.25, 0.72, 0.42);
+    petal.rotation.z = pa;
+    petal.position.set(Math.cos(pa) * 0.036, Math.sin(pa) * 0.036, 0);
+    origClipGroup.add(petal);
+  }
+  const origClipCore = new THREE.Mesh(
+    trackGeo(new THREE.SphereGeometry(0.021, 10, 8)),
+    clipMats.glowMat
+  );
+  origClipCore.scale.set(1.0, 1.0, 0.65);
+  origClipCore.position.z = 0.008;
+  origClipGroup.add(origClipCore);
+
   // Lazy-cached hair clip slot groups mounted directly to HairCrown bone
   const hairClipSlotGroups: Record<HairClipSlot, THREE.Group> = {
     hairLeft: new THREE.Group(),
@@ -499,6 +545,13 @@ export function createPlayerAvatar(
   let isWardrobe = false;
   let previewAnim: WardrobePreviewAnim | null = null;
   let currentConfig: AppearanceConfig = initialConfig;
+  let loadState: AvatarLoadState = 'loading';
+  const loadStateListeners = new Set<(state: AvatarLoadState, errorMessage?: string) => void>();
+
+  const setLoadState = (next: AvatarLoadState, errorMessage?: string): void => {
+    loadState = next;
+    loadStateListeners.forEach((cb) => cb(next, errorMessage));
+  };
 
   const bones = new Map<string, THREE.Bone>();
   const boneRestPos = new Map<string, THREE.Vector3>();
@@ -656,41 +709,35 @@ export function createPlayerAvatar(
     // Apply all modular 3D attachment toggles & backpack X/Y/Z dimensions
     gearRig.applyConfig(cfg, tmpAccent, tmpCore);
 
-    // Apply independent material tints & visibility to all 9 Tripo SkinnedMesh regions
-    const faceVisible = cfg.helmetMode !== 'tinted_visor';
-    const hairVisible = cfg.showHair && faceVisible;
-    const origRingVisible = cfg.helmetMode === 'open_ring' || cfg.helmetMode === 'clear_dome';
-    const origClipVisible = cfg.showOrigHairClip && hairVisible;
+    // Apply independent material tints & visibility across all 9 Tripo SkinnedMesh regions
+    const hm = cfg.helmetMode;
+    const isEnclosedHelmet =
+      hm === 'rounded_explorer' || hm === 'reinforced_eva' || hm === 'tinted_visor';
+    const faceVisible = true;
+    const hairVisible = cfg.showHair;
+    const origClipVisible = cfg.showOrigHairClip && hairVisible && !isEnclosedHelmet;
 
     const rFace = regions.get('mat_face');
     if (rFace) rFace.mesh.visible = faceVisible;
     const rHair = regions.get('mat_hair');
     if (rHair) rHair.mesh.visible = hairVisible;
-    const rHelmet = regions.get('mat_helmet_ring');
-    if (rHelmet) rHelmet.mesh.visible = origRingVisible;
-    const rOrigClip = regions.get('mat_orig_clip');
-    if (rOrigClip) rOrigClip.mesh.visible = origClipVisible;
+    origClipGroup.visible = origClipVisible;
 
     applyRegionMaterial('mat_suit_main', 'suit', cfg.suitColor, cfg, sheenDelta);
+    applyRegionMaterial('mat_suit_secondary', 'suit', cfg.secondaryColor, cfg, sheenDelta * 0.5);
     applyRegionMaterial('mat_suit_trim', 'trim', shiftedTrimHex, cfg, sheenDelta * 0.6);
-    applyRegionMaterial('mat_helmet_ring', 'helmet', cfg.helmetColor, cfg, sheenDelta * 0.5);
     applyRegionMaterial('mat_gloves', 'gloves', cfg.gloveColor, cfg, 0);
     applyRegionMaterial('mat_kneepads', 'kneepads', cfg.kneePadColor, cfg, 0);
     applyRegionMaterial('mat_boots', 'boots', cfg.bootColor, cfg, 0);
+    applyRegionMaterial('mat_boot_soles', 'boots', cfg.soleColor, cfg, 0);
     applyRegionMaterial('mat_hair', 'hair', cfg.hairColor, cfg, 0);
     applyRegionMaterial('mat_face', 'face', cfg.skinTone, cfg, 0);
 
-    // Keep the original baked white daisy clip faithful unless player shifts clip accent noticeably
-    const origClipBinding = regions.get('mat_orig_clip');
-    if (origClipBinding) {
-      origClipBinding.uniforms.uTintColor.value.copy(tmpClipAccent);
-      origClipBinding.uniforms.uTintStrength.value = 0.0;
-    }
-
-    // Apply hair clips mounted on HairCrown bone
-    syncHairClipSlot('hairLeft', cfg.hairSlots.hairLeft, hairVisible);
-    syncHairClipSlot('hairRight', cfg.hairSlots.hairRight, hairVisible);
-    syncHairClipSlot('hairTop', cfg.hairSlots.hairTop, hairVisible);
+    // Apply hair clips mounted on HairCrown bone (hidden when enclosed helmet hides exterior clips)
+    const exteriorClipsVisible = hairVisible && !isEnclosedHelmet;
+    syncHairClipSlot('hairLeft', cfg.hairSlots.hairLeft, exteriorClipsVisible);
+    syncHairClipSlot('hairRight', cfg.hairSlots.hairRight, exteriorClipsVisible);
+    syncHairClipSlot('hairTop', cfg.hairSlots.hairTop, exteriorClipsVisible);
 
     // Apply TRUE independent dimensional scaling on dedicated GLB skeleton bones
     const dim = cfg.dimensions;
@@ -725,9 +772,39 @@ export function createPlayerAvatar(
       headBone.scale.setScalar(dim.headScale);
     }
 
+    // Softly tuck back & side hair flares inside clear_dome and enclosed helmets so hair never clips shell
     const hairCrown = bones.get('HairCrown');
     if (hairCrown) {
-      hairCrown.scale.setScalar(dim.hairVolume);
+      const crownScale = isEnclosedHelmet
+        ? Math.min(dim.hairVolume, 0.91)
+        : hm === 'clear_dome'
+          ? Math.min(dim.hairVolume, 0.96)
+          : dim.hairVolume;
+      hairCrown.scale.setScalar(crownScale);
+    }
+    const backHairL = bones.get('HairBackL');
+    const backHairR = bones.get('HairBackR');
+    const backHairC = bones.get('HairBackC');
+    const lockHairL = bones.get('HairLockL');
+    const lockHairR = bones.get('HairLockR');
+    if (isEnclosedHelmet) {
+      if (backHairL) backHairL.scale.set(0.46, 0.62, 0.46);
+      if (backHairR) backHairR.scale.set(0.46, 0.62, 0.46);
+      if (backHairC) backHairC.scale.set(0.50, 0.65, 0.48);
+      if (lockHairL) lockHairL.scale.set(0.66, 0.76, 0.66);
+      if (lockHairR) lockHairR.scale.set(0.66, 0.76, 0.66);
+    } else if (hm === 'clear_dome') {
+      if (backHairL) backHairL.scale.set(0.74, 0.88, 0.74);
+      if (backHairR) backHairR.scale.set(0.74, 0.88, 0.74);
+      if (backHairC) backHairC.scale.set(0.82, 0.90, 0.82);
+      if (lockHairL) lockHairL.scale.set(0.86, 0.92, 0.86);
+      if (lockHairR) lockHairR.scale.set(0.86, 0.92, 0.86);
+    } else {
+      if (backHairL) backHairL.scale.set(1, 1, 1);
+      if (backHairR) backHairR.scale.set(1, 1, 1);
+      if (backHairC) backHairC.scale.set(1, 1, 1);
+      if (lockHairL) lockHairL.scale.set(1, 1, 1);
+      if (lockHairR) lockHairR.scale.set(1, 1, 1);
     }
   };
 
@@ -762,6 +839,8 @@ export function createPlayerAvatar(
       sk.frustumCulled = false;
 
       if (sk.geometry) {
+        // Protect shared GLTF vertex/index buffers even when attachParsedGltf is called directly
+        sk.geometry.userData.sharedAsset = true;
         const idx = sk.geometry.index;
         const pos = sk.geometry.attributes.position;
         glbTriangles += idx ? Math.floor(idx.count / 3) : pos ? Math.floor(pos.count / 3) : 0;
@@ -834,7 +913,8 @@ export function createPlayerAvatar(
     mountOnBone('LeftFoot', gearRig.leftBootMount);
     mountOnBone('RightFoot', gearRig.rightBootMount);
 
-    // Mount the 3 hair clip slots onto HairCrown bone
+    // Mount the 3 hair clip slots + optional classic daisy onto HairCrown bone
+    mountOnBone('HairCrown', origClipGroup);
     mountOnBone('HairCrown', hairClipSlotGroups.hairLeft);
     mountOnBone('HairCrown', hairClipSlotGroups.hairRight);
     mountOnBone('HairCrown', hairClipSlotGroups.hairTop);
@@ -843,17 +923,42 @@ export function createPlayerAvatar(
     glbInstance = cloned;
     loadingRing.visible = false;
 
+    const missingRegions = (Object.keys(REGION_BASE_LUM) as TripoRegionName[]).filter(
+      (r) => !regions.has(r)
+    );
+    if (missingRegions.length > 0) {
+      console.warn('[PlayerAvatar] Loaded GLB is missing semantic regions:', missingRegions.join(', '));
+    }
+
     // Immediately sync appearance, dimensions, tints & clips onto newly attached skeleton
     applyAppearanceInternal(currentConfig);
+    setLoadState('ready');
+  };
+
+  const startLoad = (forceRetry = false): void => {
+    if (isDisposed || glbInstance) return;
+    if (forceRetry && !cachedGltfTemplate) {
+      cachedGltfPromise = null;
+    }
+    loadingRing.visible = true;
+    loadArcMat.color.setHex(0x9ae4ff);
+    loadArcMat.opacity = 0.55;
+    setLoadState('loading');
+    getSharedAstronautGltf()
+      .then((gltf) => attachParsedGltf(gltf))
+      .catch((err) => {
+        if (isDisposed) return;
+        const msg = err instanceof Error ? err.message : 'Unable to load explorer model.';
+        console.error('[PlayerAvatar] Failed to load /models/astronaut.glb:', err);
+        loadArcMat.color.setHex(0xf2a65a);
+        loadArcMat.opacity = 0.42;
+        setLoadState('error', msg);
+      });
   };
 
   // Start async load in browser environments (headless Node tests call attachParsedGltf directly)
   if (typeof window !== 'undefined' && typeof fetch === 'function') {
-    getSharedAstronautGltf()
-      .then((gltf) => attachParsedGltf(gltf))
-      .catch((err) => {
-        console.error('[PlayerAvatar] Failed to load /models/astronaut.glb:', err);
-      });
+    startLoad(false);
   }
 
   // Apply initial gear material state immediately
@@ -936,31 +1041,46 @@ export function createPlayerAvatar(
       setBoneRot('LeftKneePad', -lKnee * 0.35, 0, 0);
       setBoneRot('RightKneePad', -rKnee * 0.35, 0, 0);
 
-      // Arms (subtract controller's 0.2 resting flare because Tripo bind pose already has relaxed arms!)
-      const lArmZ = THREE.MathUtils.clamp((pose.leftShoulderZ - 0.2) * 0.78, -0.18, 0.72);
-      const rArmZ = THREE.MathUtils.clamp((pose.rightShoulderZ + 0.2) * 0.78, -0.72, 0.18);
+      // Arms (subtract controller's 0.2 resting flare because Tripo bind pose already has relaxed arms)
+      const lArmZ = THREE.MathUtils.clamp((pose.leftShoulderZ - 0.2) * 0.8, -0.18, 0.74);
+      const rArmZ = THREE.MathUtils.clamp((pose.rightShoulderZ + 0.2) * 0.8, -0.78, 0.18);
       setBoneRot('LeftShoulder', 0, 0, lArmZ * 0.18);
       setBoneRot('RightShoulder', 0, 0, rArmZ * 0.18);
-      setBoneRot('LeftUpperArm', pose.leftShoulderX * 0.82, 0, lArmZ);
-      setBoneRot('RightUpperArm', pose.rightShoulderX * 0.82, 0, rArmZ);
+      setBoneRot('LeftUpperArm', pose.leftShoulderX * 0.86, 0, lArmZ);
+      setBoneRot('RightUpperArm', pose.rightShoulderX * 0.86, 0, rArmZ);
 
-      // Elbows bend strictly forward/up (<= 0 around +X)
-      const lElbow = Math.min(0, pose.leftElbowX * 0.76);
-      const rElbow = Math.min(0, pose.rightElbowX * 0.76);
-      setBoneRot('LeftForearm', lElbow, 0, 0);
-      setBoneRot('RightForearm', rElbow, 0, 0);
-      setBoneRot('LeftHand', THREE.MathUtils.clamp(pose.leftWristX * 0.7, -0.32, 0.32), 0, 0);
-      setBoneRot('RightHand', THREE.MathUtils.clamp(pose.rightWristX * 0.7, -0.32, 0.32), 0, 0);
+      // Elbows bend strictly forward/up (<= 0 around +X), with lateral wave freedom on Z
+      const lElbow = Math.min(0, pose.leftElbowX * 0.84);
+      const rElbow = Math.min(0, pose.rightElbowX * 0.84);
+      setBoneRot('LeftForearm', lElbow, 0, pose.leftForearmZ * 0.85);
+      setBoneRot('RightForearm', rElbow, 0, pose.rightForearmZ * 0.85);
+      setBoneRot(
+        'LeftHand',
+        THREE.MathUtils.clamp(pose.leftWristX * 0.72, -0.34, 0.34),
+        0,
+        THREE.MathUtils.clamp(pose.leftWristZ * 0.75, -0.34, 0.34)
+      );
+      setBoneRot(
+        'RightHand',
+        THREE.MathUtils.clamp(pose.rightWristX * 0.72, -0.34, 0.34),
+        0,
+        THREE.MathUtils.clamp(pose.rightWristZ * 0.75, -0.34, 0.34)
+      );
 
-      // Spring-damped secondary wavy hair motion (clamped softly to prevent torso clipping)
-      const hairX = THREE.MathUtils.clamp(pose.hairSwayX * 0.82, -0.14, 0.24);
-      const hairZ = THREE.MathUtils.clamp(pose.hairSwayZ * 0.76, -0.2, 0.2);
-      const waveRipple = Math.sin(elapsed * 2.1) * (0.015 + effectiveSpeed * 0.025);
+      // Spring-damped secondary wavy hair motion (tucked softly forward inside enclosed helmets)
+      const hmNow = currentConfig.helmetMode;
+      const enclosedNow =
+        hmNow === 'rounded_explorer' || hmNow === 'reinforced_eva' || hmNow === 'tinted_visor';
+      const hairX = enclosedNow
+        ? 0.14
+        : THREE.MathUtils.clamp(pose.hairSwayX * 0.82, -0.14, 0.24);
+      const hairZ = enclosedNow ? 0 : THREE.MathUtils.clamp(pose.hairSwayZ * 0.76, -0.2, 0.2);
+      const waveRipple = enclosedNow ? 0 : Math.sin(elapsed * 2.1) * (0.015 + effectiveSpeed * 0.025);
       setBoneRot('HairBackC', Math.max(-0.04, hairX), 0, hairZ * 0.85);
-      setBoneRot('HairBackL', Math.max(-0.04, hairX * 0.92 + waveRipple), 0, hairZ + 0.015);
-      setBoneRot('HairBackR', Math.max(-0.04, hairX * 0.92 - waveRipple), 0, hairZ - 0.015);
-      setBoneRot('HairLockL', hairX * 0.42, 0, hairZ * 0.55 + waveRipple * 0.6);
-      setBoneRot('HairLockR', hairX * 0.42, 0, hairZ * 0.55 - waveRipple * 0.6);
+      setBoneRot('HairBackL', Math.max(-0.04, hairX * 0.92 + waveRipple), 0, hairZ + (enclosedNow ? -0.10 : 0.015));
+      setBoneRot('HairBackR', Math.max(-0.04, hairX * 0.92 - waveRipple), 0, hairZ + (enclosedNow ? 0.10 : -0.015));
+      setBoneRot('HairLockL', enclosedNow ? 0.08 : hairX * 0.42, 0, hairZ * 0.55 + waveRipple * 0.6);
+      setBoneRot('HairLockR', enclosedNow ? 0.08 : hairX * 0.42, 0, hairZ * 0.55 - waveRipple * 0.6);
 
       // Soft backpack lag spring
       if (gearRig.backpackMount.visible) {
@@ -1018,6 +1138,7 @@ export function createPlayerAvatar(
       if (!t.userData.sharedAsset) t.dispose();
     }
     ownedTextures.length = 0;
+    loadStateListeners.clear();
     bones.clear();
     boneRestPos.clear();
     regions.clear();
@@ -1041,6 +1162,18 @@ export function createPlayerAvatar(
       previewAnim = mode;
     },
     isModelLoaded: () => glbInstance !== null,
+    getLoadState: () => loadState,
+    onLoadStateChange: (cb) => {
+      loadStateListeners.add(cb);
+      return () => {
+        loadStateListeners.delete(cb);
+      };
+    },
+    retryLoad: () => {
+      if (typeof window !== 'undefined' && typeof fetch === 'function') {
+        startLoad(true);
+      }
+    },
     getModelInventory: () => ({
       triangles: glbTriangles,
       bones: bones.size,

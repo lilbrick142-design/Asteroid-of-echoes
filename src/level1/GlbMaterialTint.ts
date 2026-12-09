@@ -54,11 +54,11 @@ uniform float uSkinMaskOnly;`
       `#include <map_fragment>
 if (uTintStrength > 0.001) {
   float srcLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-  float detail = clamp(pow(max(srcLum, 0.004) / max(uBaseLum, 0.08), 0.78), 0.22, 1.55);
-  vec3 recolored = clamp(uTintColor * detail, vec3(0.0), vec3(1.25));
+  float detail = clamp(pow(max(srcLum, 0.006) / max(uBaseLum, 0.08), 0.65), 0.34, 1.32);
+  vec3 recolored = clamp(uTintColor * detail, vec3(0.0), vec3(1.18));
   float mask = uTintStrength;
   if (uSkinMaskOnly > 0.5) {
-    float warmth = smoothstep(0.04, 0.14, diffuseColor.r - diffuseColor.b);
+    float warmth = smoothstep(0.03, 0.12, diffuseColor.r - diffuseColor.b);
     float notDarkEye = smoothstep(0.06, 0.16, srcLum);
     mask *= warmth * notDarkEye;
   }

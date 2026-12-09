@@ -17,6 +17,7 @@ export interface ModularGearMaterials {
   pack: THREE.MeshStandardMaterial;
   secondary: THREE.MeshStandardMaterial;
   core: THREE.MeshStandardMaterial;
+  coreHalo: THREE.MeshBasicMaterial;
   gold: THREE.MeshStandardMaterial;
   leather: THREE.MeshStandardMaterial;
   glove: THREE.MeshStandardMaterial;
@@ -102,56 +103,92 @@ export function buildModularGearRig(
   companionAnchor.name = 'ShoulderCompanionAttachment';
 
   // =========================================================================
-  // 1. HELMET OVERLAYS & ALTERNATE HELMETS (centered on HelmetRing bone: 0, 1.41, -0.02)
+  // 1. HELMET OVERLAYS & ALTERNATE HELMETS (centered on HelmetRing bone: 0, 1.47, 0.03)
   // =========================================================================
+  // Original Open Space Ring + Twin Ear-Pods (for 'open_ring' and 'clear_dome')
+  const origRingGroup = new THREE.Group();
+  const origArc = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.565, 0.044, 14, 44, Math.PI * 1.44)),
+    mats.helmetShell
+  );
+  origArc.rotation.z = -Math.PI * 0.22;
+  origArc.position.set(0, 0.02, 0.01);
+  origArc.castShadow = true;
+  origRingGroup.add(origArc);
+  const origInnerRim = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.545, 0.016, 10, 40, Math.PI * 1.38)),
+    mats.trim
+  );
+  origInnerRim.rotation.z = -Math.PI * 0.19;
+  origInnerRim.position.set(0, 0.02, 0.04);
+  origRingGroup.add(origInnerRim);
+  for (const s of [-1, 1]) {
+    const pod = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.11, 0.12, 0.085, 18)), mats.helmetShell);
+    pod.rotation.z = Math.PI / 2;
+    pod.position.set(s * 0.575, -0.05, 0.01);
+    pod.castShadow = true;
+    origRingGroup.add(pod);
+    const podRim = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.088, 0.012, 8, 22)), mats.trim);
+    podRim.rotation.y = Math.PI / 2;
+    podRim.position.set(s * 0.614, -0.05, 0.01);
+    origRingGroup.add(podRim);
+    const podCore = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.064, 0.064, 0.02, 16)), mats.core);
+    podCore.rotation.z = Math.PI / 2;
+    podCore.position.set(s * 0.618, -0.05, 0.01);
+    origRingGroup.add(podCore);
+  }
+  helmetMount.add(origRingGroup);
+
   const clearDomeGroup = new THREE.Group();
   const clearDomeMesh = new THREE.Mesh(
-    trackGeo(new THREE.SphereGeometry(0.515, 28, 22)),
+    trackGeo(new THREE.SphereGeometry(0.585, 28, 22)),
     mats.helmetGlass
   );
-  clearDomeMesh.scale.set(1.04, 1.02, 0.96);
-  clearDomeMesh.position.set(0, 0.02, 0.04);
+  clearDomeMesh.scale.set(1.13, 1.05, 1.02);
+  clearDomeMesh.position.set(0, 0.03, 0.02);
   clearDomeMesh.renderOrder = 3;
   clearDomeGroup.add(clearDomeMesh);
   const domeRim = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(0.495, 0.018, 10, 36)),
+    trackGeo(new THREE.TorusGeometry(0.60, 0.02, 10, 40)),
     mats.trim
   );
-  domeRim.position.set(0, 0.01, 0.06);
+  domeRim.position.set(0, 0.02, 0.05);
   clearDomeGroup.add(domeRim);
   helmetMount.add(clearDomeGroup);
 
   // Rounded Explorer Helmet (sleek back cowl + wide clear panoramic front visor)
   const roundedExplorerGroup = new THREE.Group();
   const reBack = new THREE.Mesh(
-    trackGeo(new THREE.SphereGeometry(0.53, 28, 22, Math.PI * 0.12, Math.PI * 1.76, 0, Math.PI * 0.86)),
+    trackGeo(new THREE.SphereGeometry(0.57, 28, 22, Math.PI * 0.12, Math.PI * 1.76, 0, Math.PI * 0.88)),
     mats.helmetShell
   );
   reBack.rotation.y = Math.PI;
+  reBack.scale.set(1.06, 1.03, 1.01);
   reBack.position.set(0, 0.02, -0.01);
   reBack.castShadow = true;
   roundedExplorerGroup.add(reBack);
   const reGlass = new THREE.Mesh(
-    trackGeo(new THREE.SphereGeometry(0.515, 26, 20, -Math.PI * 0.42, Math.PI * 0.84, Math.PI * 0.14, Math.PI * 0.72)),
+    trackGeo(new THREE.SphereGeometry(0.56, 26, 20, -Math.PI * 0.44, Math.PI * 0.88, Math.PI * 0.14, Math.PI * 0.72)),
     mats.helmetGlass
   );
-  reGlass.position.set(0, 0.01, 0.04);
+  reGlass.scale.set(1.06, 1.03, 1.01);
+  reGlass.position.set(0, 0.02, 0.04);
   reGlass.renderOrder = 3;
   roundedExplorerGroup.add(reGlass);
   const reBezel = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(0.475, 0.028, 10, 36)),
+    trackGeo(new THREE.TorusGeometry(0.535, 0.028, 10, 36)),
     mats.trim
   );
-  reBezel.position.set(0, 0.01, 0.16);
+  reBezel.position.set(0, 0.01, 0.18);
   roundedExplorerGroup.add(reBezel);
   for (const s of [-1, 1]) {
     const pod = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.115, 0.125, 0.09, 18)), mats.helmetShell);
     pod.rotation.z = Math.PI / 2;
-    pod.position.set(s * 0.52, -0.04, 0.0);
+    pod.position.set(s * 0.59, -0.04, 0.0);
     roundedExplorerGroup.add(pod);
     const lens = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.072, 0.072, 0.02, 16)), mats.core);
     lens.rotation.z = Math.PI / 2;
-    lens.position.set(s * 0.562, -0.04, 0.0);
+    lens.position.set(s * 0.635, -0.04, 0.0);
     roundedExplorerGroup.add(lens);
   }
   helmetMount.add(roundedExplorerGroup);
@@ -159,7 +196,7 @@ export function buildModularGearRig(
   // Reinforced EVA Helmet (heavy expedition ridge + brow shield + sealed trim)
   const reinforcedEvaGroup = new THREE.Group();
   const evaRing = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(0.505, 0.068, 12, 36, Math.PI * 1.48)),
+    trackGeo(new THREE.TorusGeometry(0.575, 0.068, 12, 36, Math.PI * 1.48)),
     mats.helmetShell
   );
   evaRing.rotation.z = -Math.PI * 0.24;
@@ -170,61 +207,64 @@ export function buildModularGearRig(
     trackGeo(new THREE.BoxGeometry(0.12, 0.075, 0.36)),
     mats.secondary
   );
-  evaCrest.position.set(0, 0.54, -0.04);
+  evaCrest.position.set(0, 0.61, -0.04);
   reinforcedEvaGroup.add(evaCrest);
   const evaBrow = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.52, 0.54, 0.12, 24, 1, true, -Math.PI * 0.34, Math.PI * 0.68)),
+    trackGeo(new THREE.CylinderGeometry(0.585, 0.605, 0.12, 24, 1, true, -Math.PI * 0.34, Math.PI * 0.68)),
     mats.trim
   );
-  evaBrow.position.set(0, 0.36, 0.05);
+  evaBrow.position.set(0, 0.39, 0.05);
   reinforcedEvaGroup.add(evaBrow);
   const evaDome = new THREE.Mesh(
-    trackGeo(new THREE.SphereGeometry(0.495, 24, 18)),
+    trackGeo(new THREE.SphereGeometry(0.56, 24, 18)),
     mats.helmetGlass
   );
+  evaDome.scale.set(1.07, 1.03, 1.0);
   evaDome.position.set(0, 0.02, 0.04);
   evaDome.renderOrder = 3;
   reinforcedEvaGroup.add(evaDome);
   for (const s of [-1, 1]) {
     const guard = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.11, 0.24, 0.2)), mats.secondary);
-    guard.position.set(s * 0.535, -0.02, 0.02);
+    guard.position.set(s * 0.605, -0.02, 0.02);
     reinforcedEvaGroup.add(guard);
     const bar = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.03, 0.12, 0.05)), mats.core);
-    bar.position.set(s * 0.59, -0.02, 0.06);
+    bar.position.set(s * 0.658, -0.02, 0.06);
     reinforcedEvaGroup.add(bar);
   }
   helmetMount.add(reinforcedEvaGroup);
 
-  // Full Sealed Reflective Visor Helmet
+  // Full Tinted Visor Helmet (open-front outer shell + translucent tinted glass so face/eyes stay visible!)
   const fullVisorGroup = new THREE.Group();
   const fvShell = new THREE.Mesh(
-    trackGeo(new THREE.SphereGeometry(0.54, 30, 22)),
+    trackGeo(new THREE.SphereGeometry(0.565, 30, 22, Math.PI * 0.28, Math.PI * 1.44, 0, Math.PI * 0.88)),
     mats.helmetShell
   );
-  fvShell.scale.set(1.02, 1.0, 0.98);
+  fvShell.rotation.y = Math.PI;
+  fvShell.scale.set(1.06, 1.03, 1.01);
   fvShell.position.set(0, 0.02, 0.0);
   fvShell.castShadow = true;
   fullVisorGroup.add(fvShell);
   const fvVisor = new THREE.Mesh(
-    trackGeo(new THREE.SphereGeometry(0.505, 28, 22, -Math.PI * 0.42, Math.PI * 0.84, Math.PI * 0.18, Math.PI * 0.62)),
+    trackGeo(new THREE.SphereGeometry(0.555, 28, 22, -Math.PI * 0.44, Math.PI * 0.88, Math.PI * 0.16, Math.PI * 0.68)),
     mats.visorDark
   );
-  fvVisor.scale.set(1.03, 0.96, 1.09);
-  fvVisor.position.set(0, 0.01, 0.055);
+  fvVisor.scale.set(1.05, 1.01, 1.04);
+  fvVisor.position.set(0, 0.02, 0.04);
+  fvVisor.renderOrder = 3;
   fullVisorGroup.add(fvVisor);
   const fvRim = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(0.455, 0.026, 10, 32)),
+    trackGeo(new THREE.TorusGeometry(0.515, 0.026, 10, 36)),
     mats.trim
   );
-  fvRim.position.set(0, 0.01, 0.235);
+  fvRim.position.set(0, 0.01, 0.22);
   fullVisorGroup.add(fvRim);
   for (const s of [-1, 1]) {
     const ear = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 16)), mats.trim);
     ear.rotation.z = Math.PI / 2;
-    ear.position.set(s * 0.54, -0.03, 0.0);
+    ear.position.set(s * 0.585, -0.03, 0.0);
     fullVisorGroup.add(ear);
     const pip = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.048, 12, 10)), mats.core);
-    pip.position.set(s * 0.585, -0.03, 0.0);
+    pip.position.set(s * 0.63, -0.03, 0.0);
     fullVisorGroup.add(pip);
   }
   helmetMount.add(fullVisorGroup);
@@ -232,14 +272,14 @@ export function buildModularGearRig(
   // Decorative Celestial Halo Ring (slender twin metallic arc + star crest)
   const haloRingGroup = new THREE.Group();
   const hOuter = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(0.545, 0.018, 10, 44, Math.PI * 1.46)),
+    trackGeo(new THREE.TorusGeometry(0.58, 0.018, 10, 44, Math.PI * 1.46)),
     mats.gold
   );
   hOuter.rotation.z = -Math.PI * 0.23;
   hOuter.position.set(0, 0.04, 0.01);
   haloRingGroup.add(hOuter);
   const hInner = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(0.485, 0.011, 8, 40, Math.PI * 1.38)),
+    trackGeo(new THREE.TorusGeometry(0.52, 0.011, 8, 40, Math.PI * 1.38)),
     mats.trim
   );
   hInner.rotation.z = -Math.PI * 0.19;
@@ -247,13 +287,13 @@ export function buildModularGearRig(
   haloRingGroup.add(hInner);
   const hStar = new THREE.Mesh(trackGeo(new THREE.OctahedronGeometry(0.052, 0)), mats.core);
   hStar.scale.set(0.85, 1.35, 0.45);
-  hStar.position.set(0, 0.585, 0.02);
+  hStar.position.set(0, 0.625, 0.02);
   haloRingGroup.add(hStar);
   for (let i = -3; i <= 3; i++) {
     if (i === 0) continue;
     const ang = Math.PI * 0.5 + i * 0.34;
     const node = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.02, 8, 8)), mats.gold);
-    node.position.set(Math.cos(ang) * 0.515, 0.04 + Math.sin(ang) * 0.515, 0.02);
+    node.position.set(Math.cos(ang) * 0.55, 0.04 + Math.sin(ang) * 0.55, 0.02);
     haloRingGroup.add(node);
   }
   helmetMount.add(haloRingGroup);
@@ -261,53 +301,61 @@ export function buildModularGearRig(
   // Helmet Antennas
   const antSingle = new THREE.Group();
   const asRod = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.009, 0.013, 0.28, 8)), mats.trim);
-  asRod.position.set(0.46, 0.28, -0.02);
+  asRod.position.set(0.495, 0.31, -0.02);
   asRod.rotation.z = -0.18;
   antSingle.add(asRod);
   const asTip = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.028, 10, 8)), mats.core);
-  asTip.position.set(0.485, 0.42, -0.02);
+  asTip.position.set(0.52, 0.45, -0.02);
   antSingle.add(asTip);
   helmetMount.add(antSingle);
 
   const antDual = new THREE.Group();
   for (const s of [-1, 1]) {
     const rod = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.008, 0.012, 0.25, 8)), mats.trim);
-    rod.position.set(s * 0.46, 0.27, -0.02);
+    rod.position.set(s * 0.495, 0.30, -0.02);
     rod.rotation.z = -s * 0.24;
     antDual.add(rod);
     const tip = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.024, 10, 8)), mats.core);
-    tip.position.set(s * 0.495, 0.39, -0.02);
+    tip.position.set(s * 0.53, 0.42, -0.02);
     antDual.add(tip);
   }
   helmetMount.add(antDual);
 
   const antDish = new THREE.Group();
   const adStem = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.01, 0.012, 0.14, 8)), mats.trim);
-  adStem.position.set(-0.46, 0.22, -0.04);
+  adStem.position.set(-0.495, 0.25, -0.04);
   adStem.rotation.z = 0.28;
   antDish.add(adStem);
   const adCup = new THREE.Mesh(
     trackGeo(new THREE.SphereGeometry(0.075, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.46)),
     mats.gold
   );
-  adCup.position.set(-0.50, 0.30, -0.04);
+  adCup.position.set(-0.535, 0.33, -0.04);
   adCup.rotation.set(0.4, 0, 2.65);
   antDish.add(adCup);
   const adFeed = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.018, 8, 8)), mats.core);
-  adFeed.position.set(-0.525, 0.33, 0.0);
+  adFeed.position.set(-0.56, 0.36, 0.0);
   antDish.add(adFeed);
   helmetMount.add(antDish);
 
-  // Helmet Accessories (cheek lamps, crown stars, visor frame, ring blossom)
+  // Helmet Accessories (cheek lamps with emissive bulb + soft halo, crown stars, visor frame, ring blossom)
   const accHelmetLights = new THREE.Group();
   for (const s of [-1, 1]) {
-    const housing = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.036, 0.042, 0.08, 12)), mats.secondary);
+    const housing = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.04, 0.046, 0.088, 14)), mats.secondary);
     housing.rotation.x = Math.PI / 2;
-    housing.position.set(s * 0.49, -0.14, 0.11);
+    housing.position.set(s * 0.55, -0.10, 0.15);
     accHelmetLights.add(housing);
-    const bulb = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(0.03, 12)), mats.core);
-    bulb.position.set(s * 0.49, -0.14, 0.152);
+    const bezel = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.038, 0.008, 8, 16)), mats.trim);
+    bezel.position.set(s * 0.55, -0.10, 0.194);
+    accHelmetLights.add(bezel);
+    const bulb = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.034, 14, 12)), mats.core);
+    bulb.scale.set(1.0, 1.0, 0.72);
+    bulb.position.set(s * 0.55, -0.10, 0.196);
     accHelmetLights.add(bulb);
+    const halo = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.068, 12, 10)), mats.coreHalo);
+    halo.position.set(s * 0.55, -0.10, 0.21);
+    halo.renderOrder = 4;
+    accHelmetLights.add(halo);
   }
   helmetMount.add(accHelmetLights);
 
@@ -315,20 +363,20 @@ export function buildModularGearRig(
   for (let i = 0; i < 5; i++) {
     const a = Math.PI * 0.28 + (i / 4) * Math.PI * 0.44;
     const star = new THREE.Mesh(trackGeo(new THREE.OctahedronGeometry(0.025, 0)), mats.gold);
-    star.position.set(Math.cos(a) * 0.545, Math.sin(a) * 0.545 + 0.01, 0.04);
+    star.position.set(Math.cos(a) * 0.585, Math.sin(a) * 0.585 + 0.02, 0.04);
     accConstellationCap.add(star);
   }
   helmetMount.add(accConstellationCap);
 
   const accVisorFrame = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(0.48, 0.022, 10, 36)),
+    trackGeo(new THREE.TorusGeometry(0.52, 0.022, 10, 36)),
     mats.gold
   );
-  accVisorFrame.position.set(0, 0.01, 0.14);
+  accVisorFrame.position.set(0, 0.01, 0.17);
   helmetMount.add(accVisorFrame);
 
   const accRingBlossom = new THREE.Group();
-  accRingBlossom.position.set(0.44, 0.29, 0.13);
+  accRingBlossom.position.set(0.48, 0.31, 0.14);
   accRingBlossom.rotation.set(-0.1, 0.35, -0.5);
   for (let p = 0; p < 5; p++) {
     const pa = (p / 5) * Math.PI * 2;
@@ -343,18 +391,21 @@ export function buildModularGearRig(
   helmetMount.add(accRingBlossom);
 
   // =========================================================================
-  // 2. MODULAR 3D BACKPACKS (positioned to clear flowing back hair cleanly)
+  // 2. MODULAR 3D BACKPACKS (dynamically positioned for hair-visible vs bare suit)
   // =========================================================================
-  // Parented to Chest (0, 0.77, 0.015), offset down/back behind hair drape: (0, -0.05, -0.34)
+  // Parented to Chest (0, 0.85, 0.02). Back hair extends to Z ~ -0.45; bare suit back lies at Z ~ -0.17.
   const packInner = new THREE.Group();
-  packInner.position.set(0, -0.05, -0.34);
+  packInner.name = 'BackpackInner';
+  packInner.position.set(0, -0.05, -0.475);
   backpackMount.add(packInner);
 
-  // Subtle side harness bars connecting pack toward shoulders
-  for (const s of [-1, 1]) {
-    const brace = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.045, 0.045, 0.24)), mats.secondary);
-    brace.position.set(s * 0.13, 0.09, 0.12);
-    packInner.add(brace);
+  // Side harness bars kept outside packInner Z-scaling so backpackDepth never pokes through chest
+  const packBraces: Array<{ mesh: THREE.Mesh; side: -1 | 1 }> = [];
+  for (const s of [-1, 1] as const) {
+    const brace = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.042, 0.042, 0.24)), mats.secondary);
+    brace.position.set(s * 0.13, 0.02, -0.32);
+    backpackMount.add(brace);
+    packBraces.push({ mesh: brace, side: s });
   }
 
   const packGroups: Record<BackpackStyle, THREE.Group> = {
@@ -533,12 +584,12 @@ export function buildModularGearRig(
     trackGeo(new THREE.TorusGeometry(0.034, 0.011, 8, 18, Math.PI * 1.45)),
     mats.gold
   );
-  accMoonPin.position.set(-0.085, 0.04, 0.195);
+  accMoonPin.position.set(-0.095, 0.04, 0.286);
   accMoonPin.rotation.z = 0.6;
   chestMount.add(accMoonPin);
 
   const accEmbroideredFlower = new THREE.Group();
-  accEmbroideredFlower.position.set(-0.095, -0.04, 0.195);
+  accEmbroideredFlower.position.set(-0.105, -0.04, 0.288);
   for (let p = 0; p < 5; p++) {
     const a = (p / 5) * Math.PI * 2;
     const pt = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.016, 7, 7)), mats.blossom);
@@ -555,25 +606,26 @@ export function buildModularGearRig(
     trackGeo(new THREE.BoxGeometry(0.105, 0.028, 0.014)),
     mats.gold
   );
-  accNameplate.position.set(-0.085, 0.095, 0.185);
+  accNameplate.position.set(-0.095, 0.095, 0.284);
   chestMount.add(accNameplate);
 
   const accCollar = new THREE.Group();
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
     const bead = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.018, 8, 8)), mats.gold);
-    bead.position.set(Math.cos(a) * 0.215, -0.01, Math.sin(a) * 0.195);
+    bead.position.set(Math.cos(a) * 0.275, -0.01, 0.06 + Math.sin(a) * 0.245);
     accCollar.add(bead);
   }
   neckMount.add(accCollar);
 
   const accScarf = new THREE.Group();
-  const scRing = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.215, 0.032, 10, 26)), mats.scarf);
+  const scRing = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.275, 0.034, 10, 28)), mats.scarf);
   scRing.rotation.x = Math.PI / 2 + 0.08;
-  scRing.position.set(0, -0.02, 0.0);
+  scRing.scale.set(1.06, 0.94, 1.0);
+  scRing.position.set(0, -0.02, 0.05);
   accScarf.add(scRing);
   const scarfTail = new THREE.Group();
-  scarfTail.position.set(0.15, -0.03, 0.14);
+  scarfTail.position.set(0.14, -0.02, 0.25);
   const st1 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.085, 0.22, 0.022)), mats.scarf);
   st1.position.set(0.02, -0.11, 0.02);
   st1.rotation.z = 0.18;
@@ -590,28 +642,28 @@ export function buildModularGearRig(
   // =========================================================================
   const makeShoulderArmor = (side: 1 | -1) => {
     const explorer = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.108, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55)),
+      trackGeo(new THREE.SphereGeometry(0.118, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55)),
       mats.helmetShell
     );
-    explorer.scale.set(1.15, 0.72, 1.05);
+    explorer.scale.set(1.16, 0.72, 1.06);
     explorer.rotation.z = -side * 0.52;
-    explorer.position.set(side * 0.085, 0.025, 0.0);
+    explorer.position.set(side * 0.168, 0.048, -0.005);
 
     const celestial = new THREE.Group();
     const wing = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.075, 0.16, 6)), mats.gold);
     wing.scale.set(1.2, 1.0, 0.36);
     wing.rotation.z = -side * 1.15;
-    wing.position.set(side * 0.11, 0.04, -0.01);
+    wing.position.set(side * 0.185, 0.056, -0.01);
     celestial.add(wing);
     const pip = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.028, 10, 8)), mats.core);
-    pip.position.set(side * 0.09, 0.035, 0.04);
+    pip.position.set(side * 0.165, 0.052, 0.048);
     celestial.add(pip);
 
     const botanical = new THREE.Group();
     for (let k = 0; k < 2; k++) {
       const leaf = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.068, 10, 8)), mats.leaf);
       leaf.scale.set(1.4, 0.32, 0.78);
-      leaf.position.set(side * (0.085 + k * 0.025), 0.035 - k * 0.02, (k - 0.5) * 0.03);
+      leaf.position.set(side * (0.155 + k * 0.025), 0.052 - k * 0.018, (k - 0.5) * 0.032);
       leaf.rotation.z = -side * (0.45 + k * 0.25);
       botanical.add(leaf);
     }
@@ -624,64 +676,64 @@ export function buildModularGearRig(
   rightShoulderMount.add(shArmorR.explorer, shArmorR.celestial, shArmorR.botanical);
 
   const accMissionPatch = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.046, 0.046, 0.014, 16)),
+    trackGeo(new THREE.CylinderGeometry(0.048, 0.048, 0.014, 16)),
     mats.gold
   );
   accMissionPatch.rotation.z = Math.PI / 2;
-  accMissionPatch.position.set(-0.068, -0.04, 0.01);
+  accMissionPatch.position.set(-0.135, -0.04, 0.01);
   rightArmMount.add(accMissionPatch);
 
   const accShoulderEmblem = new THREE.Mesh(
-    trackGeo(new THREE.OctahedronGeometry(0.036, 0)),
+    trackGeo(new THREE.OctahedronGeometry(0.038, 0)),
     mats.core
   );
   accShoulderEmblem.scale.set(0.45, 1.0, 1.0);
-  accShoulderEmblem.position.set(0.072, -0.04, 0.01);
+  accShoulderEmblem.position.set(0.135, -0.04, 0.01);
   leftArmMount.add(accShoulderEmblem);
 
   // =========================================================================
   // 5. WRIST & GLOVE UPGRADES
   // =========================================================================
   const accWristDisplay = new THREE.Group();
-  accWristDisplay.position.set(0.048, -0.045, 0.048);
+  accWristDisplay.position.set(0.068, -0.08, 0.045);
   accWristDisplay.rotation.set(0.2, 0.6, 0.45);
-  const wdBox = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.056, 0.072, 0.022)), mats.secondary);
+  const wdBox = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.058, 0.074, 0.022)), mats.secondary);
   accWristDisplay.add(wdBox);
-  const wdScr = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.042, 0.054, 0.008)), mats.core);
+  const wdScr = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.044, 0.056, 0.008)), mats.core);
   wdScr.position.z = 0.012;
   accWristDisplay.add(wdScr);
   leftWristMount.add(accWristDisplay);
 
   const accWristband = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(0.068, 0.014, 8, 20)),
+    trackGeo(new THREE.TorusGeometry(0.096, 0.014, 8, 22)),
     mats.core
   );
   accWristband.rotation.set(Math.PI / 2 - 0.15, 0.4, 0);
-  accWristband.position.set(-0.035, -0.055, 0.01);
+  accWristband.position.set(-0.025, -0.085, 0.02);
   rightWristMount.add(accWristband);
 
   const accWristCharm = new THREE.Mesh(
     trackGeo(new THREE.OctahedronGeometry(0.024, 0)),
     mats.gold
   );
-  accWristCharm.position.set(-0.088, -0.08, 0.025);
+  accWristCharm.position.set(-0.11, -0.095, 0.025);
   rightWristMount.add(accWristCharm);
 
   const makeGloveOverlay = (side: 1 | -1) => {
     const cuffed = new THREE.Mesh(
-      trackGeo(new THREE.TorusGeometry(0.078, 0.022, 8, 18)),
+      trackGeo(new THREE.TorusGeometry(0.102, 0.022, 8, 20)),
       mats.glove
     );
     cuffed.rotation.set(Math.PI / 2, side * 0.55, 0);
-    cuffed.position.set(-side * 0.01, 0.035, 0.0);
+    cuffed.position.set(-side * 0.01, 0.04, 0.0);
 
     const gauntlet = new THREE.Group();
-    const ring = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.076, 0.018, 8, 18)), mats.gold);
+    const ring = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.098, 0.018, 8, 20)), mats.gold);
     ring.rotation.set(Math.PI / 2, side * 0.55, 0);
-    ring.position.set(-side * 0.01, 0.035, 0.0);
+    ring.position.set(-side * 0.01, 0.04, 0.0);
     gauntlet.add(ring);
     const gem = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.022, 8, 8)), mats.core);
-    gem.position.set(side * 0.045, 0.025, 0.045);
+    gem.position.set(side * 0.065, 0.03, 0.055);
     gauntlet.add(gem);
     return { cuffed, gauntlet };
   };
@@ -691,27 +743,25 @@ export function buildModularGearRig(
   rightHandMount.add(glvR.cuffed, glvR.gauntlet);
 
   // =========================================================================
-  // 6. WAIST BELT ATTACHMENTS (LUNA-18 Leather Field Satchel & Blue Vial + Belt Charm)
+  // 6. WAIST BELT ATTACHMENTS (Hips at Y=0.54, belt around Y=0.67 -> local +0.13)
   // =========================================================================
   const accUtilityPouches = new THREE.Group();
-  // Leather hip satchel on character's right (-X)
   const satchel = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.095, 0.115, 0.13)), mats.leather);
-  satchel.position.set(-0.245, 0.035, 0.025);
+  satchel.position.set(-0.265, 0.12, 0.025);
   satchel.rotation.z = -0.12;
   satchel.castShadow = true;
   accUtilityPouches.add(satchel);
   const sFlap = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.102, 0.042, 0.135)), mats.gold);
-  sFlap.position.set(-0.248, 0.075, 0.025);
+  sFlap.position.set(-0.268, 0.16, 0.025);
   accUtilityPouches.add(sFlap);
-  // Glowing blue lantern/specimen canister on character's left (+X)
   const vialBody = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.042, 0.042, 0.115, 14)), mats.core);
-  vialBody.position.set(0.24, 0.04, 0.025);
+  vialBody.position.set(0.265, 0.12, 0.025);
   accUtilityPouches.add(vialBody);
   const vCapT = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.046, 0.046, 0.024, 14)), mats.secondary);
-  vCapT.position.set(0.24, 0.1, 0.025);
+  vCapT.position.set(0.265, 0.18, 0.025);
   accUtilityPouches.add(vCapT);
   const vCapB = vCapT.clone();
-  vCapB.position.y = -0.02;
+  vCapB.position.y = 0.06;
   accUtilityPouches.add(vCapB);
   waistMount.add(accUtilityPouches);
 
@@ -719,7 +769,7 @@ export function buildModularGearRig(
     trackGeo(new THREE.TorusGeometry(0.028, 0.009, 6, 16, Math.PI * 1.45)),
     mats.gold
   );
-  accBeltCharm.position.set(0.095, 0.04, 0.195);
+  accBeltCharm.position.set(0.08, 0.13, 0.282);
   accBeltCharm.rotation.z = -0.4;
   waistMount.add(accBeltCharm);
 
@@ -728,23 +778,23 @@ export function buildModularGearRig(
   // =========================================================================
   const makeKneeOverlay = () => {
     const reinforced = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(0.125, 0.11, 0.048)),
+      trackGeo(new THREE.BoxGeometry(0.13, 0.115, 0.048)),
       mats.knee
     );
-    reinforced.position.set(0, 0, 0.032);
+    reinforced.position.set(0, 0, 0.065);
 
     const celestial = new THREE.Group();
-    const hex = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.068, 0.068, 0.028, 6)), mats.gold);
+    const hex = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.07, 0.07, 0.028, 6)), mats.gold);
     hex.rotation.x = Math.PI / 2;
-    hex.position.set(0, 0, 0.032);
+    hex.position.set(0, 0, 0.065);
     celestial.add(hex);
     const pip = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.024, 8, 8)), mats.core);
-    pip.position.set(0, 0, 0.048);
+    pip.position.set(0, 0, 0.082);
     celestial.add(pip);
 
-    const botanical = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.066, 12, 10)), mats.leaf);
+    const botanical = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.068, 12, 10)), mats.leaf);
     botanical.scale.set(1.05, 0.95, 0.45);
-    botanical.position.set(0, 0, 0.032);
+    botanical.position.set(0, 0, 0.065);
     return { reinforced, celestial, botanical };
   };
   const kneeL = makeKneeOverlay();
@@ -756,24 +806,24 @@ export function buildModularGearRig(
   // 8. BOOT STYLE ACCENTS & BOOT CHARMS (scaled automatically by bootSize bone!)
   // =========================================================================
   const makeBootOverlay = (side: 1 | -1) => {
-    const lunar = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.092, 0.024, 8, 18)), mats.boot);
+    const lunar = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.128, 0.024, 8, 22)), mats.boot);
     lunar.rotation.x = Math.PI / 2;
-    lunar.position.set(0, 0.042, -0.01);
+    lunar.position.set(0, 0.055, -0.01);
 
     const celestial = new THREE.Group();
-    const strap = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.175, 0.026, 0.036)), mats.gold);
-    strap.position.set(0, -0.02, 0.055);
+    const strap = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.225, 0.026, 0.036)), mats.gold);
+    strap.position.set(0, -0.015, 0.115);
     celestial.add(strap);
     const gem = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.02, 8, 8)), mats.core);
-    gem.position.set(side * 0.088, -0.02, 0.02);
+    gem.position.set(side * 0.135, -0.015, 0.025);
     celestial.add(gem);
 
-    const botanical = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.09, 0.02, 8, 16)), mats.leather);
+    const botanical = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.124, 0.02, 8, 20)), mats.leather);
     botanical.rotation.x = Math.PI / 2;
-    botanical.position.set(0, 0.038, -0.01);
+    botanical.position.set(0, 0.052, -0.01);
 
     const charm = new THREE.Mesh(trackGeo(new THREE.OctahedronGeometry(0.026, 0)), mats.gold);
-    charm.position.set(side * 0.098, 0.018, 0.015);
+    charm.position.set(side * 0.138, 0.02, 0.02);
 
     return { lunar, celestial, botanical, charm };
   };
@@ -783,10 +833,10 @@ export function buildModularGearRig(
   rightBootMount.add(bootR.lunar, bootR.celestial, bootR.botanical, bootR.charm);
 
   // =========================================================================
-  // 9. FLOATING SHOULDER COMPANION MINI-BOT (inspired by UI mockup & Phase 8!)
+  // 9. FLOATING SHOULDER COMPANION MINI-BOT (clears flowing side hair wave |X| <= 0.75)
   // =========================================================================
   const companionOrb = new THREE.Group();
-  companionOrb.position.set(-0.62, 0.36, 0.14);
+  companionOrb.position.set(-0.92, 0.42, 0.20);
   const cbShell = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.092, 18, 14)), mats.helmetShell);
   cbShell.castShadow = true;
   companionOrb.add(cbShell);
@@ -817,6 +867,7 @@ export function buildModularGearRig(
     coreColor: THREE.Color
   ): void => {
     const hm: HelmetMode = cfg.helmetMode;
+    origRingGroup.visible = hm === 'open_ring' || hm === 'clear_dome';
     clearDomeGroup.visible = hm === 'clear_dome';
     roundedExplorerGroup.visible = hm === 'rounded_explorer';
     reinforcedEvaGroup.visible = hm === 'reinforced_eva';
@@ -828,9 +879,12 @@ export function buildModularGearRig(
     mats.core.color.copy(coreColor);
     mats.core.emissive.copy(coreColor);
     mats.core.emissiveIntensity = THREE.MathUtils.clamp(cfg.sliders.coreGlowIntensity * 1.15, 0.25, 2.4);
+    mats.coreHalo.color.copy(coreColor);
+    mats.coreHalo.opacity = THREE.MathUtils.clamp(cfg.sliders.coreGlowIntensity * 0.28, 0.12, 0.52);
 
     // Helmet ring thickness multiplier scales non-original arcs subtly
     const trimW = THREE.MathUtils.clamp(cfg.sliders.helmetTrimWidth, 0.75, 1.35);
+    origArc.scale.set(1, 1, trimW);
     domeRim.scale.set(1, 1, trimW);
     reBezel.scale.set(1, 1, trimW);
     fvRim.scale.set(1, 1, trimW);
@@ -844,16 +898,38 @@ export function buildModularGearRig(
     accVisorFrame.visible = hasHelmet && cfg.accessories.visorFrame;
     accRingBlossom.visible = hasHelmet && cfg.accessories.flowerSprig;
 
-    // Backpack visibility + active style + independent X/Y/Z dimensions!
+    // Backpack visibility + active style + hair-aware Z clearance + independent X/Y/Z dimensions!
     backpackMount.visible = cfg.showBackpack;
     (Object.keys(packGroups) as BackpackStyle[]).forEach((k) => {
       packGroups[k].visible = cfg.backpackStyle === k;
     });
+    const isEnclosedHelmet =
+      hm === 'rounded_explorer' || hm === 'reinforced_eva' || hm === 'tinted_visor';
+    const hairBehindChest = cfg.showHair && !isEnclosedHelmet && hm !== 'clear_dome';
+    const extraHairClearance = hairBehindChest
+      ? Math.max(0, cfg.dimensions.hairVolume - 1.0) * 0.38
+      : 0;
+    const packZ = hairBehindChest
+      ? -0.475 - extraHairClearance
+      : hm === 'clear_dome' && cfg.showHair
+        ? -0.39 - Math.max(0, cfg.dimensions.hairVolume - 1.0) * 0.22
+        : -0.22;
+    const packY = hairBehindChest ? -0.05 : -0.03;
+    packInner.position.set(0, packY, packZ);
     packInner.scale.set(
       cfg.dimensions.backpackWidth,
       cfg.dimensions.backpackHeight,
       cfg.dimensions.backpackDepth
     );
+    // Bridge harness braces cleanly from bare suit back (-0.15) to pack front (packZ)
+    const braceAnchorZ = -0.15;
+    const braceSpan = Math.max(0.06, Math.abs(packZ - braceAnchorZ) + 0.02);
+    const braceMidZ = (braceAnchorZ + packZ) * 0.5;
+    const braceY = packY + 0.06 * cfg.dimensions.backpackHeight;
+    for (const b of packBraces) {
+      b.mesh.scale.set(1, 1, braceSpan / 0.24);
+      b.mesh.position.set(b.side * 0.125 * Math.min(1.2, cfg.dimensions.backpackWidth), braceY, braceMidZ);
+    }
     accSatArm.visible = cfg.showBackpack && cfg.accessories.satelliteArm;
     packCharmPivot.visible = cfg.showBackpack && cfg.accessories.packCharm;
     accPackFlower.visible = cfg.showBackpack && cfg.accessories.packFlower;
@@ -922,9 +998,9 @@ export function buildModularGearRig(
     }
     if (companionAnchor.visible) {
       companionOrb.position.set(
-        -0.64 + Math.cos(elapsed * 1.15) * 0.045,
-        0.34 + Math.sin(elapsed * 2.1) * 0.055,
-        0.12 + Math.sin(elapsed * 1.45) * 0.04 - speedNorm * 0.08
+        -0.92 + Math.cos(elapsed * 1.15) * 0.042,
+        0.42 + Math.sin(elapsed * 2.1) * 0.055,
+        0.20 + Math.sin(elapsed * 1.45) * 0.04 - speedNorm * 0.08
       );
       companionOrb.rotation.y = Math.sin(elapsed * 0.9) * 0.22;
       companionOrb.rotation.z = Math.cos(elapsed * 1.6) * 0.06;

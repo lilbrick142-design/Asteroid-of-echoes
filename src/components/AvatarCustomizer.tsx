@@ -1179,9 +1179,20 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
               label="Secondary Panel Accent"
               value={appearance.secondaryColor}
               swatches={SECONDARY_PANEL_SWATCHES}
-              onSelect={(hex) =>
-                avatarSettings.update({ presetId: 'custom', secondaryColor: hex })
-              }
+              onSelect={(hex) => {
+                avatarSettings.update({
+                  presetId: 'custom',
+                  secondaryColor: hex,
+                  ...(appearance.materials.suit.tintStrength < 0.05
+                    ? {
+                        materials: {
+                          ...appearance.materials,
+                          suit: { ...appearance.materials.suit, tintStrength: 0.97 },
+                        },
+                      }
+                    : {}),
+                });
+              }}
             />
 
             <div className="pt-3 border-t border-[#eef0f6]/10 space-y-1.5">
@@ -1304,7 +1315,7 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
           <div className="space-y-4">
             <ToggleRow
               label="Equip Modular Backpack"
-              description="Mounted to Chest bone clearing flowing back hair"
+              description="Auto-adjusts behind flowing hair or flush to suit when hair is hidden"
               checked={appearance.showBackpack}
               onToggle={() =>
                 avatarSettings.update({
@@ -1548,7 +1559,20 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
               label="Sole Overlay Accent"
               value={appearance.soleColor}
               swatches={SOLE_SWATCHES}
-              onSelect={(hex) => avatarSettings.update({ presetId: 'custom', soleColor: hex })}
+              onSelect={(hex) => {
+                avatarSettings.update({
+                  presetId: 'custom',
+                  soleColor: hex,
+                  ...(appearance.materials.boots.tintStrength < 0.05
+                    ? {
+                        materials: {
+                          ...appearance.materials,
+                          boots: { ...appearance.materials.boots, tintStrength: 0.97 },
+                        },
+                      }
+                    : {}),
+                });
+              }}
             />
 
             <ToggleRow

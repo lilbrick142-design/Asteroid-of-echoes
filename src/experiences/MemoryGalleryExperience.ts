@@ -73,7 +73,7 @@ export class MemoryGalleryExperience implements ISongExperience {
   }
 
   public enter(handles: ExperienceSceneHandles): void {
-    this.maxAniso = Math.min(8, handles.renderer.capabilities.getMaxAnisotropy());
+    this.maxAniso = Math.min(8, handles.renderer.capabilities?.getMaxAnisotropy?.() ?? 4);
 
     // Soft ambient gallery stardust
     const count = 200;

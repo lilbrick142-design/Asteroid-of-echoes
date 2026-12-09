@@ -182,6 +182,24 @@ interface WishingComet {
   phase: number;
 }
 
+interface WindRibbon {
+  mesh: THREE.Mesh;
+  mat: THREE.MeshBasicMaterial;
+  positions: Float32Array;
+  colors: Float32Array;
+  phase: number;
+  speed: number;
+  lateral: number;
+  baseHeight: number;
+  length: number;
+  width: number;
+  tintR: number;
+  tintG: number;
+  tintB: number;
+}
+
+const RIBBON_SEGMENTS = 18;
+
 function easeInOutSine(t: number): number {
   return -(Math.cos(Math.PI * t) - 1) * 0.5;
 }
@@ -230,6 +248,7 @@ export class CelestialGardenExperience implements ISongExperience {
   private pollenData: PollenMote[] = [];
 
   private comets: WishingComet[] = [];
+  private windRibbons: WindRibbon[] = [];
 
   // Pooled burst & rare constellation spiral particles (zero per-frame GC)
   private burstPoints: THREE.Points | null = null;
@@ -812,6 +831,65 @@ export class CelestialGardenExperience implements ISongExperience {
       });
     }
 
+    // 9. Translucent Additive Flowing Wind Ribbons (visible during Breeze mode)
+    const ribbonTints: [number, number, number][] = [
+      [0.88, 0.82, 0.99],
+      [0.98, 0.86, 0.80],
+      [0.78, 0.92, 0.98],
+      [0.95, 0.84, 0.92],
+      [0.99, 0.90, 0.78],
+    ];
+    const vertsPerRibbon = (RIBBON_SEGMENTS + 1) * 2;
+    const ribbonIndices: number[] = [];
+    for (let s = 0; s < RIBBON_SEGMENTS; s++) {
+      const a = s * 2;
+      const b = a + 1;
+      const c = a + 2;
+      const d = a + 3;
+      ribbonIndices.push(a, c, b, b, c, d);
+    }
+
+    this.windRibbons = [];
+    for (let i = 0; i < 5; i++) {
+      const positions = new Float32Array(vertsPerRibbon * 3);
+      const colors = new Float32Array(vertsPerRibbon * 3);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      geo.setIndex(ribbonIndices);
+
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      this.rootGroup.add(mesh);
+
+      const tint = ribbonTints[i % ribbonTints.length];
+      this.windRibbons.push({
+        mesh,
+        mat,
+        positions,
+        colors,
+        phase: i * 0.21 + 0.08,
+        speed: 0.085 + (i % 3) * 0.018,
+        lateral: (i - 2) * 5.2,
+        baseHeight: 1.5 + (i % 3) * 1.15,
+        length: 9.5 + (i % 2) * 2.5,
+        width: 0.14 + (i % 3) * 0.035,
+        tintR: tint[0],
+        tintG: tint[1],
+        tintB: tint[2],
+      });
+    }
+
     handles.scene.add(this.rootGroup);
   }
 
@@ -851,25 +929,40 @@ export class CelestialGardenExperience implements ISongExperience {
     const hAlong = deterministicUnitHash(seed, 2.9);
     const hY = deterministicUnitHash(seed, 4.7);
 
-    // Spawn gently upwind or high in the soft canopy so recycled petals enter naturally
-    if (hAlong < 0.55) {
+    const breezeLevel = this.wind.getBreezeLevel();
+    // During active Breeze, lift ~45% of recycled petals gently off swaying rose heads
+    if (breezeLevel > 0.3 && this.groundRoses.length > 0 && hAlong < 0.45) {
+      const rIdx = Math.abs(Math.floor(index + p.cycle * 7)) % this.groundRoses.length;
+      const rose = this.groundRoses[rIdx];
+      p.x = rose.x + hAcross * 0.35;
+      p.z = rose.z + (hY - 0.5) * 0.35;
+      p.y = rose.baseY + rose.stemHeight * 0.88 + 0.18;
+      this.wind.sample(p.x, p.y, p.z, _wind);
+      p.vx = _wind.x * 0.95 + p.driftBiasX;
+      p.vy = 0.28 + hY * 0.42 * breezeLevel;
+      p.vz = _wind.z * 0.95 + p.driftBiasZ;
+    } else if (hAlong < 0.58) {
       const distBack = 14 + hAlong * 18;
       const spread = hAcross * 22;
       p.x = -this.wind.dirX * distBack + this.wind.perpX * spread;
       p.z = -this.wind.dirZ * distBack + this.wind.perpZ * spread;
       p.y = 4.5 + hY * (PETAL_MAX_Y - 5.0);
+      this.wind.sample(p.x, p.y, p.z, _wind);
+      p.vx = _wind.x * 0.85 + p.driftBiasX;
+      p.vy = -p.fallSpeed + _wind.y * 0.4;
+      p.vz = _wind.z * 0.85 + p.driftBiasZ;
     } else {
       const ang = deterministicUnitHash(seed, 6.1) * Math.PI * 2;
       const rad = 2.0 + Math.sqrt(deterministicUnitHash(seed, 7.3)) * 21.0;
       p.x = Math.cos(ang) * rad;
       p.z = Math.sin(ang) * rad;
       p.y = PETAL_MAX_Y - 2.4 + hY * 2.4;
+      this.wind.sample(p.x, p.y, p.z, _wind);
+      p.vx = _wind.x * 0.85 + p.driftBiasX;
+      p.vy = -p.fallSpeed + _wind.y * 0.4;
+      p.vz = _wind.z * 0.85 + p.driftBiasZ;
     }
 
-    this.wind.sample(p.x, p.y, p.z, _wind);
-    p.vx = _wind.x * 0.85 + p.driftBiasX;
-    p.vy = -p.fallSpeed + _wind.y * 0.4;
-    p.vz = _wind.z * 0.85 + p.driftBiasZ;
     p.angVelX = p.baseSpinX;
     p.angVelY = p.baseSpinY;
     p.angVelZ = p.baseSpinZ;
@@ -950,7 +1043,9 @@ export class CelestialGardenExperience implements ISongExperience {
     let closestIdx = -1;
     let closestDist = Infinity;
 
-    // 1. Ground Roses: restrained coherent wind bending, secondary leaf/head motion & smooth recovery
+    const breezeLevel = this.wind.getBreezeLevel();
+
+    // 1. Ground Roses: curved multi-segment wind bending, delayed head lag, and drift-free flutter
     for (let i = 0; i < this.groundRoses.length; i++) {
       const f = this.groundRoses[i];
       const dx = f.x - px;
@@ -966,7 +1061,6 @@ export class CelestialGardenExperience implements ISongExperience {
         if (dist < 4.5 && f.bloomBonus < 1) {
           f.bloomBonus = Math.min(1, f.bloomBonus + dt * 0.15 * (1 - dist / 4.5));
         }
-        // Smooth damped interaction ripple (no harsh high-frequency shaking)
         f.rippleEnergy *= Math.exp(-1.15 * dt);
         if (f.rippleEnergy < 0.001) f.rippleEnergy = 0;
       }
@@ -998,15 +1092,13 @@ export class CelestialGardenExperience implements ISongExperience {
         THREE.MathUtils.smoothstep(rawGrow, 0, 0.25) *
         transitionAlpha;
 
-      // Sample the shared coherent wind field at the rose head
       this.wind.sample(f.x, f.baseY + f.stemHeight, f.z, _wind);
 
-      // Gentle individual harmonic breathing (restrained amplitude, slow frequency)
       const idleBreathX = Math.sin(gardenTime * 0.68 + f.swayPhase) * 0.026;
       const idleBreathZ = Math.cos(gardenTime * 0.56 + f.swayPhase * 1.15) * 0.026;
 
-      // Coherent wind lean (rotate around X for Z-wind, around -Z for X-wind)
-      const windBendScale = 0.115 * (0.78 + 0.38 * (f.stemHeight / 1.1));
+      // Stronger coherent stem bending during Breeze mode
+      const windBendScale = (0.14 + breezeLevel * 0.14) * (0.78 + 0.38 * (f.stemHeight / 1.1));
       const rippleWaveX = Math.sin(gardenTime * 2.9 + f.swayPhase) * f.rippleEnergy * 0.11;
       const rippleWaveZ = Math.cos(gardenTime * 2.6 + f.swayPhase) * f.rippleEnergy * 0.11;
 
@@ -1014,12 +1106,10 @@ export class CelestialGardenExperience implements ISongExperience {
       let targetTiltZ = idleBreathZ - _wind.x * windBendScale + rippleWaveZ;
 
       if (dist < 1.55 && dist > 0.05) {
-        // Gently part if astronaut walks right next to stem
         const push = Math.pow(1 - dist / 1.55, 1.4) * 0.38;
         targetTiltZ -= (dx / dist) * push;
         targetTiltX += (dz / dist) * push;
       } else if (dist < 4.6 && dist >= 1.55) {
-        // Soft affectionate lean toward nearby astronaut
         const lean = Math.sin(((dist - 1.55) / 3.05) * Math.PI) * 0.14;
         targetTiltZ += (dx / dist) * lean;
         targetTiltX -= (dz / dist) * lean;
@@ -1028,9 +1118,18 @@ export class CelestialGardenExperience implements ISongExperience {
       if (dt > 0) {
         f.tiltX = THREE.MathUtils.damp(f.tiltX, targetTiltX, f.stiffness, dt);
         f.tiltZ = THREE.MathUtils.damp(f.tiltZ, targetTiltZ, f.stiffness, dt);
-        // Subtle delayed flower-head secondary follow-through
-        f.headLagX = THREE.MathUtils.damp(f.headLagX, (targetTiltX - f.tiltX) * 0.55 + _wind.z * 0.04, 3.2, dt);
-        f.headLagZ = THREE.MathUtils.damp(f.headLagZ, (targetTiltZ - f.tiltZ) * 0.55 - _wind.x * 0.04, 3.2, dt);
+        f.headLagX = THREE.MathUtils.damp(
+          f.headLagX,
+          (targetTiltX - f.tiltX) * 0.65 + _wind.z * (0.04 + breezeLevel * 0.05),
+          3.2,
+          dt
+        );
+        f.headLagZ = THREE.MathUtils.damp(
+          f.headLagZ,
+          (targetTiltZ - f.tiltZ) * 0.65 - _wind.x * (0.04 + breezeLevel * 0.05),
+          3.2,
+          dt
+        );
       }
 
       if (f.haloSprite) {
@@ -1039,9 +1138,9 @@ export class CelestialGardenExperience implements ISongExperience {
           0.78 + 0.18 * Math.sin(gardenTime * 1.1 + f.swayPhase) + beat * 0.12 + f.rippleEnergy * 0.35;
         hMat.opacity = Math.min(0.72, scaleVal * 0.34 * glowPulse);
         f.haloSprite.position.set(
-          f.x - f.tiltZ * f.stemHeight * 0.35,
+          f.x - f.tiltZ * f.stemHeight * 0.55,
           f.baseY + f.stemHeight * Math.max(0.4, scaleVal) + 0.22,
-          f.z + f.tiltX * f.stemHeight * 0.35
+          f.z + f.tiltX * f.stemHeight * 0.55
         );
         f.haloSprite.scale.setScalar(1.2 + proximityFactor * 0.45 + f.rippleEnergy * 0.6);
       }
@@ -1051,33 +1150,37 @@ export class CelestialGardenExperience implements ISongExperience {
         f.rig.root.position.set(f.x, f.baseY, f.z);
         f.rig.setBloomProgress(bloomWithProximity);
         f.rig.root.scale.setScalar(Math.max(0.001, scaleVal));
-        f.rig.root.rotation.set(f.tiltX, f.swayPhase, f.tiltZ);
+        // Keep root anchored upright in the soil while upper stem bends cleanly
+        f.rig.root.rotation.set(0, f.swayPhase, 0);
 
-        // Restrained secondary head inclination & slow serene orientation
+        const maxBend = f.stemHeight * 0.48;
+        const worldBendX = THREE.MathUtils.clamp(-f.tiltZ * f.stemHeight, -maxBend, maxBend);
+        const worldBendZ = THREE.MathUtils.clamp(f.tiltX * f.stemHeight, -maxBend, maxBend);
+        const cosY = Math.cos(f.swayPhase);
+        const sinY = Math.sin(f.swayPhase);
+        const localBendX = worldBendX * cosY - worldBendZ * sinY;
+        const localBendZ = worldBendX * sinY + worldBendZ * cosY;
+
+        f.rig.setStemBend(localBendX, localBendZ);
+
+        // Tip tangent follow-through + delayed flower head inertia
+        const localLagX = f.headLagX * cosY + f.headLagZ * sinY;
+        const localLagZ = -f.headLagX * sinY + f.headLagZ * cosY;
+        const safeStem = Math.max(0.15, f.stemHeight);
         f.rig.bloomGroup.rotation.set(
-          f.headLagX,
+          (localBendZ / safeStem) * 0.95 + localLagX,
           gardenTime * (f.isRare ? 0.085 : 0.045) + f.swayPhase,
-          f.headLagZ
+          -(localBendX / safeStem) * 0.95 + localLagZ
         );
 
-        // Delicate secondary leaf breathing under gusts
+        // Restrained drift-free leaf and outer petal flutter under Breeze
         const leafFlutter =
-          (0.02 + _wind.gust * 0.055) * Math.sin(gardenTime * 1.15 + f.swayPhase * 1.7);
-        for (let l = 0; l < f.rig.leafSlots.length; l++) {
-          const ls = f.rig.leafSlots[l];
-          ls.pivot.rotation.x += leafFlutter * (l % 2 === 0 ? 1 : -0.75);
-        }
-
-        // Subtle outer-petal breathing response to gusts
+          (0.02 + _wind.gust * (0.045 + breezeLevel * 0.035)) *
+          Math.sin(gardenTime * (1.15 + breezeLevel * 0.45) + f.swayPhase * 1.7);
         const petalBreath =
-          (_wind.gust * 0.032 + f.rippleEnergy * 0.04) *
-          Math.sin(gardenTime * 1.05 + f.swayPhase);
-        for (let p = 0; p < f.rig.petalSlots.length; p++) {
-          const ps = f.rig.petalSlots[p];
-          if (ps.tierNormalized > 0.55) {
-            ps.pivot.rotation.x += petalBreath * ps.tierNormalized;
-          }
-        }
+          (_wind.gust * (0.028 + breezeLevel * 0.022) + f.rippleEnergy * 0.04) *
+          Math.sin(gardenTime * (1.05 + breezeLevel * 0.35) + f.swayPhase);
+        f.rig.setWindFlutter(leafFlutter, petalBreath);
 
         // Hide corresponding instanced LOD slot
         _tmpScale.setScalar(0.0001);
@@ -1191,21 +1294,35 @@ export class CelestialGardenExperience implements ISongExperience {
       this.smallGlowBlossoms.instanceMatrix.needsUpdate = true;
     }
 
-    // 3. Orbiting Floating Flower Islands
+    // 3. Orbiting Floating Flower Islands (with gentle Breeze sway on island roses)
     for (let i = 0; i < this.floatingIslands.length; i++) {
       const isl = this.floatingIslands[i];
       const ang = isl.orbitAngle + gardenTime * isl.orbitSpeed;
-      isl.group.position.set(
-        Math.cos(ang) * isl.orbitRadius,
-        isl.baseY + Math.sin(gardenTime * 0.38 + isl.bobPhase) * 0.45,
-        Math.sin(ang) * isl.orbitRadius
-      );
-      isl.group.rotation.y = -ang + Math.PI * 0.5;
+      const ix = Math.cos(ang) * isl.orbitRadius;
+      const iy = isl.baseY + Math.sin(gardenTime * 0.38 + isl.bobPhase) * 0.45;
+      const iz = Math.sin(ang) * isl.orbitRadius;
+      isl.group.position.set(ix, iy, iz);
+      const islRotY = -ang + Math.PI * 0.5;
+      isl.group.rotation.y = islRotY;
       isl.group.scale.setScalar(Math.max(0.001, transitionAlpha));
+
+      this.wind.sample(ix, iy, iz, _wind);
+      const islCos = Math.cos(islRotY);
+      const islSin = Math.sin(islRotY);
+      const islWorldX = _wind.x * (0.12 + breezeLevel * 0.14);
+      const islWorldZ = _wind.z * (0.12 + breezeLevel * 0.14);
+      const islLocalX = islWorldX * islCos - islWorldZ * islSin;
+      const islLocalZ = islWorldX * islSin + islWorldZ * islCos;
 
       const islandBloom = THREE.MathUtils.smoothstep(experienceElapsed, 1.0 + i * 1.2, 5.5 + i * 1.2);
       for (let r = 0; r < isl.roses.length; r++) {
-        isl.roses[r].setBloomProgress(islandBloom);
+        const roseRig = isl.roses[r];
+        roseRig.setBloomProgress(islandBloom);
+        roseRig.setStemBend(islLocalX, islLocalZ);
+        roseRig.setWindFlutter(
+          (0.02 + _wind.gust * 0.04) * Math.sin(gardenTime * 1.2 + i + r),
+          _wind.gust * 0.025 * Math.cos(gardenTime + r)
+        );
       }
     }
 
@@ -1249,9 +1366,14 @@ export class CelestialGardenExperience implements ISongExperience {
           const glideDepth = Math.cos(flutterAngle * 0.73 + 0.9) * (p.flutterAmp * 0.65);
           const glideVert = Math.sin(flutterAngle * 1.15 + 1.4) * 0.055;
 
+          // During active Breeze, swirl low petals with extra curving buoyancy
+          const lowLift =
+            breezeLevel > 0.1 && p.y < 3.8 && i % 3 === 0
+              ? breezeLevel * 0.24 * (1 - p.y / 3.8)
+              : 0;
           const targetVx = _wind.x + p.driftBiasX + this.wind.perpX * glideSide + this.wind.dirX * glideDepth;
           const targetVz = _wind.z + p.driftBiasZ + this.wind.perpZ * glideSide + this.wind.dirZ * glideDepth;
-          const targetVy = -p.fallSpeed + _wind.y + glideVert;
+          const targetVy = -p.fallSpeed * (1 - breezeLevel * 0.28) + _wind.y + glideVert + lowLift;
 
           // Exponential momentum damping (frame-rate independent at 30/60/120 FPS)
           const velAlpha = 1 - Math.exp(-p.drag * dt);
@@ -1428,6 +1550,60 @@ export class CelestialGardenExperience implements ISongExperience {
         c.trailMesh.geometry.attributes.position.needsUpdate = true;
       }
     }
+
+    // 8. Translucent Additive Flowing Wind Ribbons (active during Breeze mode)
+    const showRibbons = breezeLevel > 0.015 && transitionAlpha > 0.05;
+    for (let i = 0; i < this.windRibbons.length; i++) {
+      const r = this.windRibbons[i];
+      r.mesh.visible = showRibbons;
+      if (!showRibbons) continue;
+
+      const headProgress = ((gardenTime * r.speed + r.phase) % 1 + 1) % 1;
+      const alongHead = THREE.MathUtils.lerp(-24, 24, headProgress);
+      const passEnv = Math.sin(headProgress * Math.PI);
+      r.mat.opacity = Math.min(0.28, breezeLevel * 0.26 * passEnv * transitionAlpha);
+
+      for (let s = 0; s <= RIBBON_SEGMENTS; s++) {
+        const u = s / RIBBON_SEGMENTS;
+        const sAlong = alongHead - u * r.length;
+        const waveSide =
+          Math.sin(sAlong * 0.22 - gardenTime * 1.35 + r.phase * 5.0) * (0.65 + u * 0.75);
+        const sAcross = r.lateral + waveSide;
+
+        const wx = this.wind.dirX * sAlong + this.wind.perpX * sAcross;
+        const wz = this.wind.dirZ * sAlong + this.wind.perpZ * sAcross;
+        const groundY = evaluateIslandSurfaceY(
+          THREE.MathUtils.clamp(wx, -16, 16),
+          THREE.MathUtils.clamp(wz, -16, 16)
+        );
+        const wy = Math.max(
+          groundY + 0.55,
+          r.baseHeight + Math.cos(sAlong * 0.18 - gardenTime * 0.95 + r.phase * 3.0) * 0.52 + u * 0.35
+        );
+
+        const hw = r.width * Math.sin(u * Math.PI) * (0.65 + 0.35 * breezeLevel);
+        const shade = Math.sin(u * Math.PI) * passEnv;
+
+        const vIdxL = (s * 2) * 3;
+        const vIdxR = (s * 2 + 1) * 3;
+        r.positions[vIdxL] = wx - this.wind.perpX * hw;
+        r.positions[vIdxL + 1] = wy + hw * 0.18;
+        r.positions[vIdxL + 2] = wz - this.wind.perpZ * hw;
+
+        r.positions[vIdxR] = wx + this.wind.perpX * hw;
+        r.positions[vIdxR + 1] = wy - hw * 0.18;
+        r.positions[vIdxR + 2] = wz + this.wind.perpZ * hw;
+
+        r.colors[vIdxL] = r.tintR * shade;
+        r.colors[vIdxL + 1] = r.tintG * shade;
+        r.colors[vIdxL + 2] = r.tintB * shade;
+        r.colors[vIdxR] = r.tintR * shade;
+        r.colors[vIdxR + 1] = r.tintG * shade;
+        r.colors[vIdxR + 2] = r.tintB * shade;
+      }
+      r.mesh.geometry.attributes.position.needsUpdate = true;
+      r.mesh.geometry.attributes.color.needsUpdate = true;
+    }
   }
 
   private spawnRoseBurst(rose: GroundRoseEntry, isSpiral: boolean): void {
@@ -1510,8 +1686,8 @@ export class CelestialGardenExperience implements ISongExperience {
   }
 
   public onSecondaryInteract(): boolean {
-    this.wind.triggerGentleGust(0.95);
-    audioEngine.playInteractionChime(0.92);
+    const nextBreeze = this.wind.toggleBreeze();
+    audioEngine.playInteractionChime(nextBreeze ? 1.06 : 0.84);
     return true;
   }
 
@@ -1543,6 +1719,7 @@ export class CelestialGardenExperience implements ISongExperience {
   }
 
   public getContextualPrompt(): ExperiencePromptInfo {
+    const breezeLabel = this.wind.isBreezeActive() ? 'Calm Breeze' : 'Activate Breeze';
     const nearRose =
       this.nearestRoseIdx >= 0 && this.nearestRoseDist < 6.5
         ? this.groundRoses[this.nearestRoseIdx]
@@ -1558,17 +1735,17 @@ export class CelestialGardenExperience implements ISongExperience {
             : 'Scatter Petals',
         keyHint: 'E',
         interactionType: 'tap',
-        secondaryLabel: 'Gentle Breeze',
+        secondaryLabel: breezeLabel,
         secondaryKeyHint: 'F',
         cameraModeLabel: CAMERA_ANGLE_LABELS[this.cameraAngleIndex],
       };
     }
     return {
       objectName: 'Celestial Rose Garden',
-      label: 'Gentle Breeze',
+      label: breezeLabel,
       keyHint: 'E',
       interactionType: 'tap',
-      secondaryLabel: 'Drift Gust',
+      secondaryLabel: breezeLabel,
       secondaryKeyHint: 'F',
       cameraModeLabel: CAMERA_ANGLE_LABELS[this.cameraAngleIndex],
     };
@@ -1703,6 +1880,7 @@ export class CelestialGardenExperience implements ISongExperience {
     this.pollenColArr = null;
     this.pollenData = [];
     this.comets = [];
+    this.windRibbons = [];
     this.petalInstanced = null;
     this.burstPoints = null;
     this.burstPosArr = null;

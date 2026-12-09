@@ -1,0 +1,573 @@
+
+# ASTEROID OF ECHOES — GOOGLE AI STUDIO MASTER GAME-READY REVAMP PROMPT
+
+## Project and source of truth
+
+Project: **Asteroid of Echoes**  
+Repository: `https://github.com/lilbrick142-design/Asteroid-of-echoes`  
+Branch: `main`  
+Starting point: latest commit dated **8 December 2026, approximately 11:00 PM IST**, titled `feat(level1): add articulated player avatar & camera controls`  
+Commit: `5513ca75fedf7d9810de4e6355f3dacadd646f74`
+
+You are the developer implementing this project. Work directly in the connected Google AI Studio codebase and its current files.
+
+This is an existing game undergoing a major quality and game-readiness revamp. **Do not recreate it from scratch, replace it with a simplified demo, or discard working systems.** Preserve the current game identity, progression, mechanics, assets, and architecture wherever they are functional. Refactor and improve them where necessary.
+
+Your goal is to bring the game much closer to a cohesive, polished, stable, visually impressive, fully playable browser game.
+
+Do not stop after producing an audit or recommendations. Inspect, plan, implement, run the available checks, and fix the issues you uncover.
+
+---
+
+## 1. First, inspect the actual latest project
+
+Before editing:
+
+1. Confirm that the connected project contains the commit listed above or a newer commit.
+2. Inspect the current file tree, package scripts, dependencies, entry points, game state, rendering setup, assets, and all imports involved in the affected systems.
+3. Read the relevant files in full where possible. Follow dependencies rather than examining files in isolation.
+4. Identify what is already implemented, what is incomplete, what is broken, and what is only represented by placeholder logic.
+5. Do not rely on earlier summaries or this prompt as a substitute for inspecting the current source.
+6. Do not assume a feature works just because a class, interface, UI control, or function exists.
+7. Do not invent file names, model properties, bone names, material names, asset paths, or runtime behavior. Verify them in the project.
+8. Before changing architecture, explain briefly which existing systems will be preserved and which need refactoring.
+
+The latest commit contains a substantial player/avatar implementation. Treat that as the starting point—not as a finished character system.
+
+### Important existing files to inspect
+
+Inspect these and follow their actual dependencies:
+
+- `src/components/GameCanvas.tsx`
+- `src/App.tsx`
+- `src/types.ts`
+- `src/level1/PlayerAvatar.ts`
+- `src/level1/PlayerAnimationController.ts`
+- `src/level1/AvatarAttachments.ts`
+- `src/level1/AvatarModularGear.ts`
+- `src/level1/GlbMaterialTint.ts`
+- `src/components/AvatarCustomizer.tsx`
+- `src/components/WardrobeCarousel.tsx`
+- `src/services/avatarSettings.ts`
+
+Also inspect the actual Level 1 experience controller, camera implementation, UI/HUD components, song experience files, Level 2 integration, styles, asset directories, and any other files required by the changes.
+
+Do not limit the work to this list if the real implementation depends on additional files.
+
+---
+
+## 2. Overall quality target
+
+The result should feel like a complete, carefully directed 3D browser game—not a collection of separate technical experiments.
+
+Improve the following together:
+
+- Character model rendering and proportions
+- Character rigging, animation, and movement
+- Character materials, lighting, and surface detail
+- Wardrobe and accessory attachment quality
+- Main asteroid environment and surrounding celestial objects
+- Camera movement, framing, and cinematic transitions
+- Song-specific experiences and their visual storytelling
+- Interaction feedback and progression
+- UI consistency, readability, and usability
+- Loading, recovery, and error handling
+- Performance, memory management, and responsive play
+
+Do not make everything brighter, more emissive, or more decorated in an attempt to make it look better. Improve form, material response, lighting, composition, motion, scale, and visual hierarchy.
+
+The game’s visual identity should remain atmospheric, dreamy, celestial, emotionally expressive, and polished. Keep the presentation elegant rather than noisy, childish, or excessively futuristic.
+
+---
+
+## 3. Character model: make the existing GLB look intentional and production-ready
+
+The current player implementation loads:
+
+`/models/astronaut.glb`
+
+The existing code expects a skinned model with semantic material regions and named bones. Validate the real model before relying on those assumptions.
+
+### 3.1 Inspect the actual model
+
+At runtime and, where possible, in a model inspection or preview workflow:
+
+- Confirm the GLB loads successfully.
+- Inspect its scale, orientation, origin, ground contact, silhouette, mesh hierarchy, skeleton, skin weights, materials, textures, and triangle count.
+- Verify that the model’s real material names and bone names match the names expected by the code.
+- Check for missing textures, incorrect texture colour spaces, flipped normals, broken tangents, bad skin weights, unexpected material arrays, and invisible or incorrectly oriented meshes.
+- Verify that the feet, head, hands, torso, and backpack are positioned correctly relative to the character’s actual dimensions.
+- Check the model from front, back, both sides, and three-quarter views.
+- Do not infer that a model defect exists solely from a hard-coded transform. Confirm it in the rendered model.
+
+If the current GLB has structural defects, correct them through the safest practical method. Do not silently replace it with primitive geometry or a completely different character.
+
+### 3.2 Improve visual quality without damaging the source model
+
+Preserve the original model’s recognizable identity and proportions.
+
+Improve its presentation through:
+
+- Correct scale and orientation
+- Proper grounding and contact shadow
+- Coherent lighting and material response
+- Better roughness and metalness values
+- Accurate texture colour-space handling
+- Appropriate normal-map and roughness-map handling
+- Subtle surface detail where the current asset supports it
+- Better visor reflections and transparency
+- Controlled emissive elements
+- Cleaner silhouette and visual separation between components
+
+Do not add excessive geometry or accessories to hide model problems.
+
+Do not apply broad scale changes to skeleton bones without understanding their effect on child bones, skin deformation, and attached equipment.
+
+### 3.3 Validate material-region tinting
+
+The current material tint implementation depends on semantic GLB regions and custom shader uniforms.
+
+Inspect `GlbMaterialTint.ts` and the actual model materials.
+
+Ensure that:
+
+- Original textures remain intact.
+- Tinting does not flatten all surface detail.
+- Colour changes preserve useful luminance and texture information.
+- Skin, hair, suit, trim, gloves, boots, kneepads, and helmet regions are not accidentally mixed.
+- Material clones and shader modifications do not corrupt shared cached assets.
+- Repeated wardrobe changes do not create new materials or GPU resources indefinitely.
+- Material settings are restored correctly when resetting or changing presets.
+
+If a required region is missing, provide a safe fallback and make the missing mapping observable during development. Do not silently tint the wrong region.
+
+---
+
+## 4. Rigging, movement, and animation
+
+The character must feel like a living astronaut moving through a 3D world—not a model sliding over the ground.
+
+Inspect the actual skeleton and the current `PlayerAnimationController.ts`. Build on the existing rig and animation architecture.
+
+### 4.1 Core locomotion
+
+Implement or correct smooth, coherent states for:
+
+- Idle
+- Walking
+- Turning
+- Starting movement
+- Stopping
+- Interacting
+- Reaching
+- Inspecting
+- Celebrating
+- Observing
+
+Use delta-time-based animation. Avoid frame-count-based motion and abrupt state changes.
+
+Walking should include, where supported by the rig:
+
+- Alternating leg movement
+- Foot lift and placement
+- Knee bending
+- Weight transfer
+- Opposing arm swing
+- Subtle torso and pelvis motion
+- Head stabilization
+- Natural stopping and settling
+
+Make movement speed, animation speed, and footstep timing consistent. Prevent obvious foot sliding, skating, sudden snapping, and floating.
+
+### 4.2 Grounding and terrain response
+
+- Keep the character’s feet aligned with the playable terrain.
+- Avoid visible hovering or sinking.
+- Handle slopes and uneven ground consistently.
+- Ensure the character does not walk through terrain, rocks, album objects, or other intended solid objects.
+- Do not let the contact shadow substitute for correct foot placement.
+- Ensure the character remains correctly grounded during turns, gestures, and cinematic transitions.
+
+### 4.3 Animation quality
+
+Use smooth transitions between animation states. Prevent multiple animation systems from writing conflicting transforms to the same bones.
+
+If procedural animation is retained, organize it so that each system has a clear responsibility and does not overwrite another system’s pose.
+
+Inspect whether avatar gestures, locomotion, wardrobe preview animation, and look offsets can conflict. Resolve those conflicts rather than adding more independent bone updates.
+
+---
+
+## 5. Accessories and wardrobe must attach correctly
+
+The current implementation includes modular gear, attachment points, hair clips, material controls, component dimensions, and saved outfits.
+
+These systems must be reliable—not merely extensive.
+
+### 5.1 Attachment correctness
+
+Inspect `AvatarAttachments.ts`, `AvatarModularGear.ts`, and all attachment code in `PlayerAvatar.ts`.
+
+For every accessory:
+
+- Verify the intended attachment point against the actual model.
+- Confirm position, rotation, scale, and orientation in the real rendered character.
+- Confirm the attachment follows the correct bone during walking, turning, reaching, and gestures.
+- Check for clipping, floating, unexpected rotation, and incorrect mirroring.
+- Check left/right naming and orientation carefully.
+- Verify attachments remain correctly placed when the corresponding body component is resized.
+- Confirm accessories are hidden or adapted when incompatible equipment is selected.
+
+Do not assume the current hard-coded hair clip anchors or gear offsets are correct. Validate them visually against the actual model.
+
+### 5.2 Independent component dimensions
+
+Customization must affect only the intended component.
+
+For example:
+
+- Helmet width must not widen the head, torso, or shoulders.
+- Backpack dimensions must not scale the chest or arms.
+- Boot size must not distort the legs.
+- Glove size must not change forearm length.
+- Shoulder armor size must not stretch the upper arms.
+- Hair volume must not scale the entire head.
+- Torso width must not unintentionally alter the backpack or accessories.
+
+Prefer dedicated attachment groups or component-level transforms over scaling skeleton bones when bone scaling would deform unrelated geometry.
+
+If the model’s structure makes a requested dimension unsafe, use a constrained adjustment and explain the limitation in the final report. Do not present a misleading control that visibly changes unrelated parts.
+
+### 5.3 Wardrobe behavior
+
+Inspect the current customizer, carousel, and avatar settings store.
+
+Make sure:
+
+- Every control visibly changes the intended component.
+- Resetting a component resets only that component.
+- Resetting the full character works predictably.
+- Presets apply complete, valid configurations.
+- Randomization never creates incompatible or visibly broken combinations.
+- Saved outfits survive reloads.
+- Old saved configurations are safely migrated or sanitized.
+- Colour and material changes update the actual model.
+- UI state and rendered character state remain synchronized.
+- The wardrobe preview uses the same model and appearance rules as gameplay.
+- Closing the wardrobe restores the game correctly.
+
+Do not add more wardrobe options until the existing options work consistently.
+
+---
+
+## 6. Rendering and visual polish
+
+Inspect the current renderer, scene setup, lighting, materials, shaders, camera, post-processing, and performance constraints.
+
+### 6.1 Renderer configuration
+
+Use the project’s existing rendering stack unless a concrete limitation justifies changing it.
+
+Validate:
+
+- Correct output colour space
+- Correct tone mapping
+- Appropriate exposure
+- Pixel ratio limits
+- Shadow configuration
+- Antialiasing strategy
+- Transparent material sorting
+- Depth-writing behavior
+- Shader compatibility
+- WebGL capability handling
+
+Avoid stacking multiple post-processing effects that produce washed-out highlights, excessive bloom, or loss of detail.
+
+Provide quality settings that scale appropriately across capable desktop hardware and lower-powered devices.
+
+### 6.2 Lighting and materials
+
+Improve lighting to reveal model form and surface detail.
+
+Use a coherent balance of:
+
+- Main key light
+- Soft fill light
+- Rim lighting
+- Environmental illumination
+- Carefully controlled emissive materials
+
+The astronaut should remain readable against dark space and bright celestial effects.
+
+Avoid blown-out white surfaces, black areas with no detail, excessive cyan/purple glow, and reflective materials that look like plastic or chrome when they should look like fabric or painted equipment.
+
+Use material values appropriate to the actual surfaces. Do not apply one roughness/metalness treatment to every part of the character.
+
+### 6.3 Shadows and grounding
+
+- Improve contact shadows under the character and relevant objects.
+- Avoid harsh, oversized, or detached shadows.
+- Ensure shadows do not flicker or disappear unexpectedly.
+- Use shadow quality appropriate to the active performance setting.
+- Check shadow behavior during camera movement and cinematic sequences.
+
+### 6.4 Camera and composition
+
+Inspect the existing camera and controls before changing them.
+
+Improve:
+
+- Smooth third-person follow
+- Camera collision handling
+- Sensible zoom limits
+- Comfortable vertical look
+- Mouse and touch control behavior
+- Cinematic framing
+- Camera recovery after an experience ends
+- Clear visibility of the player and important effects
+
+Cinematic camera choreography must not permanently trap the player or break normal control.
+
+The player must be able to regain ordinary camera control. Preserve the Level 2 first-person camera model; do not apply Level 1 camera behavior to Level 2.
+
+---
+
+## 7. Main world and 3D environment
+
+Inspect the existing world-building code and assets before adding new geometry.
+
+Improve the main asteroid and its surroundings through:
+
+- Better terrain silhouette and scale
+- Natural geological variation
+- More convincing craters, rocks, and surface transitions
+- Better integration of crystals and vegetation
+- Improved material detail
+- Better lighting and shadow interaction
+- More convincing scale relationships between the player, terrain, albums, and celestial bodies
+- Reduced visual repetition
+- Improved depth and environmental composition
+
+Improve the readability of album collectibles and interaction targets without making them look detached from the world.
+
+Use instancing, shared geometry, and shared materials where appropriate. Avoid creating thousands of independent meshes when a more efficient representation is possible.
+
+Do not add decorative objects that obstruct movement, camera framing, or the player’s route.
+
+---
+
+## 8. All seven Level 1 song experiences must remain distinct and functional
+
+Inspect the actual experience controller, each experience implementation, their update loops, interaction handlers, camera overrides, and cleanup.
+
+Do not improve only one song experience. Audit and improve all seven:
+
+1. **My Love Mine All Mine — Mitski**
+2. **Lady — Avenoir**
+3. **Heather — Conan Gray**
+4. **Best Part — Daniel Caesar**
+5. **Midnight Sun — Zara Larsson**
+6. **Come Over and Love Me**
+7. **Beige — Yoke Lore**
+
+Preserve each experience’s established concept and working mechanics. Improve its rendering, animation, interaction, camera framing, and presentation based on the actual implementation.
+
+For every experience:
+
+- Confirm it can be entered and exited.
+- Confirm its animations update correctly.
+- Confirm the camera frames the important action.
+- Confirm the player can still interact appropriately.
+- Confirm song-specific state does not leak into the main world or another experience.
+- Confirm all created objects, materials, listeners, timers, and resources are cleaned up.
+- Confirm the experience can be revisited without duplicated objects or broken state.
+- Confirm the experience does not freeze, crash, or leave the game in a partially scripted state.
+
+### Song-specific quality direction
+
+**My Love Mine All Mine:** Improve flower and rose geometry, growth and bloom animation, petals, stems, leaves, pollen, comets, and the emotional pacing of the garden. Make the flowers feel alive rather than mechanically opening.
+
+**Lady:** Improve the two celestial bodies’ orbital motion, visual detail, lighting, gravitational effects, and cinematic merger. Make the event feel physically motivated and visually legible.
+
+**Heather:** Improve the star’s gradual instability, collapse, shockwave, and remnants. Build anticipation before the dramatic event rather than jumping directly to an explosion.
+
+**Best Part:** Improve the stellar nursery, dust and gas motion, star formation, ignition, and the presentation of the personal message. Ensure the message is readable and framed intentionally.
+
+**Midnight Sun:** Improve the sun’s rise/set sequence, lighting transition, environmental response, and camera composition. Avoid sudden exposure jumps.
+
+**Come Over and Love Me:** Inspect the current photo-frame and memory presentation. Ensure user-provided photos load safely, remain legible, and are framed attractively without breaking the scene.
+
+**Beige:** Inspect the current duet/dance implementation and improve the figures’ proportions, movement, timing, visual integration, and camera framing. The dancing should feel intentional and expressive, not like two objects rotating or sliding.
+
+Do not invent new song mechanics that conflict with the existing progression. Improve the established experiences first.
+
+---
+
+## 9. Level 2 must remain intact
+
+Level 2 is a separate first-person greenhouse experience. Preserve its distinct perspective, controls, setting, progression, and gameplay.
+
+Do not casually refactor Level 2 while improving the Level 1 avatar.
+
+If shared systems must change:
+
+- Verify Level 2 still uses its intended first-person controls.
+- Verify the greenhouse, garden, doors, pathways, planting, watering, flowers, letter, and transitions remain functional.
+- Ensure Level 1 avatar controls, wardrobe, and camera settings do not leak into Level 2.
+- Preserve the current Level 2 visual direction and scene architecture.
+
+Only modify Level 2 when a shared-system change requires it or when a concrete game-breaking issue is discovered. Document any such change.
+
+---
+
+## 10. Interaction and game-readiness
+
+Audit the complete player journey from loading the game through normal play, album collection, song experiences, and progression.
+
+Ensure:
+
+- The game has a clear loading state.
+- Failed asset loading produces a recoverable error or fallback.
+- Controls are understandable and responsive.
+- Interaction prompts correspond to real actions.
+- Interactions cannot trigger repeatedly when they should be one-shot.
+- UI overlays properly suspend or resume gameplay.
+- The player cannot accidentally move while using menus or wardrobe controls.
+- Album collection state is consistent.
+- Experience completion and exit restore normal movement and camera control.
+- The game can be restarted or recovered without refreshing the page.
+- Browser focus changes do not leave keys stuck or movement running.
+- Keyboard, mouse, and touch input do not conflict.
+
+Do not show controls or buttons that are decorative, inert, or disconnected from game logic.
+
+---
+
+## 11. Performance, memory, and stability
+
+This is a browser game. Visual quality must not come at the cost of instability.
+
+Inspect the animation loop, resource ownership, model caching, experience cleanup, and renderer lifecycle.
+
+### Required checks
+
+- Avoid unnecessary React rerenders during continuous movement.
+- Avoid allocating new vectors, materials, geometries, or arrays every frame where avoidable.
+- Reuse geometry and materials when safe.
+- Use instancing for repeated objects where appropriate.
+- Avoid duplicate GLB loading.
+- Ensure shared cached assets are not disposed by individual avatar instances.
+- Ensure per-instance resources are disposed correctly.
+- Dispose experience-specific resources when leaving an experience.
+- Remove event listeners and subscriptions during cleanup.
+- Prevent animation loops from continuing after unmount.
+- Prevent duplicate timers, animation frames, or listeners after restarting.
+- Handle resize and device-pixel-ratio changes.
+- Handle WebGL context loss where practical.
+- Avoid unbounded particle growth.
+- Keep model and texture sizes reasonable for browser delivery.
+
+Do not claim a performance improvement without measuring or identifying the concrete change that supports it.
+
+---
+
+## 12. Responsive and accessible play
+
+Test and improve the experience for:
+
+- Desktop keyboard and mouse
+- Laptop trackpads
+- Touchscreen devices
+- Small screens
+- Landscape mobile play
+- Different viewport sizes and aspect ratios
+
+Ensure UI controls do not cover essential gameplay or interaction targets.
+
+Provide readable text, clear interaction feedback, and usable control hints.
+
+Do not assume pointer lock or hover is available on every device.
+
+---
+
+## 13. Implementation order
+
+Work in controlled phases. Complete and verify each phase before moving to the next.
+
+### Phase A — Baseline and defect map
+- Confirm the current commit and project state.
+- Inspect relevant source and assets.
+- Identify confirmed defects separately from suspected risks.
+- Record the current behavior of the avatar, camera, wardrobe, experiences, and Level 2 integration.
+
+### Phase B — Model and rendering foundation
+- Validate the actual GLB.
+- Fix model loading, scale, orientation, material mapping, and rendering issues.
+- Improve lighting, shadows, and camera framing.
+- Ensure the model remains recognizable and stable.
+
+### Phase C — Rig, movement, and animation
+- Validate the skeleton.
+- Fix locomotion and grounding.
+- Resolve animation conflicts.
+- Improve transitions and interaction gestures.
+
+### Phase D — Accessories and wardrobe
+- Validate attachment points.
+- Fix clipping and placement.
+- Make dimensions genuinely independent.
+- Verify presets, randomization, resets, persistence, and preview behavior.
+
+### Phase E — World and song experiences
+- Improve the main world.
+- Audit and improve all seven experiences.
+- Verify entry, exit, cleanup, camera restoration, and progression.
+
+### Phase F — Game-wide integration and polish
+- Verify the complete player journey.
+- Check UI and input behavior.
+- Confirm Level 2 remains intact.
+- Fix loading and recovery issues.
+
+### Phase G — Verification
+- Run the available type checks, linting, build, and tests.
+- Launch the game in the available preview/browser.
+- Inspect the actual rendered character and game scenes.
+- Test the controls and interactions rather than relying only on static code inspection.
+- Fix the issues discovered during verification.
+
+If a test or visual inspection cannot be performed in the available environment, state that clearly. Do not claim it passed.
+
+---
+
+## 14. Non-negotiable preservation rules
+
+- Do not recreate the game from scratch.
+- Do not replace the existing astronaut GLB with a primitive character.
+- Do not remove existing game mechanics to make implementation easier.
+- Do not replace real systems with mock behavior.
+- Do not break album collection or progression.
+- Do not merge Level 1 and Level 2 camera/control systems.
+- Do not make unrelated visual changes that weaken the game’s established identity.
+- Do not introduce unnecessary dependencies.
+- Do not hide errors with silent fallbacks that make broken features appear functional.
+- Do not leave TODOs or placeholder code for features described as completed.
+- Do not claim the game is fully game-ready unless the relevant implementation and verification have actually been completed.
+
+If a requested improvement requires a model asset change that cannot be made safely in code, explain the precise asset limitation and implement the best safe improvement possible without destroying the current model.
+
+---
+
+## 15. Final deliverable and report
+
+After implementation, provide a concise but specific report containing:
+
+1. The files changed and why.
+2. The confirmed defects fixed.
+3. The improvements made to model rendering, rigging, animation, wardrobe, world, and song experiences.
+4. Any changes affecting Level 2 and why they were necessary.
+5. Tests, build checks, and runtime checks actually performed, with their results.
+6. Any remaining defects or limitations.
+7. Any visual or asset issue that still requires a human decision or external model-editing tool.
+
+The objective is not simply to add more code or more effects. The objective is to make the existing Asteroid of Echoes feel cohesive, visually convincing, stable, responsive, and genuinely ready to play.

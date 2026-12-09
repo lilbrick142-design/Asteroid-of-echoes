@@ -1,0 +1,780 @@
+
+# ASTEROID OF ECHOES — MAJOR PLAYER AVATAR REPLACEMENT, WARDROBE REINTEGRATION, ANIMATION OVERHAUL & SONG EXPERIENCE FIXES
+
+You are working on my existing project, **Asteroid of Echoes**.
+
+I am providing a Google Drive link containing a newly generated astronaut character model. This model was generated separately in Tripo and is intended to replace the existing player character.
+
+Your task is to carefully inspect the existing codebase, understand how the current avatar, wardrobe, animations, accessories, and song-specific experiences work, and then integrate the new character properly.
+
+This is a substantial character-system upgrade, not a simple model replacement.
+
+**IMPORTANT: Do not rebuild the game from scratch. Do not replace working systems with simplified alternatives. Work within the existing architecture, preserve functionality, and make changes only where necessary.**
+
+---
+
+# PART 1 — NEW CHARACTER MODEL INTEGRATION
+
+## 1.1 Use the new Google Drive model as the authoritative character
+
+I will provide the Google Drive link to the new astronaut model.
+
+Use that model as the new base character throughout Level 1.
+
+The previous character model must no longer be used as the active player avatar once the replacement is successfully integrated.
+
+Before making changes:
+
+1. Access and inspect the new model.
+2. Identify its file format, geometry, mesh hierarchy, materials, skeleton, bone names, bind pose, and available animations.
+3. Determine whether the model already contains a usable skeleton and skin weights.
+4. Inspect its proportions and identify the correct head, neck, torso, pelvis, arms, hands, legs, and feet.
+5. Identify all mesh sections and their material assignments.
+6. Check whether the model has a helmet or whether helmets must remain separate modular accessories.
+7. Identify whether the model's existing rig is suitable for the animations required by the game.
+
+Do not assume that the new model's skeleton uses the same bone names or hierarchy as the old model.
+
+Do not simply connect the old animation controller to the new skeleton without verifying every bone mapping.
+
+## 1.2 Establish a reliable character hierarchy
+
+The new astronaut must have a clean, consistent hierarchy.
+
+Inspect and establish correct relationships between:
+
+- Root
+- Hips / pelvis
+- Spine
+- Chest
+- Neck
+- Head
+- Left and right shoulders
+- Left and right upper arms
+- Left and right forearms
+- Left and right hands
+- Left and right upper legs
+- Left and right lower legs
+- Left and right feet
+- Any additional finger, facial, or accessory bones available
+
+The skeleton must support natural movement without deforming unrelated body regions.
+
+If the supplied model has a poor rig, repair or replace the rigging appropriately rather than assuming it is usable.
+
+If retargeting is necessary, implement a proper retargeting process with correct bone mapping, rest-pose alignment, and transform handling.
+
+Do not introduce arbitrary bone offsets just to make one pose look acceptable.
+
+## 1.3 Validate skin weights and deformation
+
+This is extremely important.
+
+The previous avatar had severe deformation problems:
+
+- Meshes stretched when performing poses.
+- The pelvis and hips appeared to move together with the hand.
+- The character's body distorted when waving or saying hello.
+- Running animations caused unnatural stretching.
+- Some body sections appeared attached to the wrong joints.
+
+Investigate whether these problems came from:
+
+- Incorrect skin weights.
+- Incorrect bone indices.
+- Incorrect skeleton hierarchy.
+- Incorrect bind matrices.
+- Incorrect bone mapping.
+- Incorrect animation retargeting.
+- Incorrect transform application.
+- Multiple animation systems modifying the same bones.
+- Incorrect root-motion or pelvis handling.
+
+The new model must not inherit these problems.
+
+Pay particular attention to the pelvis, hips, spine, shoulders, elbows, wrists, and hands.
+
+The hand must move independently of the pelvis. Moving an arm must not drag the hip or deform the lower body.
+
+The pelvis must remain anatomically stable during gestures unless the animation deliberately includes a natural body movement.
+
+If the model requires weight painting or external rig correction, identify that limitation and explain the necessary asset-side correction instead of pretending code can fix malformed weights.
+
+---
+
+# PART 2 — REBUILD THE WARDROBE SYSTEM AROUND THE NEW MODEL
+
+The new character must work with the existing wardrobe and customization features.
+
+Do not remove existing wardrobe options simply because they were designed around the previous model.
+
+Audit the complete wardrobe and accessory system before changing it.
+
+Inspect the existing:
+
+- AvatarCustomizer
+- WardrobeCarousel
+- AvatarAttachments
+- AvatarModularGear
+- PlayerAvatar
+- PlayerAnimationController
+- GlbMaterialTint
+- Avatar settings and persistence
+- All relevant asset-loading and attachment utilities
+
+Use the actual current repository structure and identify the corresponding files before implementation.
+
+## 2.1 Refit all accessories
+
+Every existing accessory must be checked against the new astronaut's body proportions.
+
+This includes:
+
+- Helmets
+- Visors
+- Helmet lights
+- Head accessories
+- Hair configurations
+- Backpacks
+- Shoulder accessories
+- Chest accessories
+- Arm accessories
+- Gloves
+- Wrist accessories
+- Leg accessories
+- Boots
+- Any additional wardrobe items already available
+
+Do not assume the previous attachment coordinates will fit.
+
+Recalculate attachment positions, rotations, and scales using the new skeleton and proportions.
+
+Accessories must follow their correct bones.
+
+For example:
+
+- A helmet must follow the head, not the torso.
+- A backpack must follow the chest or appropriate upper-body attachment point.
+- Shoulder accessories must follow the relevant shoulder.
+- Wrist accessories must follow the forearm or wrist.
+- Boots must remain aligned with the feet.
+- Arm accessories must follow the correct arm without floating or penetrating the body.
+
+All accessories must remain attached correctly during walking, running, waving, turning, and other animations.
+
+## 2.2 Helmet integration
+
+The new model is intended to solve the previous head and helmet problems.
+
+Keep helmets as modular gear wherever possible.
+
+Each helmet must:
+
+- Fit the new head proportionately.
+- Align correctly with the head.
+- Follow head rotation.
+- Avoid clipping into the face.
+- Avoid floating above the head.
+- Avoid hair protruding through the shell.
+- Maintain working visor transparency and tint.
+- Maintain independently configurable shell colours.
+- Preserve any working visor-light effects.
+
+Do not reuse old helmet offsets blindly.
+
+Check every helmet variant separately.
+
+## 2.3 Hair and head configurations
+
+The character must look complete both with and without a helmet.
+
+When no helmet is equipped:
+
+- The head must look complete.
+- Hair or scalp must be correctly positioned.
+- Ears must be present and proportionate.
+- Neck geometry must connect naturally to the suit.
+
+When a helmet is equipped:
+
+- Hair must not protrude through the helmet.
+- Hair visibility must follow the selected configuration.
+- The face must remain visible through transparent visors where intended.
+- The helmet must not distort the head.
+
+Do not scale the head, ears, or hair unnaturally to force a helmet fit.
+
+## 2.4 Fix the suit recolouring system
+
+The previous model had another serious problem.
+
+Changing the suit colour did not recolour the entire suit. White patches and sections of the original material remained visible.
+
+This must be fixed comprehensively.
+
+Audit every material and mesh belonging to the new suit.
+
+Create a reliable material classification system that identifies all suit components, including:
+
+- Main suit fabric
+- Secondary fabric
+- Chest sections
+- Shoulder sections
+- Arm sections
+- Leg sections
+- Boots
+- Gloves
+- Kneepads
+- Trim
+- Decorative panels
+- Any other recolourable suit regions
+
+When the user changes the suit's colour, all intended suit regions must update consistently.
+
+Do not recolour unrelated elements such as visor glass, transparent materials, metallic helmet components, lights, or decorative accents unless the selected customization option explicitly includes them.
+
+Important requirements:
+
+1. Inspect every mesh and material slot.
+2. Identify materials that share a material instance.
+3. Identify meshes using different material names but belonging to the same recolourable suit region.
+4. Ensure all relevant material instances receive the selected colour.
+5. Preserve texture detail, roughness, metallic properties, normal maps, and other visual characteristics.
+6. Avoid replacing detailed materials with flat, featureless colours.
+7. Ensure there are no remaining white patches caused by missed material assignments.
+8. Ensure colour changes work across every wardrobe and helmet configuration.
+9. Ensure saved colour selections persist correctly.
+
+Test multiple colours, not just one.
+
+The final result should look like a genuinely recoloured spacesuit rather than a collection of differently coloured mesh sections.
+
+---
+
+# PART 3 — MAJOR WALKING AND RUNNING ANIMATION OVERHAUL
+
+I want the astronaut to move much more naturally.
+
+The existing animations are not convincing enough, and the previous character had serious mesh deformation during movement.
+
+This is an opportunity to improve the animation system around the new rig.
+
+## 3.1 Walking animation
+
+Create a more realistic astronaut walking animation.
+
+The character should have:
+
+- Natural alternating leg movement.
+- Proper foot placement.
+- Natural knee bending.
+- Correct hip movement.
+- Subtle torso movement.
+- Small and controlled arm swings.
+- Natural shoulder and elbow articulation.
+- Subtle head movement.
+- Appropriate foot-ground contact.
+
+The arms should swing naturally in opposition to the legs.
+
+The torso should remain reasonably stable.
+
+Avoid excessive bouncing, robotic limb movement, sliding feet, or exaggerated hip rotations.
+
+The walking animation must match the actual movement speed of the player.
+
+Do not make the character walk in place while the game movement speed suggests otherwise.
+
+## 3.2 Running animation
+
+Create a separate, improved running animation.
+
+Running should feel noticeably different from walking.
+
+Include:
+
+- Faster alternating leg movement.
+- Greater knee lift.
+- More pronounced but controlled arm swing.
+- Natural elbow bending.
+- Appropriate forward body inclination.
+- Stable torso and pelvis.
+- Correct foot contact and lift-off.
+- Natural acceleration and deceleration transitions.
+
+The running animation must remain proportionate to the astronaut's suit and equipment.
+
+A backpack or other accessories must not move independently or detach during running.
+
+## 3.3 Smooth animation transitions
+
+Walking, running, idle, and gestures must transition smoothly.
+
+Avoid abrupt pose snapping.
+
+Use appropriate blending or crossfading.
+
+Transitions should respond naturally when:
+
+- The player starts moving.
+- The player stops.
+- The player changes direction.
+- The player switches from walking to running.
+- The player performs an interaction.
+- The player returns to idle.
+
+Animation speed should be adjusted to the actual player movement speed.
+
+## 3.4 Wave / greeting animation
+
+The previous greeting animation had a serious deformation bug.
+
+The character raised its hand, but the hip and pelvis moved as though they were attached to the hand.
+
+Completely investigate and correct this.
+
+The greeting should include:
+
+1. A natural arm raise.
+2. Proper shoulder articulation.
+3. Correct elbow bending.
+4. A relaxed wrist.
+5. A natural hand wave.
+6. Minimal, believable upper-body movement.
+7. A stable pelvis and lower body.
+
+The pelvis must not follow the hand.
+
+The legs must remain stable.
+
+Do not solve this by disabling the entire body animation or freezing all movement. Fix the underlying rig or animation mapping.
+
+## 3.5 Preserve movement and interaction controls
+
+Keep the existing movement system and gameplay controls functional.
+
+Do not break:
+
+- WASD movement.
+- Camera-relative movement.
+- Camera controls.
+- Existing interaction controls.
+- Click-to-walk.
+- Mobile controls.
+- Existing animation triggers.
+- Avatar customization.
+
+Ensure the new animation system works with the current player controller.
+
+---
+
+# PART 4 — PLAYER AVATAR PERFORMANCE AND VISUAL QUALITY
+
+The replacement must not make the game unnecessarily heavy.
+
+Inspect the model's polygon count, materials, textures, skeleton, and animation complexity.
+
+Optimise where necessary while preserving the character's visual quality.
+
+Requirements:
+
+- Avoid excessive draw calls.
+- Avoid unnecessary duplicate materials.
+- Reuse materials where appropriate.
+- Avoid repeatedly loading the same model.
+- Avoid creating new animation mixers every frame.
+- Dispose of replaced assets correctly.
+- Avoid unnecessary React state updates inside the animation loop.
+- Maintain smooth gameplay performance.
+
+If the HD model is too expensive for real-time gameplay, create an optimised version through an appropriate workflow.
+
+Do not sacrifice essential visual detail simply to reduce polygon count.
+
+The final character must look polished in the actual game camera, not only in a close-up preview.
+
+---
+
+# PART 5 — FIX THE BREEZE EXPERIENCE IN MY LOVE MINE ALL MINE
+
+There is a specific issue in the **My Love Mine All Mine** song experience.
+
+The current Breeze feature does not work as intended.
+
+When I click the Breeze button, the character simply performs a pose. That is all.
+
+This is not the intended experience.
+
+I want an actual environmental breeze effect.
+
+## 5.1 Desired experience
+
+When the Breeze feature is activated, create a soft, flowing breeze that moves through the environment and gently carries the flowers and petals.
+
+The effect should feel romantic, peaceful, dreamy, and natural.
+
+It should not look like a strong storm or an artificial particle explosion.
+
+The breeze should be visibly wavy and flow through the scene.
+
+## 5.2 Breeze movement
+
+Implement a smooth, wave-like environmental effect.
+
+The breeze should:
+
+- Move gently through the environment.
+- Have visible directional flow.
+- Create soft, flowing wave-like motion.
+- Affect flowers and petals.
+- Gently sway flower stems.
+- Make flower heads and petals respond naturally.
+- Carry loose petals through the air.
+- Create subtle movement in nearby foliage.
+- Have a gradual beginning and ending.
+
+The motion should not be uniform or mechanical.
+
+Different flowers should respond with slight variations in timing and intensity.
+
+## 5.3 Flower interaction
+
+This is the most important visual element.
+
+When the breeze passes:
+
+- Flowers should bend gently in the breeze direction.
+- Stems should sway rather than simply rotate rigidly.
+- Flower heads should follow the stem movement.
+- Loose petals should detach or move through the air where appropriate.
+- Petals should travel along curved, flowing paths.
+- Some petals should rise slightly, drift sideways, and gradually descend.
+- Different petals should have different trajectories and speeds.
+
+The flowers should feel as though they are responding to an actual moving breeze.
+
+Avoid simply rotating all flowers together.
+
+## 5.4 Visual representation of the breeze
+
+Create subtle visual cues that make the breeze understandable.
+
+Possible techniques include:
+
+- Soft translucent flowing ribbons.
+- Fine drifting particles.
+- Curved motion trails.
+- Gentle environmental distortion.
+- Directional petal movement.
+- Subtle lighting changes as the breeze passes.
+
+Use these carefully.
+
+The breeze should be visible enough to communicate movement without overwhelming the scene.
+
+Avoid large opaque ribbons, excessive particle counts, or distracting wind effects.
+
+## 5.5 Character interaction
+
+The character may respond naturally to the breeze with a subtle secondary animation.
+
+However, the character pose must not be the main Breeze feature.
+
+The actual environmental effect is the priority.
+
+The character's movement should be independent of the environmental breeze system.
+
+Do not make the Breeze button trigger only an animation.
+
+## 5.6 Activation and deactivation
+
+The Breeze button should:
+
+- Activate the environmental breeze.
+- Trigger a gradual wind-intensity transition.
+- Start flower and petal responses.
+- Continue the effect while active.
+- Allow the player to deactivate it.
+- Return flowers and environmental elements smoothly to their resting states.
+
+The effect must work repeatedly without accumulating animation offsets or leaving objects permanently displaced.
+
+Ensure that the effect does not interfere with the other My Love Mine All Mine visual elements, including roses, wishing comets, lighting, and existing song interactions.
+
+---
+
+# PART 6 — FIX THE SUN POSITION IN THE MIDNIGHT SUN EXPERIENCE
+
+There is a problem in the sunset sequence of the **Midnight Sun** song experience.
+
+The sun currently travels through the Earth and Saturn.
+
+This looks physically incorrect and breaks the visual composition.
+
+The sun must be repositioned in 3D space and its animation path must be redesigned.
+
+## 6.1 Inspect the current scene
+
+Find the exact code responsible for:
+
+- Sun creation.
+- Sun position.
+- Sun rotation.
+- Sunset animation.
+- Earth positioning.
+- Saturn positioning.
+- Planetary orbit or animation.
+- Camera orientation.
+- Lighting associated with the sun.
+
+Do not just move the sun randomly until it looks acceptable.
+
+Understand the existing coordinate system and the actual world-space positions of the planets.
+
+## 6.2 Redesign the sun's trajectory
+
+The sun must move along a carefully planned 3D path.
+
+Requirements:
+
+- It must never pass through Earth.
+- It must never pass through Saturn.
+- It must not intersect other major celestial bodies.
+- It must remain visually separated from the planets.
+- It must maintain an attractive position relative to the camera.
+- Its trajectory must look smooth and intentional.
+
+Use a path that creates the impression of a beautiful sunset without physically intersecting the planets.
+
+Check the complete animation path, not just its starting and ending positions.
+
+If necessary, adjust the sun's orbital plane, radius, height, or trajectory.
+
+Do not alter the planets' positions unnecessarily if the problem can be solved by adjusting the sun.
+
+## 6.3 Preserve the sunset atmosphere
+
+The sunset should remain visually beautiful.
+
+Preserve and improve:
+
+- Warm sunlight.
+- Atmospheric glow.
+- Soft golden and orange lighting.
+- Natural transitions between daylight and sunset.
+- The visual relationship between the sun and the surrounding planets.
+- Existing song-specific animation timing.
+
+The sun should not suddenly disappear, jump between positions, or change direction unnaturally.
+
+The scene should feel cinematic and peaceful.
+
+## 6.4 Check the full 3D trajectory
+
+Validate the entire animated path from multiple camera angles.
+
+Ensure that the sun does not intersect Earth, Saturn, or other objects at any point in the animation.
+
+Check the scene at different animation times and confirm that the sun remains correctly positioned.
+
+---
+
+# PART 7 — FILE-BY-FILE CODEBASE AUDIT
+
+Before implementing anything, inspect the latest version of the repository.
+
+Do not rely on old summaries, previous commits, or assumed file structures.
+
+Identify the latest code and inspect the actual current files.
+
+At minimum, trace the following areas and their current equivalents:
+
+### Avatar and character
+- PlayerAvatar.ts
+- PlayerAnimationController.ts
+- AvatarAttachments.ts
+- AvatarModularGear.ts
+- GlbMaterialTint.ts
+- AvatarCustomizer.tsx
+- WardrobeCarousel.tsx
+- avatarSettings.ts
+
+### Gameplay and rendering
+- GameCanvas.tsx
+- App.tsx
+- PlayerControls.ts
+- Model loading utilities
+- Animation and rendering systems
+- Level 1 camera and movement systems
+
+### Song-specific experiences
+- The implementation responsible for My Love Mine All Mine.
+- The flower and rose systems.
+- The petal and particle systems.
+- The Breeze button and its event handlers.
+- The implementation responsible for Midnight Sun.
+- The sun animation and planetary positioning systems.
+- Any shared environment and lighting managers.
+
+These are starting points, not an exhaustive file list.
+
+Follow the actual imports, references, event handlers, and runtime execution paths to discover all dependent files.
+
+Do not assume a feature is implemented in the file where its UI button appears.
+
+---
+
+# PART 8 — IMPLEMENTATION RULES
+
+These requirements are mandatory.
+
+1. The new Tripo character must become the authoritative Level 1 player model.
+2. Do not retain old skeleton assumptions without verification.
+3. Do not use arbitrary transform offsets to hide rigging problems.
+4. Do not replace the avatar with primitive geometry.
+5. Do not remove existing wardrobe options.
+6. Do not remove existing song experiences.
+7. Do not simplify the flower systems or replace them with static images.
+8. Do not make the Breeze feature a character-only animation.
+9. Do not fix the sun by hiding Earth or Saturn.
+10. Do not break Level 2.
+
+Level 2 uses a separate first-person experience with its own controls, environment, and character presentation.
+
+The new Level 1 avatar and animation changes must not break Level 2's first-person hands, movement, greenhouse, or interactions.
+
+If a shared system must change, inspect its Level 2 dependencies and preserve compatibility.
+
+Do not modify unrelated systems unnecessarily.
+
+---
+
+# PART 9 — TESTING AND VERIFICATION
+
+Do not consider the work complete just because the project compiles.
+
+Perform actual runtime verification wherever possible.
+
+## 9.1 New avatar tests
+
+Check:
+
+- Character loading.
+- Correct model orientation.
+- Correct scale.
+- Correct ground alignment.
+- Correct skeleton.
+- Correct skin deformation.
+- Correct material assignments.
+- Correct wardrobe attachment positions.
+
+## 9.2 Animation tests
+
+Test:
+
+- Idle.
+- Walking.
+- Running.
+- Starting and stopping movement.
+- Changing direction.
+- Waving.
+- Greeting.
+- Interaction poses.
+- Animation transitions.
+
+Pay particular attention to the hips, pelvis, shoulders, arms, hands, and legs.
+
+No mesh stretching, detached body sections, unnatural joint movement, or hip-to-hand coupling should remain.
+
+## 9.3 Wardrobe tests
+
+Test:
+
+- Every helmet.
+- Every available accessory.
+- Different hair configurations.
+- Different suit colours.
+- Multiple combinations of accessories.
+- Accessories during walking and running.
+- Accessories during greeting animations.
+
+Check for white material patches, clipping, floating accessories, and incorrect attachment positions.
+
+## 9.4 Breeze tests
+
+Test the Breeze button multiple times.
+
+Verify that:
+
+- The breeze actually moves through the environment.
+- Flowers sway.
+- Petals are carried by the breeze.
+- The effect can be activated and deactivated.
+- The scene returns to its original state.
+- No objects accumulate unwanted transforms.
+- The effect does not break other song elements.
+
+## 9.5 Midnight Sun tests
+
+Test the entire sunset animation.
+
+Verify that the sun:
+
+- Never passes through Earth.
+- Never passes through Saturn.
+- Does not intersect other celestial bodies.
+- Follows a smooth 3D path.
+- Maintains the intended visual composition.
+
+---
+
+# PART 10 — FINAL EXPECTED RESULT
+
+I want the final result to feel like a professionally developed game rather than a prototype with a replacement model.
+
+The new astronaut should:
+
+- Look polished and proportionate.
+- Have a properly functioning rig.
+- Support all existing wardrobe options.
+- Support helmet and accessory customization.
+- Recolour the entire intended suit correctly.
+- Walk and run naturally.
+- Wave without mesh deformation.
+- Transition between animations smoothly.
+- Maintain correct accessory positioning during movement.
+
+The My Love Mine All Mine experience should have a genuinely interactive, soft, wavy breeze that moves the flowers and carries petals through the environment.
+
+The Midnight Sun experience should have a beautiful sunset trajectory in which the sun never intersects Earth, Saturn, or other celestial bodies.
+
+**Most importantly: preserve all existing working game features and the visual identity of Asteroid of Echoes.**
+
+---
+
+# PART 11 — FINAL REPORT
+
+After completing the implementation, provide a detailed report containing:
+
+1. The files inspected.
+2. The files modified.
+3. How the new character model was integrated.
+4. How the skeleton and animation mapping were validated.
+5. How skin-weight and deformation problems were addressed.
+6. How the wardrobe and accessories were adapted.
+7. How the suit recolouring system was corrected.
+8. How walking and running animations were improved.
+9. How the Breeze environmental effect was implemented.
+10. How the Midnight Sun trajectory was corrected.
+11. What runtime tests were performed.
+12. Any remaining issues that require external asset editing or manual intervention.
+
+Be honest about what was actually tested.
+
+If the new model cannot be accessed through the Drive link, stop and tell me exactly what access or file format is required.
+
+If the model's rig is defective and cannot be repaired reliably through code, explain what needs to be corrected in the source asset.
+
+Do not claim that an animation works unless you have actually tested it.
+
+**The goal is to properly integrate the new astronaut into the existing game, not to create a visually convincing replacement that breaks as soon as the player moves.**

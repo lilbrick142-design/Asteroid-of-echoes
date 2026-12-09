@@ -28,8 +28,12 @@ export interface AvatarPoseOutput {
   rightShoulderZ: number;
   leftElbowX: number;
   rightElbowX: number;
+  leftForearmZ: number;
+  rightForearmZ: number;
   leftWristX: number;
   rightWristX: number;
+  leftWristZ: number;
+  rightWristZ: number;
   packLagX: number;
   packLagZ: number;
   charmSwingX: number;
@@ -50,15 +54,15 @@ function damp(current: number, target: number, lambda: number, dt: number): numb
 }
 
 /**
- * Delta-time procedural animation controller tuned for the reconstructed chibi astronaut rig.
+ * Delta-time procedural animation controller tuned for the 31-bone Tripo astronaut rig.
  *
  * Features:
- * - Coordinated contact / down / passing / toe-off walking cycle with ankle articulation
- * - Reduced foot sliding via speed-coupled stride cadence & grounded stance compensation
- * - Restrained hip roll/yaw, torso counter-rotation, and oversized chibi head stabilization
- * - Natural start anticipation, turning bank, and soft stopping weight settle
- * - Damped secondary spring physics for backpack, hanging charms, flowing hair locks, and bows
- * - Periodic gentle idle blinking matching the LUNA-18 reference sheet
+ * - Distinct Walking (relaxed reach, upright balance, heel-strike, gentle arm swing)
+ *   and Running (forward inclination, higher knee lift, bent-elbow arm pump, suspension)
+ * - Smooth blending across idle <-> walk <-> run <-> turn <-> stop settle
+ * - Speed-coupled stride cadence to minimize foot sliding
+ * - Natural right-arm Wave gesture with calm, strictly stabilized hips/pelvis
+ * - Damped secondary spring physics for backpack, charms, scarf, and flowing hair locks
  */
 export class PlayerAnimationController {
   private stridePhase = 0;
@@ -122,8 +126,12 @@ export class PlayerAnimationController {
     rightShoulderZ: 0,
     leftElbowX: 0,
     rightElbowX: 0,
+    leftForearmZ: 0,
+    rightForearmZ: 0,
     leftWristX: 0,
     rightWristX: 0,
+    leftWristZ: 0,
+    rightWristZ: 0,
     packLagX: 0,
     packLagZ: 0,
     charmSwingX: 0,
@@ -174,15 +182,15 @@ export class PlayerAnimationController {
     this.smoothedSpeed = damp(
       this.smoothedSpeed,
       targetSpeed,
-      targetSpeed > this.smoothedSpeed ? 8.8 : 6.8,
+      targetSpeed > this.smoothedSpeed ? 7.8 : 6.4,
       dt
     );
     this.smoothedAngVel = damp(this.smoothedAngVel, clampedAng, 8.2, dt);
 
-    // Subtle forward acceleration lean
+    // Subtle forward acceleration lean on takeoff
     const accel = (this.smoothedSpeed - this.prevSmoothedSpeed) / dt;
-    if (accel > 1.1 && targetSpeed > 0.22 && this.prevSmoothedSpeed < 0.35) {
-      this.startLean = Math.min(1, Math.max(this.startLean, 0.8));
+    if (accel > 1.0 && targetSpeed > 0.2 && this.prevSmoothedSpeed < 0.35) {
+      this.startLean = Math.min(1, Math.max(this.startLean, 0.78));
     }
     this.startLean *= Math.exp(-5.0 * dt);
 
@@ -192,19 +200,23 @@ export class PlayerAnimationController {
 
     // Braking deceleration weight settle (completes stride softly instead of snapping)
     const decel = (this.prevSmoothedSpeed - this.smoothedSpeed) / dt;
-    if (decel > 1.35 && targetSpeed < 0.14 && this.prevSmoothedSpeed > 0.25) {
-      this.stopSettleEnergy = Math.min(1, Math.max(this.stopSettleEnergy, this.prevSmoothedSpeed * 0.85));
+    if (decel > 1.25 && targetSpeed < 0.14 && this.prevSmoothedSpeed > 0.22) {
+      this.stopSettleEnergy = Math.min(
+        1,
+        Math.max(this.stopSettleEnergy, this.prevSmoothedSpeed * 0.78)
+      );
       this.stopSettleTimer = 0;
     }
     if (this.stopSettleEnergy > 0.002) {
       this.stopSettleTimer += dt;
-      this.stopSettleEnergy *= Math.exp(-5.2 * dt);
+      this.stopSettleEnergy *= Math.exp(-5.4 * dt);
     } else {
       this.stopSettleEnergy = 0;
     }
 
-    const walkWeight = THREE.MathUtils.smoothstep(this.smoothedSpeed, 0.02, 0.32);
-    const strideScale = 0.52 + 0.48 * THREE.MathUtils.clamp(this.smoothedSpeed, 0, 1.15);
+    // Distinct Walk vs Run weights for crisp biomechanical separation
+    const walkWeight = THREE.MathUtils.smoothstep(this.smoothedSpeed, 0.03, 0.30);
+    const runWeight = THREE.MathUtils.smoothstep(this.smoothedSpeed, 0.68, 0.98);
     const idleWeight = 1 - walkWeight;
 
     // Gentle breathing & idle glance
@@ -212,7 +224,7 @@ export class PlayerAnimationController {
     this.idleLookPhase += dt * 0.32;
     const breath = Math.sin(this.breathPhase);
 
-    // Natural deterministic soft eye blink every ~3.6–5.2s
+    // Deterministic soft eye blink
     let blinkAmount = 0;
     if (this.blinkElapsed >= 0) {
       this.blinkElapsed += dt;
@@ -220,7 +232,6 @@ export class PlayerAnimationController {
       if (this.blinkElapsed >= blinkDur) {
         this.blinkElapsed = -1;
         this.blinkCount += 1;
-        // Occasional gentle double-blink on every 5th cycle
         const isDouble = this.blinkCount % 5 === 0;
         const jitter = ((Math.sin(this.blinkCount * 12.9898) * 43758.5453) % 1 + 1) % 1;
         this.blinkTimer = isDouble ? 0.26 : 3.4 + jitter * 1.9;
@@ -236,84 +247,106 @@ export class PlayerAnimationController {
       }
     }
 
-    // Chibi stride cadence coupled directly to smoothed ground speed to minimize foot sliding
+    // Speed-coupled stride cadence: walk (~6.4 rad/s at 0.58) vs run (~10.6 rad/s at 1.08)
     let footstepEvent: -1 | 0 | 1 = 0;
     if (this.smoothedSpeed > 0.025) {
-      const cycleRate = 4.6 + this.smoothedSpeed * 4.4;
+      const walkRate = 4.3 + this.smoothedSpeed * 3.6;
+      const runRate = 7.4 + this.smoothedSpeed * 2.95;
+      const cycleRate = THREE.MathUtils.lerp(walkRate, runRate, runWeight);
       this.stridePhase += dt * cycleRate;
       const stepSin = Math.sin(this.stridePhase);
       if (walkWeight > 0.22) {
         if (this.lastStepSign <= 0 && stepSin > 0.18) {
-          footstepEvent = 1; // right foot contact
+          footstepEvent = 1;
           this.lastStepSign = 1;
         } else if (this.lastStepSign >= 0 && stepSin < -0.18) {
-          footstepEvent = -1; // left foot contact
+          footstepEvent = -1;
           this.lastStepSign = -1;
         }
       }
     } else {
-      // Smoothly finish stride toward neutral forward-facing stance
+      // Smoothly return stride to neutral stance on stop
       const nearestNeutral = Math.round(this.stridePhase / Math.PI) * Math.PI;
-      this.stridePhase = damp(this.stridePhase, nearestNeutral, 6.4, dt);
+      this.stridePhase = damp(this.stridePhase, nearestNeutral, 6.8, dt);
       this.lastStepSign = 0;
     }
 
-    // Articulated chibi leg gait: clear heel-strike, flat grounded stance, toe-off, high soft lift
-    const pL = this.stridePhase;
-    const pR = this.stridePhase + Math.PI;
+    // Leg articulation curves blended between relaxed Walk and athletic Run
+    const walkScale = THREE.MathUtils.clamp(this.smoothedSpeed / 0.58, 0.35, 1.08);
+    const hipAmp = THREE.MathUtils.lerp(0.36 * walkScale, 0.58, runWeight) * walkWeight;
+    const kneeAmp = THREE.MathUtils.lerp(0.68 * walkScale, 1.18, runWeight) * walkWeight;
+    const cushionAmp = THREE.MathUtils.lerp(0.11, 0.22, runWeight) * walkWeight;
+    const heelAmp = THREE.MathUtils.lerp(0.24, 0.15, runWeight) * walkWeight;
+    const toeOffAmp = THREE.MathUtils.lerp(0.28, 0.44, runWeight) * walkWeight;
+    const swingAnkleLift = THREE.MathUtils.lerp(0.18, 0.28, runWeight) * walkWeight;
 
     const legCalc = (phase: number) => {
       const c = Math.cos(phase);
       const s = Math.sin(phase);
-      // Shaped swing curve: slightly faster forward swing, steadier linear stance sweep back
-      const shapedSwing = s + 0.12 * Math.sin(phase * 2);
-      const swingLift = Math.pow(Math.max(0, c), 1.25); // peaks cleanly mid-swing
-      const heelStrike = Math.pow(Math.max(0, Math.sin(phase - 0.6)), 1.4);
-      const toeOff = Math.pow(Math.max(0, -Math.sin(phase + 0.5)), 1.4);
-      const stanceCushion = Math.max(0, -c) * 0.16;
+      const shapedSwing = s + 0.11 * Math.sin(phase * 2);
+      const swingLift = Math.pow(Math.max(0, c), runWeight > 0.4 ? 1.15 : 1.3);
+      const heelStrike = Math.pow(Math.max(0, Math.sin(phase - 0.58)), 1.4);
+      const toeOff = Math.pow(Math.max(0, -Math.sin(phase + 0.52)), 1.35);
+      const stanceCushion = Math.max(0, -c);
 
-      const amp = walkWeight * strideScale;
-      const hipX = -shapedSwing * 0.48 * amp;
-      const kneeX = (swingLift * 0.84 + stanceCushion) * amp;
-      // Foot clears ground during swing, rolls heel-to-toe during stance
-      const ankleX = (-heelStrike * 0.24 + toeOff * 0.34 - swingLift * 0.22) * amp;
+      const hipX = -shapedSwing * hipAmp;
+      const kneeX = swingLift * kneeAmp + stanceCushion * cushionAmp;
+      const ankleX = -heelStrike * heelAmp + toeOff * toeOffAmp - swingLift * swingAnkleLift;
       return { hipX, kneeX, ankleX };
     };
 
-    const leftLeg = legCalc(pL);
-    const rightLeg = legCalc(pR);
+    const leftLeg = legCalc(this.stridePhase);
+    const rightLeg = legCalc(this.stridePhase + Math.PI);
 
-    // Double-frequency light lunar bounce (strictly grounded >= -0.045)
-    const strideBob = (Math.abs(Math.cos(this.stridePhase)) * 0.056 - 0.022) * walkWeight * strideScale;
+    // Grounded vertical suspension bounce (restrained walk vs athletic run)
+    const bobAmp = THREE.MathUtils.lerp(0.036 * walkScale, 0.088, runWeight);
+    const bobSink = THREE.MathUtils.lerp(0.015 * walkScale, 0.028, runWeight);
+    const strideBob = (Math.abs(Math.cos(this.stridePhase)) * bobAmp - bobSink) * walkWeight;
     const settleDip =
-      -Math.sin(Math.min(this.stopSettleTimer * 9.0, Math.PI)) * 0.036 * this.stopSettleEnergy;
+      -Math.sin(Math.min(this.stopSettleTimer * 9.0, Math.PI)) * 0.025 * this.stopSettleEnergy;
     const settlePitch =
       Math.sin(Math.min(this.stopSettleTimer * 8.2, Math.PI * 1.4)) *
-      Math.exp(-this.stopSettleTimer * 3.4) *
-      0.085 *
+      Math.exp(-this.stopSettleTimer * 3.5) *
+      0.064 *
       this.stopSettleEnergy;
 
-    // Gentle idle weight shift keeping symmetrical poise
-    const idleShift = Math.sin(elapsed * 0.56) * 0.018 * idleWeight;
-
+    const idleShift = Math.sin(elapsed * 0.56) * 0.016 * idleWeight;
     const strideSin = Math.sin(this.stridePhase);
-    const turnBank = THREE.MathUtils.clamp(this.smoothedAngVel * 0.038, -0.12, 0.12);
-    const turnAnticipation = THREE.MathUtils.clamp(this.smoothedAngVel * 0.082, -0.24, 0.24);
+    const turnBank = THREE.MathUtils.clamp(this.smoothedAngVel * 0.034, -0.11, 0.11);
+    const turnAnticipation = THREE.MathUtils.clamp(this.smoothedAngVel * 0.078, -0.22, 0.22);
 
-    let pelvisYOffset = Math.max(-0.045, strideBob + settleDip + breath * 0.007 * idleWeight);
-    let pelvisRoll = strideSin * 0.048 * walkWeight + idleShift + turnBank * 0.5;
-    let pelvisYaw = -strideSin * 0.095 * walkWeight;
-    let pelvisPitch = 0.024 * walkWeight + this.startLean * 0.035 + settlePitch * 0.35;
+    let pelvisYOffset = Math.max(-0.042, strideBob + settleDip + breath * 0.007 * idleWeight);
+    let pelvisRoll =
+      strideSin * THREE.MathUtils.lerp(0.036, 0.052, runWeight) * walkWeight +
+      idleShift +
+      turnBank * 0.45;
+    let pelvisYaw = -strideSin * THREE.MathUtils.lerp(0.072, 0.115, runWeight) * walkWeight;
+    let pelvisPitch =
+      THREE.MathUtils.lerp(0.018, 0.082, runWeight) * walkWeight +
+      this.startLean * 0.032 +
+      settlePitch * 0.35;
 
     let spinePitch =
-      0.06 * walkWeight + this.startLean * 0.068 + breath * 0.012 * idleWeight + settlePitch * 0.55;
-    let spineYaw = strideSin * 0.072 * walkWeight + turnAnticipation * 0.28 + this.smoothedLookYaw * 0.12;
-    let spineRoll = -strideSin * 0.028 * walkWeight + turnBank * 0.38;
+      THREE.MathUtils.lerp(0.046, 0.165, runWeight) * walkWeight +
+      this.startLean * 0.062 +
+      breath * 0.012 * idleWeight +
+      settlePitch * 0.55;
+    let spineYaw =
+      strideSin * THREE.MathUtils.lerp(0.058, 0.11, runWeight) * walkWeight +
+      turnAnticipation * 0.28 +
+      this.smoothedLookYaw * 0.12;
+    let spineRoll = -strideSin * 0.024 * walkWeight + turnBank * 0.35;
 
-    let chestPitch = breath * 0.018 + 0.016 * walkWeight + this.startLean * 0.024;
-    let chestYaw = strideSin * 0.068 * walkWeight + turnAnticipation * 0.32 + this.smoothedLookYaw * 0.2;
+    let chestPitch =
+      breath * 0.018 +
+      THREE.MathUtils.lerp(0.016, 0.058, runWeight) * walkWeight +
+      this.startLean * 0.022;
+    let chestYaw =
+      strideSin * THREE.MathUtils.lerp(0.055, 0.10, runWeight) * walkWeight +
+      turnAnticipation * 0.32 +
+      this.smoothedLookYaw * 0.2;
 
-    // Oversized chibi head stabilization: counter-rotates smoothly so face stays expressive & steady
+    // Head stabilization (keeps gaze level even during forward running inclination)
     const gazeActiveWeight = Math.max(
       0,
       1 - Math.min(1, Math.hypot(this.smoothedLookYaw, this.smoothedLookPitch) * 2.4)
@@ -326,7 +359,7 @@ export class PlayerAnimationController {
       Math.sin(this.idleLookPhase * 0.68 + 1.0) * 0.036 * idleWeight * gazeActiveWeight;
 
     let headYaw = THREE.MathUtils.clamp(
-      -strideSin * 0.055 * walkWeight +
+      -strideSin * 0.048 * walkWeight +
         turnAnticipation * 0.62 +
         idleScanYaw +
         this.smoothedLookYaw * 0.72,
@@ -334,33 +367,48 @@ export class PlayerAnimationController {
       0.58
     );
     let headPitch = THREE.MathUtils.clamp(
-      -0.045 * walkWeight + idleScanPitch - breath * 0.014 + this.smoothedLookPitch,
-      -0.32,
-      0.32
+      -THREE.MathUtils.lerp(0.038, 0.155, runWeight) * walkWeight +
+        idleScanPitch -
+        breath * 0.014 +
+        this.smoothedLookPitch,
+      -0.34,
+      0.34
     );
     let headRoll =
-      -strideSin * 0.018 * walkWeight - turnBank * 0.42 - idleShift * 0.45 + this.smoothedLookYaw * 0.06;
+      -strideSin * 0.016 * walkWeight -
+      turnBank * 0.38 -
+      idleShift * 0.45 +
+      this.smoothedLookYaw * 0.06;
 
-    // Slightly flared symmetrical resting arms (matching Meshy / LUNA-18 reference!) + opposing walk swing
-    let leftShoulderX = strideSin * 0.44 * walkWeight * strideScale + breath * 0.014 * idleWeight;
-    let rightShoulderX = -strideSin * 0.44 * walkWeight * strideScale + breath * 0.014 * idleWeight;
-    let leftShoulderZ = 0.2 + 0.04 * walkWeight + breath * 0.016 * idleWeight;
-    let rightShoulderZ = -(0.2 + 0.04 * walkWeight + breath * 0.016 * idleWeight);
+    // Arm swing: controlled walk swing vs bent-elbow running pump
+    const armSwingAmp = THREE.MathUtils.lerp(0.32 * walkScale, 0.72, runWeight) * walkWeight;
+    const elbowBaseBend = THREE.MathUtils.lerp(0.16, 0.86, runWeight) * walkWeight + 0.04 * idleWeight;
+    const elbowPumpAmp = THREE.MathUtils.lerp(0.22, 0.38, runWeight) * walkWeight;
+    const armOutSpread = 0.2 + THREE.MathUtils.lerp(0.03, 0.08, runWeight) * walkWeight;
 
-    let leftElbowX = -(0.14 + Math.max(0, -strideSin) * 0.34 * walkWeight + 0.04 * idleWeight);
-    let rightElbowX = -(0.14 + Math.max(0, strideSin) * 0.34 * walkWeight + 0.04 * idleWeight);
-    let leftWristX = Math.cos(this.stridePhase) * 0.11 * walkWeight - breath * 0.025 * idleWeight;
-    let rightWristX = -Math.cos(this.stridePhase) * 0.11 * walkWeight - breath * 0.025 * idleWeight;
+    let leftShoulderX = strideSin * armSwingAmp + breath * 0.014 * idleWeight;
+    let rightShoulderX = -strideSin * armSwingAmp + breath * 0.014 * idleWeight;
+    let leftShoulderZ = armOutSpread + breath * 0.014 * idleWeight;
+    let rightShoulderZ = -(armOutSpread + breath * 0.014 * idleWeight);
+
+    let leftElbowX = -(elbowBaseBend + Math.max(0, -strideSin) * elbowPumpAmp);
+    let rightElbowX = -(elbowBaseBend + Math.max(0, strideSin) * elbowPumpAmp);
+    let leftForearmZ = 0;
+    let rightForearmZ = 0;
+    let leftWristX = Math.cos(this.stridePhase) * 0.09 * walkWeight - breath * 0.022 * idleWeight;
+    let rightWristX = -Math.cos(this.stridePhase) * 0.09 * walkWeight - breath * 0.022 * idleWeight;
+    let leftWristZ = 0;
+    let rightWristZ = 0;
 
     // Gentle knee cushion on stopping weight settle
-    let leftKneeX = leftLeg.kneeX + Math.max(0, -settleDip * 2.8);
-    let rightKneeX = rightLeg.kneeX + Math.max(0, -settleDip * 2.8);
-    let leftHipX = leftLeg.hipX - Math.max(0, -settleDip * 1.4);
-    let rightHipX = rightLeg.hipX - Math.max(0, -settleDip * 1.4);
-    const leftHipZ = 0.018 * idleWeight;
-    const rightHipZ = -0.018 * idleWeight;
+    let leftKneeX = leftLeg.kneeX + Math.max(0, -settleDip * 2.6);
+    let rightKneeX = rightLeg.kneeX + Math.max(0, -settleDip * 2.6);
+    let leftHipX = leftLeg.hipX - Math.max(0, -settleDip * 1.3);
+    let rightHipX = rightLeg.hipX - Math.max(0, -settleDip * 1.3);
+    let leftHipZ = 0.016 * idleWeight;
+    let rightHipZ = -0.016 * idleWeight;
 
-    // Additive expressive gestures (carefully cleared for the oversized chibi head & helmet ring!)
+    // Additive expressive gestures (carefully cleared for helmet + stabilized lower body)
     if (this.activeGesture !== 'none') {
       this.gestureElapsed += dt;
       const t = this.gestureElapsed / this.gestureDuration;
@@ -369,7 +417,7 @@ export class PlayerAnimationController {
         this.gestureBlend = damp(this.gestureBlend, 0, 10, dt);
       } else {
         const env =
-          THREE.MathUtils.smoothstep(t, 0, 0.18) * (1 - THREE.MathUtils.smoothstep(t, 0.72, 1));
+          THREE.MathUtils.smoothstep(t, 0, 0.18) * (1 - THREE.MathUtils.smoothstep(t, 0.74, 1));
         this.gestureBlend = damp(this.gestureBlend, env, 15, dt);
         const g = this.gestureBlend;
 
@@ -402,13 +450,27 @@ export class PlayerAnimationController {
           leftKneeX += hop * 0.85;
           rightKneeX += hop * 0.85;
         } else if (this.activeGesture === 'wave') {
-          const wave = Math.sin(t * Math.PI * 6) * 0.28;
-          rightShoulderX = THREE.MathUtils.lerp(rightShoulderX, -1.32, g);
-          rightShoulderZ = THREE.MathUtils.lerp(rightShoulderZ, -0.72 + wave * 0.36, g);
-          rightElbowX = THREE.MathUtils.lerp(rightElbowX, -0.45 - wave * 0.38, g);
-          rightWristX = THREE.MathUtils.lerp(rightWristX, wave * 0.3, g);
-          headRoll = THREE.MathUtils.lerp(headRoll, -0.1, g);
+          // Friendly right-arm raise & lateral forearm/wrist wave; strictly calm pelvis & legs
+          const wave = Math.sin(t * Math.PI * 6);
+          rightShoulderX = THREE.MathUtils.lerp(rightShoulderX, -1.42, g);
+          rightShoulderZ = THREE.MathUtils.lerp(rightShoulderZ, -0.66 - wave * 0.08, g);
+          rightElbowX = THREE.MathUtils.lerp(rightElbowX, -0.96, g);
+          rightForearmZ = THREE.MathUtils.lerp(rightForearmZ, -wave * 0.34, g);
+          rightWristX = THREE.MathUtils.lerp(rightWristX, wave * 0.14, g);
+          rightWristZ = THREE.MathUtils.lerp(rightWristZ, -wave * 0.26, g);
+
+          chestPitch = THREE.MathUtils.lerp(chestPitch, -0.035, g);
+          chestYaw = THREE.MathUtils.lerp(chestYaw, 0.045, g);
+          headRoll = THREE.MathUtils.lerp(headRoll, -0.09, g);
           headYaw = THREE.MathUtils.lerp(headYaw, 0.08, g);
+
+          pelvisRoll = THREE.MathUtils.lerp(pelvisRoll, 0, g);
+          pelvisYaw = THREE.MathUtils.lerp(pelvisYaw, 0, g);
+          pelvisPitch = THREE.MathUtils.lerp(pelvisPitch, 0, g);
+          spineYaw = THREE.MathUtils.lerp(spineYaw, 0, g);
+          spineRoll = THREE.MathUtils.lerp(spineRoll, 0, g);
+          leftHipZ = THREE.MathUtils.lerp(leftHipZ, 0.015, g);
+          rightHipZ = THREE.MathUtils.lerp(rightHipZ, -0.015, g);
         } else if (this.activeGesture === 'observe') {
           spinePitch = THREE.MathUtils.lerp(spinePitch, -0.05, g);
           chestPitch = THREE.MathUtils.lerp(chestPitch, -0.06, g);
@@ -425,24 +487,24 @@ export class PlayerAnimationController {
     }
 
     // Damped spring follow-through for backpack & hanging charm
-    const targetPackX = -this.smoothedSpeed * 0.04 - strideBob * 0.7 + settlePitch * 0.4;
-    const targetPackZ = -turnBank * 0.55 - strideSin * 0.022 * walkWeight;
-    this.packVelX += ((targetPackX - this.packAngleX) * 46 - this.packVelX * 7.8) * dt;
-    this.packVelZ += ((targetPackZ - this.packAngleZ) * 46 - this.packVelZ * 7.8) * dt;
-    this.packAngleX = THREE.MathUtils.clamp(this.packAngleX + this.packVelX * dt, -0.12, 0.12);
-    this.packAngleZ = THREE.MathUtils.clamp(this.packAngleZ + this.packVelZ * dt, -0.12, 0.12);
+    const targetPackX = -this.smoothedSpeed * 0.036 - strideBob * 0.6 + settlePitch * 0.38;
+    const targetPackZ = -turnBank * 0.5 - strideSin * 0.02 * walkWeight;
+    this.packVelX += ((targetPackX - this.packAngleX) * 48 - this.packVelX * 8.2) * dt;
+    this.packVelZ += ((targetPackZ - this.packAngleZ) * 48 - this.packVelZ * 8.2) * dt;
+    this.packAngleX = THREE.MathUtils.clamp(this.packAngleX + this.packVelX * dt, -0.11, 0.11);
+    this.packAngleZ = THREE.MathUtils.clamp(this.packAngleZ + this.packVelZ * dt, -0.11, 0.11);
 
-    // Restrained damped secondary spring for flowing chibi hair locks & hair ornaments
+    // Restrained damped secondary spring for flowing hair locks
     const ambientHairX = Math.sin(elapsed * 0.92) * 0.022;
     const ambientHairZ = Math.cos(elapsed * 0.74) * 0.024;
     const targetHairX =
-      ambientHairX + this.smoothedSpeed * 0.16 - strideBob * 1.15 - settlePitch * 0.45;
+      ambientHairX + this.smoothedSpeed * 0.14 - strideBob * 1.0 - settlePitch * 0.4;
     const targetHairZ =
-      ambientHairZ - turnBank * 0.95 - strideSin * 0.045 * walkWeight;
+      ambientHairZ - turnBank * 0.85 - strideSin * 0.04 * walkWeight;
     this.hairVelX += ((targetHairX - this.hairAngleX) * 34 - this.hairVelX * 6.8) * dt;
     this.hairVelZ += ((targetHairZ - this.hairAngleZ) * 34 - this.hairVelZ * 6.8) * dt;
-    this.hairAngleX = THREE.MathUtils.clamp(this.hairAngleX + this.hairVelX * dt, -0.22, 0.28);
-    this.hairAngleZ = THREE.MathUtils.clamp(this.hairAngleZ + this.hairVelZ * dt, -0.22, 0.22);
+    this.hairAngleX = THREE.MathUtils.clamp(this.hairAngleX + this.hairVelX * dt, -0.20, 0.26);
+    this.hairAngleZ = THREE.MathUtils.clamp(this.hairAngleZ + this.hairVelZ * dt, -0.20, 0.20);
 
     const o = this.out;
     o.pelvisYOffset = pelvisYOffset;
@@ -471,12 +533,16 @@ export class PlayerAnimationController {
     o.rightShoulderZ = rightShoulderZ;
     o.leftElbowX = leftElbowX;
     o.rightElbowX = rightElbowX;
+    o.leftForearmZ = leftForearmZ;
+    o.rightForearmZ = rightForearmZ;
     o.leftWristX = leftWristX;
     o.rightWristX = rightWristX;
+    o.leftWristZ = leftWristZ;
+    o.rightWristZ = rightWristZ;
     o.packLagX = this.packAngleX;
     o.packLagZ = this.packAngleZ;
-    o.charmSwingX = this.packAngleX * 2.2 + Math.sin(elapsed * 2.0) * 0.05;
-    o.charmSwingZ = this.packAngleZ * 2.5 + Math.cos(elapsed * 1.65) * 0.065;
+    o.charmSwingX = this.packAngleX * 2.1 + Math.sin(elapsed * 2.0) * 0.05;
+    o.charmSwingZ = this.packAngleZ * 2.4 + Math.cos(elapsed * 1.65) * 0.06;
     o.hairSwayX = this.hairAngleX;
     o.hairSwayZ = this.hairAngleZ;
     o.hairBounceY = -strideBob * 0.22 + Math.sin(elapsed * 1.4) * 0.004;

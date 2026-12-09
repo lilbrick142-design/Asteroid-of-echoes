@@ -21,13 +21,13 @@ export interface CameraRigConfig {
 export const DEFAULT_CAMERA_RIG_CONFIG: CameraRigConfig = {
   minPitchRad: THREE.MathUtils.degToRad(-30),
   maxPitchRad: THREE.MathUtils.degToRad(75),
-  minDistance: 12,
+  minDistance: 5.2,
   maxDistance: 26,
-  defaultDistance: 18,
+  defaultDistance: 12.2,
   defaultYaw: 0, // sits at +Z looking toward -Z (Moon & Celestial Pathway ahead)
-  defaultPitch: THREE.MathUtils.degToRad(26),
-  followTargetHeight: 1.85,
-  minGroundClearance: 1.2,
+  defaultPitch: THREE.MathUtils.degToRad(24),
+  followTargetHeight: 1.38,
+  minGroundClearance: 1.05,
   positionSmoothSpeed: 9.5,
 };
 
@@ -181,7 +181,7 @@ export class Level1CameraRig {
         this.raycaster.far = fullDist;
         const hits = this.raycaster.intersectObjects(walkables, false);
         if (hits.length > 0) {
-          allowedDist = Math.min(allowedDist, Math.max(4.5, hits[0].distance - 0.65));
+          allowedDist = Math.min(allowedDist, Math.max(3.6, hits[0].distance - 0.65));
         }
       }
 
@@ -195,7 +195,7 @@ export class Level1CameraRig {
         const padR = obs.radius + 0.45;
         if (perpSq < padR * padR) {
           const hitD = proj - Math.sqrt(Math.max(0, padR * padR - perpSq));
-          if (hitD > 3.5) {
+          if (hitD > 2.8) {
             allowedDist = Math.min(allowedDist, hitD - 0.25);
           }
         }
@@ -227,10 +227,18 @@ export class Level1CameraRig {
     this.smoothedPos.copy(this.desiredPos);
     this.lookAtPoint.set(this.smoothedTarget.x, this.smoothedTarget.y + 0.15, this.smoothedTarget.z);
 
-    if (overrideAlpha > 0.001 && overridePos && overrideLookAt) {
-      camera.position.lerpVectors(this.smoothedPos, overridePos, overrideAlpha);
-      this.tmpVec.lerpVectors(this.lookAtPoint, overrideLookAt, overrideAlpha);
-      camera.lookAt(this.tmpVec);
+    if (overrideAlpha > 0.001 && (overridePos || overrideLookAt)) {
+      if (overridePos) {
+        camera.position.lerpVectors(this.smoothedPos, overridePos, overrideAlpha);
+      } else {
+        camera.position.copy(this.smoothedPos);
+      }
+      if (overrideLookAt) {
+        this.tmpVec.lerpVectors(this.lookAtPoint, overrideLookAt, overrideAlpha);
+        camera.lookAt(this.tmpVec);
+      } else {
+        camera.lookAt(this.lookAtPoint);
+      }
     } else {
       camera.position.copy(this.smoothedPos);
       camera.lookAt(this.lookAtPoint);
@@ -334,7 +342,7 @@ export class Level1CameraRig {
         this.yaw = Math.atan2(this.tmpVec.x, this.tmpVec.z);
         this.pitch = clamped.pitchRad;
         this.distance = clamped.distance;
-        this.currentArmDist = THREE.MathUtils.clamp(dist, 4.5, this.cfg.maxDistance);
+        this.currentArmDist = THREE.MathUtils.clamp(dist, 3.6, this.cfg.maxDistance);
         this.smoothedPos.copy(camera.position);
       }
     }

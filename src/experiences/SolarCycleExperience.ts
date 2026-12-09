@@ -124,7 +124,7 @@ export class SolarCycleExperience implements ISongExperience {
     this.rootGroup.add(skyDome);
 
     // 2. Detailed Textured 3D Sun (Convection Granulation + Sunspots + Limb Darkening)
-    const sunCoreGeo = new THREE.SphereGeometry(6.8, 40, 40);
+    const sunCoreGeo = new THREE.SphereGeometry(10.8, 40, 40);
     this.sunSurfaceMat = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },
@@ -200,7 +200,7 @@ export class SolarCycleExperience implements ISongExperience {
     });
     this.sunGroup.add(new THREE.Mesh(sunCoreGeo, this.sunSurfaceMat));
 
-    const coronaGeo = new THREE.SphereGeometry(9.0, 24, 24);
+    const coronaGeo = new THREE.SphereGeometry(14.2, 24, 24);
     this.coronaMat = new THREE.MeshBasicMaterial({
       color: 0xff9f1c,
       transparent: true,
@@ -220,13 +220,13 @@ export class SolarCycleExperience implements ISongExperience {
       depthWrite: false,
     });
     this.prominenceRing = new THREE.Mesh(
-      new THREE.RingGeometry(7.2, 8.6, 48),
+      new THREE.RingGeometry(11.4, 13.6, 48),
       this.prominenceMat
     );
     this.sunGroup.add(this.prominenceRing);
 
-    const rayGeo = new THREE.ConeGeometry(2.4, 24, 8, 1, true);
-    rayGeo.translate(0, 12, 0);
+    const rayGeo = new THREE.ConeGeometry(3.6, 30, 8, 1, true);
+    rayGeo.translate(0, 15, 0);
     for (let i = 0; i < 8; i++) {
       const rayMat = new THREE.MeshBasicMaterial({
         color: 0xffd166,
@@ -290,7 +290,8 @@ export class SolarCycleExperience implements ISongExperience {
       metalness: 0.12,
     });
     this.distantPlanet = new THREE.Mesh(planetGeo, planetMat);
-    this.distantPlanet.position.set(42, 22, -75);
+    // Placed in the upper-left deep twilight sky well clear of Earth, Moon, Aurora, and the solar arc
+    this.distantPlanet.position.set(-78, 32, -92);
     this.rootGroup.add(this.distantPlanet);
 
     // 5. Golden Atmospheric Particles
@@ -411,12 +412,12 @@ export class SolarCycleExperience implements ISongExperience {
 
     const t = (THREE.MathUtils.clamp(songProgress, 0, 1) + this.phaseOffset) % 1;
 
-    // Arc angle from East horizon -> Zenith -> West horizon
+    // Deep-sky arc from East horizon -> high Zenith -> West horizon, keeping generous clearance behind all foreground/midground sky bodies
     const sunAngle = THREE.MathUtils.lerp(-0.08, Math.PI + 0.08, t);
-    const orbitR = Number(this.song.experienceParams.sunOrbitRadius) || 68;
+    const orbitR = Math.max(96, Number(this.song.experienceParams.sunOrbitRadius) || 98);
     const sunX = -Math.cos(sunAngle) * orbitR;
-    const sunY = Math.sin(sunAngle) * (orbitR * 0.52) + 3.5;
-    const sunZ = -44 - Math.sin(sunAngle) * 14;
+    const sunY = Math.sin(sunAngle) * 56 + 6.0;
+    const sunZ = -132 - Math.sin(sunAngle) * 24;
 
     this.sunGroup.position.set(sunX, sunY, sunZ);
     const flareScale = 1 + this.flarePulse * 0.12 + beatPulse * 0.025;
@@ -589,25 +590,25 @@ export class SolarCycleExperience implements ISongExperience {
       // Astrolabe View framing the brass dial with the sun arcing behind it
       _camGoalPos.set(3.8, 3.15, 0.8);
       _camGoalLook.set(
-        this.sunGroup.position.x * 0.08,
-        2.6 + Math.max(0, this.sunGroup.position.y * 0.16),
-        -12
+        this.sunGroup.position.x * 0.06,
+        2.6 + Math.max(0, this.sunGroup.position.y * 0.11),
+        -14
       );
     } else if (this.cameraAngleIdx === 2) {
       // Elevated Solar Zenith panorama
       _camGoalPos.set(-10.5, 14.5, 18.5);
       _camGoalLook.set(
-        this.sunGroup.position.x * 0.18,
-        Math.max(4.5, this.sunGroup.position.y * 0.32),
-        -18
+        this.sunGroup.position.x * 0.14,
+        Math.max(4.5, this.sunGroup.position.y * 0.25),
+        -22
       );
     } else {
       // Horizon Arc (default)
       _camGoalPos.set(0, 7.6, 17.5);
       _camGoalLook.set(
-        this.sunGroup.position.x * 0.24,
-        Math.max(5.5, this.sunGroup.position.y * 0.38),
-        -26
+        this.sunGroup.position.x * 0.2,
+        Math.max(5.5, this.sunGroup.position.y * 0.34),
+        -32
       );
     }
     return {

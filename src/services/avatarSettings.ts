@@ -259,17 +259,18 @@ export function getDefaultComponentMaterials(): Record<
   ComponentMaterialKey,
   ComponentMaterialConfig
 > {
-  // tintStrength = 0 preserves 100% untouched original Tripo 2K PBR albedo on default preset
+  // tintStrength = 0 preserves 100% untouched original Tripo 2K PBR albedo on default preset.
+  // Roughness & metalness match the calibrated baked ORM factors inside /models/astronaut.glb.
   return {
-    suit: { tintStrength: 0.0, roughness: 0.78, metalness: 0.04, emissiveIntensity: 0.0 },
-    trim: { tintStrength: 0.0, roughness: 0.56, metalness: 0.14, emissiveIntensity: 0.0 },
-    helmet: { tintStrength: 0.0, roughness: 0.42, metalness: 0.16, emissiveIntensity: 0.0 },
-    backpack: { tintStrength: 0.0, roughness: 0.52, metalness: 0.14, emissiveIntensity: 0.0 },
-    gloves: { tintStrength: 0.0, roughness: 0.72, metalness: 0.05, emissiveIntensity: 0.0 },
-    boots: { tintStrength: 0.0, roughness: 0.66, metalness: 0.08, emissiveIntensity: 0.0 },
-    kneepads: { tintStrength: 0.0, roughness: 0.58, metalness: 0.12, emissiveIntensity: 0.0 },
-    hair: { tintStrength: 0.0, roughness: 0.64, metalness: 0.02, emissiveIntensity: 0.0 },
-    face: { tintStrength: 0.0, roughness: 0.54, metalness: 0.0, emissiveIntensity: 0.0 },
+    suit: { tintStrength: 0.0, roughness: 0.52, metalness: 0.08, emissiveIntensity: 0.0 },
+    trim: { tintStrength: 0.0, roughness: 0.52, metalness: 0.24, emissiveIntensity: 0.0 },
+    helmet: { tintStrength: 0.0, roughness: 0.28, metalness: 0.22, emissiveIntensity: 0.0 },
+    backpack: { tintStrength: 0.0, roughness: 0.44, metalness: 0.16, emissiveIntensity: 0.0 },
+    gloves: { tintStrength: 0.0, roughness: 0.52, metalness: 0.08, emissiveIntensity: 0.0 },
+    boots: { tintStrength: 0.0, roughness: 0.52, metalness: 0.08, emissiveIntensity: 0.0 },
+    kneepads: { tintStrength: 0.0, roughness: 0.50, metalness: 0.12, emissiveIntensity: 0.0 },
+    hair: { tintStrength: 0.0, roughness: 0.44, metalness: 0.06, emissiveIntensity: 0.0 },
+    face: { tintStrength: 0.0, roughness: 0.62, metalness: 0.02, emissiveIntensity: 0.0 },
   };
 }
 
@@ -418,13 +419,13 @@ export const AVATAR_PRESETS: AvatarPreset[] = [
       coreGlow: '#aae6c1',
     },
     materials: {
-      suit: { tintStrength: 0.86, roughness: 0.82 },
-      trim: { tintStrength: 0.85, roughness: 0.58 },
-      helmet: { tintStrength: 0.72, roughness: 0.45 },
-      gloves: { tintStrength: 0.78 },
-      boots: { tintStrength: 0.82 },
-      kneepads: { tintStrength: 0.82 },
-      hair: { tintStrength: 0.55 },
+      suit: { tintStrength: 0.96, roughness: 0.82 },
+      trim: { tintStrength: 0.96, roughness: 0.58 },
+      helmet: { tintStrength: 0.94, roughness: 0.45 },
+      gloves: { tintStrength: 0.95 },
+      boots: { tintStrength: 0.96 },
+      kneepads: { tintStrength: 0.96 },
+      hair: { tintStrength: 0.82 },
     },
     hairSlots: { hairLeft: 'floral_hairpin', hairRight: 'daisy_flower', hairTop: 'flower_crown' },
     equipment: {
@@ -480,11 +481,12 @@ export const AVATAR_PRESETS: AvatarPreset[] = [
       coreGlow: '#ffb86c',
     },
     materials: {
-      suit: { tintStrength: 0.72, roughness: 0.54 },
-      trim: { tintStrength: 0.92, roughness: 0.42, metalness: 0.28 },
-      helmet: { tintStrength: 0.55, roughness: 0.34, metalness: 0.2 },
-      kneepads: { tintStrength: 0.72 },
-      boots: { tintStrength: 0.65 },
+      suit: { tintStrength: 0.95, roughness: 0.54 },
+      trim: { tintStrength: 0.96, roughness: 0.42, metalness: 0.28 },
+      helmet: { tintStrength: 0.92, roughness: 0.34, metalness: 0.2 },
+      gloves: { tintStrength: 0.94 },
+      kneepads: { tintStrength: 0.95 },
+      boots: { tintStrength: 0.95 },
     },
     hairSlots: { hairLeft: 'mini_star', hairRight: 'none', hairTop: 'none' },
     sliders: { domeOpacity: 0.16, materialSheen: 0.56 },
@@ -542,13 +544,13 @@ export const AVATAR_PRESETS: AvatarPreset[] = [
       coreGlow: '#7fd6dc',
     },
     materials: {
-      suit: { tintStrength: 0.94, roughness: 0.62, metalness: 0.12 },
-      trim: { tintStrength: 0.9, roughness: 0.36, metalness: 0.42 },
-      helmet: { tintStrength: 0.9, roughness: 0.34, metalness: 0.35 },
-      gloves: { tintStrength: 0.92 },
-      boots: { tintStrength: 0.92 },
-      kneepads: { tintStrength: 0.9 },
-      hair: { tintStrength: 0.72 },
+      suit: { tintStrength: 0.97, roughness: 0.62, metalness: 0.12 },
+      trim: { tintStrength: 0.96, roughness: 0.36, metalness: 0.42 },
+      helmet: { tintStrength: 0.95, roughness: 0.34, metalness: 0.35 },
+      gloves: { tintStrength: 0.96 },
+      boots: { tintStrength: 0.96 },
+      kneepads: { tintStrength: 0.96 },
+      hair: { tintStrength: 0.85 },
     },
     hairSlots: {
       hairLeft: 'crescent_moon',
@@ -610,13 +612,13 @@ export const AVATAR_PRESETS: AvatarPreset[] = [
       coreGlow: '#ffd4be',
     },
     materials: {
-      suit: { tintStrength: 0.84, roughness: 0.56, metalness: 0.08 },
-      trim: { tintStrength: 0.88, roughness: 0.36, metalness: 0.36 },
-      helmet: { tintStrength: 0.78, roughness: 0.32, metalness: 0.32 },
-      gloves: { tintStrength: 0.75 },
-      boots: { tintStrength: 0.8 },
-      kneepads: { tintStrength: 0.8 },
-      hair: { tintStrength: 0.65 },
+      suit: { tintStrength: 0.96, roughness: 0.56, metalness: 0.08 },
+      trim: { tintStrength: 0.96, roughness: 0.36, metalness: 0.36 },
+      helmet: { tintStrength: 0.94, roughness: 0.32, metalness: 0.32 },
+      gloves: { tintStrength: 0.95 },
+      boots: { tintStrength: 0.95 },
+      kneepads: { tintStrength: 0.95 },
+      hair: { tintStrength: 0.88 },
     },
     hairSlots: {
       hairLeft: 'tiny_rose',
@@ -678,13 +680,13 @@ export const AVATAR_PRESETS: AvatarPreset[] = [
       coreGlow: '#c9b8f5',
     },
     materials: {
-      suit: { tintStrength: 0.86, roughness: 0.72 },
-      trim: { tintStrength: 0.88, roughness: 0.38, metalness: 0.34 },
-      helmet: { tintStrength: 0.82, roughness: 0.36, metalness: 0.22 },
-      gloves: { tintStrength: 0.82 },
-      boots: { tintStrength: 0.84 },
-      kneepads: { tintStrength: 0.84 },
-      hair: { tintStrength: 0.78 },
+      suit: { tintStrength: 0.96, roughness: 0.72 },
+      trim: { tintStrength: 0.96, roughness: 0.38, metalness: 0.34 },
+      helmet: { tintStrength: 0.94, roughness: 0.36, metalness: 0.22 },
+      gloves: { tintStrength: 0.95 },
+      boots: { tintStrength: 0.96 },
+      kneepads: { tintStrength: 0.96 },
+      hair: { tintStrength: 0.9 },
     },
     hairSlots: {
       hairLeft: 'twin_stars',
@@ -745,12 +747,12 @@ export const AVATAR_PRESETS: AvatarPreset[] = [
       coreGlow: '#9ae4ff',
     },
     materials: {
-      suit: { tintStrength: 0.78, roughness: 0.36, metalness: 0.42 },
-      trim: { tintStrength: 0.82, roughness: 0.3, metalness: 0.52 },
-      helmet: { tintStrength: 0.8, roughness: 0.28, metalness: 0.46 },
-      gloves: { tintStrength: 0.85, roughness: 0.42, metalness: 0.28 },
-      boots: { tintStrength: 0.85, roughness: 0.38, metalness: 0.32 },
-      kneepads: { tintStrength: 0.88, roughness: 0.32, metalness: 0.42 },
+      suit: { tintStrength: 0.95, roughness: 0.36, metalness: 0.42 },
+      trim: { tintStrength: 0.95, roughness: 0.3, metalness: 0.52 },
+      helmet: { tintStrength: 0.94, roughness: 0.28, metalness: 0.46 },
+      gloves: { tintStrength: 0.95, roughness: 0.42, metalness: 0.28 },
+      boots: { tintStrength: 0.95, roughness: 0.38, metalness: 0.32 },
+      kneepads: { tintStrength: 0.95, roughness: 0.32, metalness: 0.42 },
     },
     hairSlots: { hairLeft: 'none', hairRight: 'none', hairTop: 'none' },
     equipment: {
@@ -796,6 +798,14 @@ export function getDefaultAppearance(): AppearanceConfig {
 
 function isHexColor(v: unknown): v is string {
   return typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
+}
+
+function deriveHarmoniousSecondary(hex: string): string {
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.max(0, Math.round(((n >> 16) & 0xff) * 0.78));
+  const g = Math.max(0, Math.round(((n >> 8) & 0xff) * 0.78));
+  const b = Math.max(0, Math.round((n & 0xff) * 0.82));
+  return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
 }
 
 const VALID_SUIT_STYLES = new Set<string>(SUIT_STYLE_CATALOG.map((s) => s.id));
@@ -1143,11 +1153,19 @@ class AvatarSettingsStore {
   public setComponentColor(key: ComponentMaterialKey, hex: string): void {
     if (!isHexColor(hex)) return;
     const currentMat = this.config.materials[key];
-    const autoTint = currentMat.tintStrength < 0.05 ? (key === 'face' ? 0.68 : 0.85) : currentMat.tintStrength;
+    const autoTint =
+      currentMat.tintStrength < 0.05
+        ? key === 'face'
+          ? 0.78
+          : key === 'hair'
+            ? 0.92
+            : 0.97
+        : currentMat.tintStrength;
     const colorPatch: Partial<AppearanceConfig> = {};
     switch (key) {
       case 'suit':
         colorPatch.suitColor = hex;
+        colorPatch.secondaryColor = deriveHarmoniousSecondary(hex);
         break;
       case 'trim':
         colorPatch.trimAccent = hex;
@@ -1410,7 +1428,7 @@ class AvatarSettingsStore {
           ? defMats.suit
           : {
               ...this.config.materials.suit,
-              tintStrength: 0.88,
+              tintStrength: 0.97,
               roughness: finishRough,
               metalness: finishMetal,
             },
@@ -1418,7 +1436,7 @@ class AvatarSettingsStore {
           ? defMats.trim
           : {
               ...this.config.materials.trim,
-              tintStrength: 0.88,
+              tintStrength: 0.97,
               roughness: Math.max(0.24, finishRough - 0.18),
               metalness: Math.min(0.6, finishMetal + 0.14),
             },
@@ -1507,13 +1525,13 @@ class AvatarSettingsStore {
       coreGlow: Math.random() < 0.6 ? suit.coreGlow : pickOne(CORE_SWATCHES),
       dimensions: getDefaultDimensions(),
       materials: mergeMaterials(defMats, {
-        suit: { tintStrength: isClassic ? 0.0 : 0.85 },
-        trim: { tintStrength: isClassic ? 0.0 : 0.86 },
-        helmet: { tintStrength: isClassic ? 0.0 : 0.72 },
-        gloves: { tintStrength: isClassic ? 0.0 : 0.7 },
-        boots: { tintStrength: isClassic ? 0.0 : 0.72 },
-        kneepads: { tintStrength: isClassic ? 0.0 : 0.75 },
-        hair: { tintStrength: tintHair ? 0.68 : 0.0 },
+        suit: { tintStrength: isClassic ? 0.0 : 0.97 },
+        trim: { tintStrength: isClassic ? 0.0 : 0.97 },
+        helmet: { tintStrength: isClassic ? 0.0 : 0.94 },
+        gloves: { tintStrength: isClassic ? 0.0 : 0.96 },
+        boots: { tintStrength: isClassic ? 0.0 : 0.96 },
+        kneepads: { tintStrength: isClassic ? 0.0 : 0.96 },
+        hair: { tintStrength: tintHair ? 0.88 : 0.0 },
         face: this.config.materials.face,
       }),
       equipment: this.config.equipment,

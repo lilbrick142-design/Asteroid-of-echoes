@@ -229,12 +229,17 @@ export interface RosePetalSlot {
   closedTilt: number;
   openTilt: number;
   tierNormalized: number; // 0 = inner, 1 = outer
+  baseRotX: number;
 }
 
 export interface RoseLeafSlot {
   pivot: THREE.Group;
   openRotX: number;
   openRotZ: number;
+  restX: number;
+  restY: number;
+  restZ: number;
+  baseRotX: number;
 }
 
 export interface AnimatedRoseRig {
@@ -245,6 +250,8 @@ export interface AnimatedRoseRig {
   leafSlots: RoseLeafSlot[];
   stamenCrown: THREE.Mesh;
   setBloomProgress: (progress: number) => void;
+  setStemBend: (bendX: number, bendZ: number) => void;
+  setWindFlutter: (leafFlutter: number, petalBreath: number) => void;
 }
 
 export interface RoseSharedResources {
@@ -331,8 +338,8 @@ export function disposeRoseSharedResources(res: RoseSharedResources) {
 
 /**
  * Builds an articulated, multi-tier botanical 3D rose with curved TubeGeometry stem,
- * serrated botanical leaves, 19 spiraled sculpted petals across 4 tiers, and true
- * bud-to-flower unfolding animation.
+ * non-linear multi-segment wind bending, serrated botanical leaves, 19 spiraled
+ * sculpted petals across 4 tiers, and true bud-to-flower unfolding animation.
  */
 export function createAnimatedRoseRig(
   res: RoseSharedResources,
@@ -354,6 +361,9 @@ export function createAnimatedRoseRig(
     new THREE.Vector3(bendX * 0.25, stemHeight, 0),
   ]);
   const stemGeo = new THREE.TubeGeometry(stemCurve, 10, 0.032, 6, false);
+  const stemPosAttr = stemGeo.getAttribute('position') as THREE.BufferAttribute;
+  const stemPosArr = stemPosAttr.array as Float32Array;
+  const stemRestPositions = new Float32Array(stemPosArr);
   const stemMesh = new THREE.Mesh(stemGeo, res.stemMat);
   stemGroup.add(stemMesh);
 
@@ -375,6 +385,10 @@ export function createAnimatedRoseRig(
       pivot,
       openRotX: 0.35 + idx * 0.08,
       openRotZ: idx % 2 === 0 ? 0.18 : -0.18,
+      restX: pt.x,
+      restY: pt.y,
+      restZ: pt.z,
+      baseRotX: -1.15,
     });
   });
 
@@ -382,6 +396,7 @@ export function createAnimatedRoseRig(
 
   // 2. Sculpted Multi-Tier Rose Bloom mounted at tip of curved stem
   const bloomGroup = new THREE.Group();
+  bloomGroup.rotation.order = 'XZY';
   const tipPos = stemCurve.getPoint(1);
   bloomGroup.position.copy(tipPos);
   root.add(bloomGroup);
@@ -424,7 +439,6 @@ export function createAnimatedRoseRig(
 
     bloomGroup.add(radialAnchor);
 
-    // Closed bud angle vs lush fully unfolded angle
     const closedTilt = 0.08 + tierNorm * 0.14;
     const openTilt = 0.24 + Math.pow(tierNorm, 0.88) * 0.96;
 
@@ -434,36 +448,117 @@ export function createAnimatedRoseRig(
       closedTilt,
       openTilt,
       tierNormalized: tierNorm,
+      baseRotX: closedTilt,
     });
   }
+
+  let currentStemGrow = 0;
+  let currentBendX = 0;
+  let currentBendZ = 0;
+  let currentTipDrop = 0;
+  let lastAppliedBendX = Number.NaN;
+  let lastAppliedBendZ = Number.NaN;
+  const safeStemH = Math.max(0.08, stemHeight);
+
+  const syncBloomTipPosition = () => {
+    bloomGroup.position.set(
+      (tipPos.x + currentBendX) * currentStemGrow,
+      (tipPos.y - currentTipDrop) * currentStemGrow,
+      (tipPos.z + currentBendZ) * currentStemGrow
+    );
+  };
+
+  const setStemBend = (tipBendX: number, tipBendZ: number) => {
+    currentBendX = tipBendX;
+    currentBendZ = tipBendZ;
+    const arcDrop = Math.min(safeStemH * 0.28, (tipBendX * tipBendX + tipBendZ * tipBendZ) * 0.36);
+    currentTipDrop = arcDrop;
+    syncBloomTipPosition();
+
+    if (
+      Math.abs(tipBendX - lastAppliedBendX) < 1e-5 &&
+      Math.abs(tipBendZ - lastAppliedBendZ) < 1e-5
+    ) {
+      return;
+    }
+    lastAppliedBendX = tipBendX;
+    lastAppliedBendZ = tipBendZ;
+
+    if (tipBendX === 0 && tipBendZ === 0) {
+      stemPosArr.set(stemRestPositions);
+      stemPosAttr.needsUpdate = true;
+      for (let i = 0; i < leafSlots.length; i++) {
+        const ls = leafSlots[i];
+        ls.pivot.position.set(ls.restX, ls.restY, ls.restZ);
+      }
+      return;
+    }
+
+    for (let i = 0; i < stemRestPositions.length; i += 3) {
+      const rx = stemRestPositions[i];
+      const ry = stemRestPositions[i + 1];
+      const rz = stemRestPositions[i + 2];
+      const u = THREE.MathUtils.clamp(ry / safeStemH, 0, 1);
+      const curve = Math.pow(u, 1.65);
+      const drop = arcDrop * Math.pow(u, 2.2);
+      stemPosArr[i] = rx + tipBendX * curve;
+      stemPosArr[i + 1] = ry - drop;
+      stemPosArr[i + 2] = rz + tipBendZ * curve;
+    }
+    stemPosAttr.needsUpdate = true;
+
+    for (let i = 0; i < leafSlots.length; i++) {
+      const ls = leafSlots[i];
+      const lu = THREE.MathUtils.clamp(ls.restY / safeStemH, 0, 1);
+      const lCurve = Math.pow(lu, 1.65);
+      const lDrop = arcDrop * Math.pow(lu, 2.2);
+      ls.pivot.position.set(
+        ls.restX + tipBendX * lCurve,
+        ls.restY - lDrop,
+        ls.restZ + tipBendZ * lCurve
+      );
+    }
+  };
+
+  const setWindFlutter = (leafFlutter: number, petalBreath: number) => {
+    for (let i = 0; i < leafSlots.length; i++) {
+      const ls = leafSlots[i];
+      ls.pivot.rotation.x = ls.baseRotX + leafFlutter * (i % 2 === 0 ? 1 : -0.75);
+    }
+    for (let i = 0; i < petalSlots.length; i++) {
+      const ps = petalSlots[i];
+      if (ps.tierNormalized > 0.55) {
+        ps.pivot.rotation.x = ps.baseRotX + petalBreath * ps.tierNormalized;
+      } else {
+        ps.pivot.rotation.x = ps.baseRotX;
+      }
+    }
+  };
 
   const setBloomProgress = (progress: number) => {
     const p = THREE.MathUtils.clamp(progress, 0, 1);
 
     // Phase 1 (0 -> 0.55): stem grows from ground
     const stemGrow = THREE.MathUtils.smoothstep(p, 0.0, 0.55);
+    currentStemGrow = stemGrow;
     stemGroup.scale.set(
       THREE.MathUtils.lerp(0.25, 1, stemGrow),
       Math.max(0.001, stemGrow),
       THREE.MathUtils.lerp(0.25, 1, stemGrow)
     );
-    bloomGroup.position.set(
-      tipPos.x * stemGrow,
-      tipPos.y * stemGrow,
-      tipPos.z * stemGrow
-    );
+    syncBloomTipPosition();
 
     // Phase 2 (0.25 -> 0.75): leaves unfurl outward from stem
     const leafUnfurl = THREE.MathUtils.smoothstep(p, 0.25, 0.78);
     for (let i = 0; i < leafSlots.length; i++) {
       const ls = leafSlots[i];
       ls.pivot.scale.setScalar(Math.max(0.001, leafUnfurl));
-      ls.pivot.rotation.x = THREE.MathUtils.lerp(-1.15, ls.openRotX, leafUnfurl);
+      ls.baseRotX = THREE.MathUtils.lerp(-1.15, ls.openRotX, leafUnfurl);
+      ls.pivot.rotation.x = ls.baseRotX;
       ls.pivot.rotation.z = ls.openRotZ * leafUnfurl;
     }
 
     // Phase 3 (0.28 -> 1.0): outer petals unfold first, then middle, then inner spiral
-    // Includes gentle ~2% anticipation contraction before blooming and soft overshoot settle
     const budScale = THREE.MathUtils.smoothstep(p, 0.2, 0.54);
     const anticipationDip = Math.sin(THREE.MathUtils.clamp((p - 0.24) / 0.14, 0, 1) * Math.PI) * 0.022;
     const bloomSettle = Math.sin(THREE.MathUtils.clamp((p - 0.78) / 0.22, 0, 1) * Math.PI) * 0.032;
@@ -471,18 +566,17 @@ export function createAnimatedRoseRig(
 
     for (let i = 0; i < petalSlots.length; i++) {
       const slot = petalSlots[i];
-      // Outer petals (tierNormalized=1) begin opening earlier than tight center petals
       const startOpen = 0.34 + (1.0 - slot.tierNormalized) * 0.28;
       const rawT = THREE.MathUtils.clamp((p - startOpen) / 0.36, 0, 1);
       const smoothT = rawT * rawT * (3 - 2 * rawT);
-      // Soft botanical overshoot near the end of each petal's unfurl
       const overshoot = rawT > 0.72 ? Math.sin(((rawT - 0.72) / 0.28) * Math.PI) * 0.055 : 0;
       const preTuck = rawT > 0 && rawT < 0.16 ? -Math.sin((rawT / 0.16) * Math.PI) * 0.028 : 0;
-      slot.pivot.rotation.x = THREE.MathUtils.lerp(
+      slot.baseRotX = THREE.MathUtils.lerp(
         slot.closedTilt,
         slot.openTilt,
         Math.max(0, smoothT + overshoot + preTuck)
       );
+      slot.pivot.rotation.x = slot.baseRotX;
     }
 
     // Calyx gently nods open as petals part
@@ -503,6 +597,8 @@ export function createAnimatedRoseRig(
     leafSlots,
     stamenCrown,
     setBloomProgress,
+    setStemBend,
+    setWindFlutter,
   };
 }
 

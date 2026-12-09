@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -31,7 +31,7 @@ import { createSoftGlowTexture, disposeObject3DTree } from '../experiences/utils
 import { VerdantHavenManager } from '../level2/VerdantHavenManager';
 import { VerdantHavenUiSnapshot } from '../level2/types';
 import { Level1CameraRig } from '../level1/CameraRig';
-import { createPlayerAvatar } from '../level1/PlayerAvatar';
+import { AvatarLoadState, createPlayerAvatar } from '../level1/PlayerAvatar';
 import { createIslandTerrain } from '../level1/IslandTerrain';
 import { createRockField } from '../level1/RockField';
 import { createLevel1Planets } from '../level1/PlanetShaders';
@@ -130,6 +130,10 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
   verdantActionsRef,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const retryAvatarLoadRef = useRef<(() => void) | null>(null);
+  const [avatarLoadState, setAvatarLoadState] = useState<AvatarLoadState>('loading');
+  const [avatarLoadError, setAvatarLoadError] = useState<string | null>(null);
+  const [isContextLost, setIsContextLost] = useState(false);
 
   const gameStageRef = useRef<GameStage>(gameStage);
   const collectedIdsRef = useRef<number[]>(collectedIds);
@@ -484,6 +488,15 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     const unsubscribeAvatar = avatarSettings.subscribe(() => {
       avatar.applyAppearance(avatarSettings.getSnapshot());
     });
+    setAvatarLoadState(avatar.getLoadState());
+    setAvatarLoadError(null);
+    retryAvatarLoadRef.current = () => avatar.retryLoad();
+    const unsubscribeAvatarLoad = avatar.onLoadStateChange((nextState, errMsg) => {
+      setAvatarLoadState(nextState);
+      setAvatarLoadError(
+        nextState === 'error' ? (errMsg ?? 'Unable to load explorer model.') : null
+      );
+    });
 
     const footstepDust = createFootstepDustPool(48);
     scene.add(footstepDust.points);
@@ -654,8 +667,10 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
 
     const handleContextLost = (e: Event) => {
       e.preventDefault();
+      setIsContextLost(true);
     };
     const handleContextRestored = () => {
+      setIsContextLost(false);
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.setPixelRatio(getTargetPixelRatio());
       buildComposer(qualitySettings.getPreset());
@@ -753,6 +768,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     let lastPointerY = 0;
     let dragAccumDist = 0;
     let lastClickDragDist = 0;
+    let isSprintHeld = false;
 
     const computeIsInL1Zone = (): boolean => {
       if (verdantManager.isFirstPersonMode() || verdantManager.isAirlockTransitioning()) {
@@ -837,7 +853,9 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         },
         triggerExperienceSecondaryInteract: () => {
           const handled = experienceController.handleSecondaryInteract(handles);
-          if (handled) avatar.triggerGesture('observe', 1.15);
+          if (handled && activeExperienceRef.current.song?.experienceType !== 'CELESTIAL_GARDEN') {
+            avatar.triggerGesture('observe', 1.15);
+          }
           return handled;
         },
         cycleExperienceCamera: () => {
@@ -889,6 +907,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     // 17. Pointer Drag Camera Orbit, Wheel Zoom, Click-to-Walk & Keyboard Input
     const clearHeldMovementKeys = () => {
       keysDownRef.current.clear();
+      isSprintHeld = false;
       inputController.resetTransient();
       playerTargetPos = null;
       playerVel.set(0, 0, 0);
@@ -1087,6 +1106,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       }
 
       const lower = e.key.toLowerCase();
+      isSprintHeld = e.shiftKey;
 
       // Letter / Botanical Journal page navigation intercepts A/D/Left/Right cleanly (Level 2)
       if (!e.repeat && verdantManager.isReadingInputCaptured()) {
@@ -1156,7 +1176,9 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
           activeExperienceRef.current.status !== 'idle' &&
           experienceController.handleSecondaryInteract(handles)
         ) {
-          avatar.triggerGesture('observe', 1.15);
+          if (activeExperienceRef.current.song?.experienceType !== 'CELESTIAL_GARDEN') {
+            avatar.triggerGesture('observe', 1.15);
+          }
           return;
         }
         verdantManager.handleSecondaryInteract();
@@ -1195,6 +1217,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     };
 
     const handleWindowKeyUp = (e: KeyboardEvent) => {
+      isSprintHeld = e.shiftKey;
       const moveKey = normalizeMoveKey(e);
       if (moveKey) {
         keysDownRef.current.delete(moveKey);
@@ -1294,6 +1317,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       inspectYaw = 0;
       inspectPitch = 0;
       keysDownRef.current.clear();
+      isSprintHeld = false;
       inputController.resetTransient();
       playerGroup.position.copy(playerPosRef.current);
       playerGroup.rotation.set(0, playerAngle, 0);
@@ -1477,7 +1501,19 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
 
       // Smoothly update player astronaut avatar animation, angular turn bank, head gaze & lunar footsteps
       const currentSpeed = Math.hypot(playerVel.x, playerVel.z);
-      const moveSpeedNorm = paused && !wardrobe ? 0 : Math.min(1, currentSpeed / 9.2);
+      const walkRefSpeed = isInL1Zone ? 5.6 : 6.6;
+      const runRefSpeed = isInL1Zone ? 8.8 : 9.8;
+      const moveSpeedNorm =
+        paused && !wardrobe
+          ? 0
+          : currentSpeed <= walkRefSpeed
+            ? (currentSpeed / walkRefSpeed) * 0.58
+            : 0.58 +
+              Math.min(
+                1,
+                (currentSpeed - walkRefSpeed) / Math.max(0.1, runRefSpeed - walkRefSpeed)
+              ) *
+                0.5;
       let angleDelta = playerAngle - prevPlayerAngle;
       while (angleDelta < -Math.PI) angleDelta += Math.PI * 2;
       while (angleDelta > Math.PI) angleDelta -= Math.PI * 2;
@@ -1595,10 +1631,10 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         shuttleGroup.scale.setScalar(THREE.MathUtils.lerp(1, 0.18, ease));
         camera.position.set(
           THREE.MathUtils.lerp(0, 0, ease),
-          THREE.MathUtils.lerp(13.5, 9.6, ease),
-          THREE.MathUtils.lerp(36, 15.8, ease)
+          THREE.MathUtils.lerp(13.5, 6.4, ease),
+          THREE.MathUtils.lerp(36, 11.2, ease)
         );
-        camera.lookAt(0, THREE.MathUtils.lerp(3.8, 1.4, ease), THREE.MathUtils.lerp(-14, 0, ease));
+        camera.lookAt(0, THREE.MathUtils.lerp(3.8, 1.5, ease), THREE.MathUtils.lerp(-14, 0, ease));
         if (transitionProgress >= 0.99) shuttleGroup.visible = false;
       } else if (stage === 'LEVEL1_BRIEF' || stage === 'LEVEL1_GAMEPLAY') {
         const revealCam =
@@ -1738,7 +1774,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
             _camRight.crossVectors(_camFwd, _worldUp).normalize();
           }
 
-          const maxSpeed = 9.2;
+          const walkSpeed = isInL1Zone ? 5.6 : 6.6;
+          const runSpeed = isInL1Zone ? 8.8 : 9.8;
           const accelFactor = 1 - Math.exp(-16 * simDelta);
           const decelFactor = 1 - Math.exp(-18 * simDelta);
 
@@ -1749,10 +1786,26 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
             }
             const mag = Math.hypot(axisRight, axisForward);
             const clampMag = Math.min(1, mag);
-            const normR = (axisRight / mag) * clampMag;
-            const normF = (axisForward / mag) * clampMag;
-            const desiredVx = (_camFwd.x * normF + _camRight.x * normR) * maxSpeed;
-            const desiredVz = (_camFwd.z * normF + _camRight.z * normR) * maxSpeed;
+            const dirR = axisRight / mag;
+            const dirF = axisForward / mag;
+            let targetMoveSpeed = walkSpeed;
+            if (isSprintHeld) {
+              targetMoveSpeed = runSpeed * Math.max(0.75, clampMag);
+            } else if (
+              inputController.state.isJoystickActive ||
+              ctrls.joystickVector.x !== 0 ||
+              ctrls.joystickVector.y !== 0
+            ) {
+              const joyRunBlend = THREE.MathUtils.smoothstep(clampMag, 0.72, 0.96);
+              const joyWalkScalar = THREE.MathUtils.clamp(clampMag / 0.72, 0.28, 1.0);
+              targetMoveSpeed = THREE.MathUtils.lerp(
+                walkSpeed * joyWalkScalar,
+                runSpeed,
+                joyRunBlend
+              );
+            }
+            const desiredVx = (_camFwd.x * dirF + _camRight.x * dirR) * targetMoveSpeed;
+            const desiredVz = (_camFwd.z * dirF + _camRight.z * dirR) * targetMoveSpeed;
             playerVel.x = THREE.MathUtils.lerp(playerVel.x, desiredVx, accelFactor);
             playerVel.z = THREE.MathUtils.lerp(playerVel.z, desiredVz, accelFactor);
           } else if (playerTargetPos) {
@@ -1763,8 +1816,15 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
             if (distToTarget > 0.35) {
               const dx = (playerTargetPos.x - playerPosRef.current.x) / distToTarget;
               const dz = (playerTargetPos.z - playerPosRef.current.z) / distToTarget;
-              playerVel.x = THREE.MathUtils.lerp(playerVel.x, dx * maxSpeed, accelFactor);
-              playerVel.z = THREE.MathUtils.lerp(playerVel.z, dz * maxSpeed, accelFactor);
+              const runBlend = THREE.MathUtils.smoothstep(distToTarget, 4.5, 8.5);
+              const arriveEase = THREE.MathUtils.smoothstep(distToTarget, 0.35, 1.35);
+              const targetClickSpeed = THREE.MathUtils.lerp(
+                walkSpeed * (0.45 + 0.55 * arriveEase),
+                runSpeed,
+                runBlend
+              );
+              playerVel.x = THREE.MathUtils.lerp(playerVel.x, dx * targetClickSpeed, accelFactor);
+              playerVel.z = THREE.MathUtils.lerp(playerVel.z, dz * targetClickSpeed, accelFactor);
             } else {
               playerTargetPos = null;
               playerVel.x = THREE.MathUtils.lerp(playerVel.x, 0, decelFactor);
@@ -1780,6 +1840,34 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
 
           playerPosRef.current.x += playerVel.x * simDelta;
           playerPosRef.current.z += playerVel.z * simDelta;
+
+          // Smooth circular slide-out collision against Level 1 crystal clusters & perimeter boulders
+          if (isInL1Zone && terrain.obstacleSpheres.length > 0) {
+            const playerRadius = 0.56;
+            let rx = playerPosRef.current.x;
+            let rz = playerPosRef.current.z;
+            for (let i = 0; i < terrain.obstacleSpheres.length; i++) {
+              const obs = terrain.obstacleSpheres[i];
+              const dx = rx - obs.center.x;
+              const dz = rz - obs.center.z;
+              const minDist = obs.radius * 0.78 + playerRadius;
+              const distSq = dx * dx + dz * dz;
+              if (distSq < minDist * minDist) {
+                const dist = Math.sqrt(distSq);
+                const nx = dist > 1e-4 ? dx / dist : 1;
+                const nz = dist > 1e-4 ? dz / dist : 0;
+                rx = obs.center.x + nx * minDist;
+                rz = obs.center.z + nz * minDist;
+                const vn = playerVel.x * nx + playerVel.z * nz;
+                if (vn < 0) {
+                  playerVel.x -= vn * nx;
+                  playerVel.z -= vn * nz;
+                }
+              }
+            }
+            playerPosRef.current.x = rx;
+            playerPosRef.current.z = rz;
+          }
 
           const speed = Math.hypot(playerVel.x, playerVel.z);
           if (speed > 0.2) {
@@ -2042,6 +2130,12 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
           5,
           delta
         );
+        scene.environmentIntensity = THREE.MathUtils.damp(
+          scene.environmentIntensity,
+          baseline.environmentIntensity,
+          5,
+          delta
+        );
         if (bloomPass) {
           const targetStrength = mood.isInsideGreenhouse
             ? THREE.MathUtils.lerp(0.11, 0.08, mood.spotlightAlpha)
@@ -2108,10 +2202,16 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
           pathMat.color.lerp(baseline.pathColor, arcAlpha);
           pathMat.emissive.lerp(baseline.pathEmissive, arcAlpha);
 
+          scene.environmentIntensity = THREE.MathUtils.damp(
+            scene.environmentIntensity,
+            baseline.environmentIntensity + wardrobeLift * 0.22,
+            wardrobeLift ? 5.5 : 3.2,
+            delta
+          );
           renderer.toneMappingExposure = THREE.MathUtils.damp(
             renderer.toneMappingExposure,
-            baseline.exposure,
-            3.5,
+            baseline.exposure + wardrobeLift * 0.07,
+            wardrobeLift ? 5.5 : 3.5,
             delta
           );
           if (bloomPass) {
@@ -2181,6 +2281,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       clearTimeout(frameId);
       unsubscribeQuality();
       unsubscribeAvatar();
+      unsubscribeAvatarLoad();
+      retryAvatarLoadRef.current = null;
       domEl.removeEventListener('pointerdown', handlePointerDown);
       domEl.removeEventListener('wheel', handleWheel);
       domEl.removeEventListener('contextmenu', handleContextMenu);
@@ -2218,9 +2320,65 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
   }, []);
 
   return (
-    <div
-      ref={containerRef}
-      className="absolute inset-0 w-full h-full overflow-hidden select-none touch-none bg-[#0b0a1f] cursor-grab active:cursor-grabbing"
-    />
+    <div className="absolute inset-0 w-full h-full overflow-hidden select-none touch-none bg-[#0b0a1f] cursor-grab active:cursor-grabbing">
+      <div ref={containerRef} className="absolute inset-0 w-full h-full" />
+
+      {avatarLoadState === 'loading' && !isContextLost && (gameStage === 'LEVEL1_GAMEPLAY' || isWardrobeOpen) && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2.5 rounded-full border border-[#eef0f6]/15 bg-[#0e1024]/88 px-4 py-1.5 text-[11px] tracking-[0.12em] uppercase text-[#eef0f6]/82 shadow-lg"
+        >
+          <span className="h-2 w-2 rounded-full bg-[#9ae4ff] animate-pulse" />
+          <span>Loading explorer model…</span>
+        </div>
+      )}
+
+      {avatarLoadState === 'error' && !isContextLost && (
+        <div
+          role="alert"
+          className="absolute bottom-8 left-1/2 -translate-x-1/2 z-40 flex flex-col sm:flex-row items-center gap-3 rounded-xl border border-[#f2a65a]/35 bg-[#12142b]/95 px-5 py-3 text-xs text-[#eef0f6] shadow-2xl max-w-md cursor-default"
+        >
+          <div className="text-center sm:text-left">
+            <div className="font-semibold tracking-[0.06em] uppercase text-[#f0d698]">
+              Explorer model unavailable
+            </div>
+            <div className="text-[#eef0f6]/72 text-[11px] mt-0.5">
+              {avatarLoadError || 'The 3D astronaut file could not be loaded.'}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => retryAvatarLoadRef.current?.()}
+            className="shrink-0 rounded-lg border border-[#9ae4ff]/45 bg-[#9ae4ff]/15 hover:bg-[#9ae4ff]/25 px-3.5 py-1.5 text-[11px] font-medium uppercase tracking-[0.1em] text-[#eef0f6] transition-colors cursor-pointer"
+          >
+            Retry Model
+          </button>
+        </div>
+      )}
+
+      {isContextLost && (
+        <div
+          role="alert"
+          className="absolute inset-0 z-50 flex items-center justify-center bg-[#0b0a1f]/90 px-6 cursor-default"
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-[#eef0f6]/18 bg-[#12142b]/95 p-6 text-center shadow-2xl">
+            <div className="text-xs font-semibold uppercase tracking-[0.16em] text-[#f0d698]">
+              Graphics context paused
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-[#eef0f6]/75">
+              Waiting for WebGL to restore automatically. If the scene does not resume, reload the view.
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="mt-4 rounded-lg border border-[#9ae4ff]/45 bg-[#9ae4ff]/15 hover:bg-[#9ae4ff]/25 px-4 py-2 text-[11px] font-medium uppercase tracking-[0.12em] text-[#eef0f6] transition-colors cursor-pointer"
+            >
+              Reload View
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 };
