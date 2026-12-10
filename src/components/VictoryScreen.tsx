@@ -61,8 +61,8 @@ export const VictoryScreen: React.FC<VictoryScreenProps> = ({
   const selectedCover = coverUrls.get(selectedSong.id) || '';
 
   return (
-    <div className="fixed inset-0 z-40 bg-[#0b0a1f]/92 backdrop-blur-[6px] overflow-y-auto p-5 sm:p-10 flex flex-col items-center justify-start text-[#f3eef8] l1-safe-top l1-safe-bottom l1-safe-left l1-safe-right">
-      <div className="max-w-4xl w-full my-auto space-y-7 l1-panel-in">
+    <div className="fixed inset-0 z-40 bg-[#0b0a1f]/92 backdrop-blur-[6px] overflow-y-auto l1-scroll-y p-4 sm:p-10 flex flex-col items-center justify-start text-[#f3eef8] l1-safe-top l1-safe-bottom l1-safe-left l1-safe-right">
+      <div className="max-w-4xl w-full my-auto space-y-5 sm:space-y-7 l1-panel-in">
         {/* Header */}
         <div className="text-center space-y-2.5">
           <div className="flex justify-center">
@@ -122,7 +122,7 @@ export const VictoryScreen: React.FC<VictoryScreenProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0 w-full md:w-auto justify-end">
+              <div className="flex flex-wrap items-center gap-2 shrink-0 w-full md:w-auto justify-end">
                 {isSelectedPlaying ? (
                   <L1Button variant="secondary" size="sm" onClick={handleStopSong}>
                     <Square className="w-3.5 h-3.5 fill-current text-[#e3b29c]" />
@@ -157,7 +157,7 @@ export const VictoryScreen: React.FC<VictoryScreenProps> = ({
           )}
 
           {/* 7-Song Thumbnail Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
             {SONGS_DATA.map((song) => {
               const isSelected = selectedSong?.id === song.id;
               const thumb = coverUrls.get(song.id) || '';
@@ -166,7 +166,7 @@ export const VictoryScreen: React.FC<VictoryScreenProps> = ({
                   key={song.id}
                   type="button"
                   onClick={() => setSelectedSong(song)}
-                  className={`p-2.5 rounded-xl border text-left transition-all flex items-center gap-3 cursor-pointer ${
+                  className={`min-h-[52px] p-2.5 rounded-xl border text-left transition-all flex items-center gap-3 cursor-pointer ${
                     isSelected
                       ? 'bg-[#2a1745]/90 border-[#f1dfb4]/75'
                       : 'bg-[#120b24]/60 border-[#f1dfb4]/14 hover:border-[#e3b29c]/45'

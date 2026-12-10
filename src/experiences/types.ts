@@ -98,6 +98,7 @@ export interface ISongExperience {
   cycleCameraAngle?(handles: ExperienceSceneHandles): boolean;
   getCameraModeLabel?(): string | null;
   stepMemory?(direction: -1 | 1, handles: ExperienceSceneHandles): boolean;
+  getMemoryCounter?(): { current: number; total: number } | null;
   dispose(handles: ExperienceSceneHandles): void;
 }
 

@@ -13,6 +13,8 @@ interface HUDProps {
   setPlayerControls: React.Dispatch<React.SetStateAction<PlayerControls>>;
   locationTitle?: string;
   hideControlsGuide?: boolean;
+  isTouchFirst?: boolean;
+  isShortLandscape?: boolean;
   onSkipToLevel2?: () => void;
   showSkipToLevel2?: boolean;
   onMuteChange?: (muted: boolean) => void;
@@ -35,6 +37,8 @@ export const HUD: React.FC<HUDProps> = ({
   setPlayerControls,
   locationTitle = 'Asteroid of Echoes',
   hideControlsGuide = false,
+  isTouchFirst = false,
+  isShortLandscape = false,
   onSkipToLevel2,
   showSkipToLevel2 = false,
   onMuteChange,
@@ -65,13 +69,13 @@ export const HUD: React.FC<HUDProps> = ({
   const pct = totalCount > 0 ? Math.min(100, Math.max(0, (collectedCount / totalCount) * 100)) : 0;
 
   return (
-    <div className="theme-verdant absolute inset-0 z-10 pointer-events-none flex flex-col justify-between p-4 md:p-6 select-none">
+    <div className="theme-verdant absolute inset-0 z-10 pointer-events-none flex flex-col justify-between p-3 sm:p-4 md:p-6 l1-safe-top l1-safe-bottom l1-safe-left l1-safe-right select-none">
       {/* Top Bar */}
-      <div className="flex items-start justify-between w-full gap-3">
+      <div className="flex items-start justify-between w-full gap-2 sm:gap-3">
         <div className="flex flex-col items-start gap-2 min-w-0">
-          <div className="vh-panel rounded-xl px-4 py-2.5 pointer-events-auto max-w-xs">
-            <div className="flex items-baseline justify-between gap-4 mb-1.5">
-              <span className="font-display text-lg font-medium tracking-wide text-[#f6f1e7] leading-none truncate">
+          <div className="vh-panel rounded-xl px-3.5 sm:px-4 py-2 sm:py-2.5 pointer-events-auto max-w-[13.5rem] sm:max-w-xs">
+            <div className="flex items-baseline justify-between gap-2 sm:gap-4 mb-1.5">
+              <span className="font-display text-base sm:text-lg font-medium tracking-wide text-[#f6f1e7] leading-none truncate">
                 {locationTitle}
               </span>
               <span className="font-mono text-[11px] tabular-nums text-[#e6d3a7] shrink-0">
@@ -79,7 +83,7 @@ export const HUD: React.FC<HUDProps> = ({
               </span>
             </div>
 
-            <div className="w-44 sm:w-56 bg-[#f6f1e7]/12 rounded-full h-1 overflow-hidden">
+            <div className="w-36 sm:w-56 bg-[#f6f1e7]/12 rounded-full h-1 overflow-hidden">
               <div
                 className="bg-gradient-to-r from-[#9cb5a3] to-[#e6d3a7] h-full transition-[width] duration-500 rounded-full"
                 style={{ width: `${pct}%` }}
@@ -92,7 +96,7 @@ export const HUD: React.FC<HUDProps> = ({
               type="button"
               onClick={onSkipToLevel2}
               id="skip-to-level2-button"
-              className="vh-btn-secondary pointer-events-auto min-h-[40px] inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-medium text-[#e6d3a7] cursor-pointer"
+              className="vh-btn-secondary pointer-events-auto min-h-[44px] inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-medium text-[#e6d3a7] cursor-pointer"
               title="Skip directly to Level 2: The Verdant Haven"
             >
               <Compass className="w-3.5 h-3.5 text-[#9cb5a3]" />
@@ -103,11 +107,11 @@ export const HUD: React.FC<HUDProps> = ({
         </div>
 
         {/* Top Right Actions */}
-        <div className="flex items-center gap-2 pointer-events-auto shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto shrink-0">
           <button
             type="button"
             onClick={handleCycleQuality}
-            className="vh-btn-secondary min-h-[42px] flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap cursor-pointer"
+            className="vh-btn-secondary min-h-[44px] flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap cursor-pointer"
             title="Switch visual quality preset"
             aria-label={`Visual quality: ${QUALITY_LABELS[qualityLevel]}`}
           >
@@ -119,7 +123,7 @@ export const HUD: React.FC<HUDProps> = ({
           <button
             type="button"
             onClick={onOpenJukebox}
-            className="vh-btn-secondary min-h-[42px] flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap cursor-pointer"
+            className="vh-btn-secondary min-h-[44px] min-w-[44px] flex items-center justify-center gap-2 px-3 sm:px-3.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap cursor-pointer"
             aria-label="Open Album Collection"
           >
             <Disc className="w-4 h-4 text-[#9cb5a3]" />
@@ -129,7 +133,7 @@ export const HUD: React.FC<HUDProps> = ({
           <button
             type="button"
             onClick={handleToggleSound}
-            className="vh-btn-secondary min-h-[42px] min-w-[42px] p-2.5 rounded-xl flex items-center justify-center cursor-pointer"
+            className="vh-btn-secondary min-h-[44px] min-w-[44px] p-2.5 rounded-xl flex items-center justify-center cursor-pointer"
             title={isMuted ? 'Unmute Audio' : 'Mute Audio'}
             aria-label={isMuted ? 'Unmute Audio' : 'Mute Audio'}
           >
@@ -143,16 +147,18 @@ export const HUD: React.FC<HUDProps> = ({
       </div>
 
       {/* Subtle Controls Hint (hidden while inside a song experience or first-person greenhouse) */}
-      {showControlsGuide && !isInExperience && !hideControlsGuide && (
-        <div className="self-center vh-panel rounded-xl px-4 py-2 text-xs text-[#eae2d2]/85 flex items-center gap-2.5 pointer-events-auto max-w-[92vw]">
+      {showControlsGuide && !isInExperience && !hideControlsGuide && !isShortLandscape && (
+        <div className="self-center vh-panel rounded-xl px-3.5 py-2 text-xs text-[#eae2d2]/85 flex items-center gap-2 pointer-events-auto max-w-[92vw]">
           <Move className="w-3.5 h-3.5 text-[#9cb5a3] shrink-0" />
           <span className="truncate">
-            WASD / Arrows to walk · Drag to look · Click pathway to guide
+            {isTouchFirst
+              ? 'Use pad to walk · Drag to look · Tap pathway to guide'
+              : 'WASD / Arrows to walk · Drag to look · Click pathway to guide'}
           </span>
           <button
             type="button"
             onClick={() => setShowControlsGuide(false)}
-            className="text-[#b9b09f] hover:text-[#f6f1e7] ml-1 text-base leading-none px-1.5 py-0.5 cursor-pointer"
+            className="min-w-[32px] min-h-[32px] inline-flex items-center justify-center text-[#b9b09f] hover:text-[#f6f1e7] text-base leading-none cursor-pointer shrink-0"
             aria-label="Dismiss movement hint"
           >
             ×
@@ -162,7 +168,13 @@ export const HUD: React.FC<HUDProps> = ({
 
       {/* Botanical Touch Virtual D-Pad for Mobile / Touch screens */}
       <div className="flex items-end justify-start w-full">
-        <div className="vh-panel pointer-events-auto grid grid-cols-3 gap-1.5 w-36 h-36 md:hidden p-2 rounded-2xl touch-none">
+        <div
+          className={`vh-panel pointer-events-auto grid-cols-3 gap-1.5 p-2 rounded-2xl touch-none transition-[margin] duration-200 ${
+            isTouchFirst ? 'grid' : 'grid md:hidden'
+          } ${isShortLandscape ? 'w-32 h-32' : 'w-36 h-36'} ${
+            isInExperience ? 'mb-24 sm:mb-28' : ''
+          }`}
+        >
           <div />
           <button
             type="button"

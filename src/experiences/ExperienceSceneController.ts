@@ -205,6 +205,10 @@ export class ExperienceSceneController {
     return this.activeExperience.stepMemory(direction, handles);
   }
 
+  public getMemoryCounter(): { current: number; total: number } | null {
+    return this.activeExperience?.getMemoryCounter?.() ?? null;
+  }
+
   public getContextualPrompt(handles: ExperienceSceneHandles): ExperiencePromptInfo | null {
     if (!this.activeExperience) return null;
     const base = this.activeExperience.getContextualPrompt?.(handles) ?? null;

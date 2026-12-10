@@ -285,21 +285,25 @@ export class Level1CameraRig {
     wardrobeZoom = 1.0,
     wardrobeFocusY = 0.98
   ): void {
-    const safeZoom = THREE.MathUtils.clamp(wardrobeZoom, 0.55, 1.75);
+    const safeZoom = THREE.MathUtils.clamp(wardrobeZoom, 0.65, 1.75);
     const gentleSway = Math.abs(wardrobeYawOffset) < 0.001 ? Math.sin(elapsed * 0.34) * 0.045 : 0;
     const angle = playerRotY + wardrobeYawOffset + gentleSway;
-    const dist = 3.85 / safeZoom;
+    const portraitScale =
+      camera.aspect < 0.95 ? 1 + (0.95 - Math.max(0.45, camera.aspect)) * 0.45 : 1.0;
+    const dist = (3.85 * portraitScale) / safeZoom;
 
     const camX = playerPos.x + Math.sin(angle) * dist;
     const camZ = playerPos.z + Math.cos(angle) * dist;
     const camY = playerPos.y + wardrobeFocusY + 0.16 / safeZoom;
 
-    // Slight right lookAt bias on wide screens centers character between 215px left rail and 375px right panel
+    // Slight right lookAt bias on wide screens centers character between 215px left rail and 352px right panel;
+    // Slight downward lookAt bias on portrait lifts character into the upper preview pane above mobile sheet.
     const hBias = camera.aspect > 1.28 ? 0.2 / safeZoom : 0;
+    const vPortraitOffset = camera.aspect < 0.92 ? -0.24 / safeZoom : 0;
     const rightX = Math.cos(angle);
     const rightZ = -Math.sin(angle);
     const lookX = playerPos.x + rightX * hBias;
-    const lookY = playerPos.y + wardrobeFocusY;
+    const lookY = playerPos.y + wardrobeFocusY + vPortraitOffset;
     const lookZ = playerPos.z + rightZ * hBias;
 
     const a = 1 - Math.exp(-8.5 * Math.max(0.001, delta));

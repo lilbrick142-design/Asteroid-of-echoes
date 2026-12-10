@@ -2,6 +2,8 @@ export interface DeviceProfile {
   isTouchFirst: boolean;
   isSmallPhone: boolean;
   isPortrait: boolean;
+  isShortLandscape: boolean;
+  isNarrowPortrait: boolean;
   isIosSafari: boolean;
   isStandalone: boolean;
   isDevFlag: boolean;
@@ -32,6 +34,8 @@ export function computeDeviceProfile(): DeviceProfile {
       isTouchFirst: false,
       isSmallPhone: false,
       isPortrait: false,
+      isShortLandscape: false,
+      isNarrowPortrait: false,
       isIosSafari: false,
       isStandalone: false,
       isDevFlag: false,
@@ -41,15 +45,18 @@ export function computeDeviceProfile(): DeviceProfile {
     };
   }
 
-  const w = window.innerWidth || 1280;
-  const h = window.innerHeight || 720;
+  const vv = window.visualViewport;
+  const w = Math.round(vv?.width || window.innerWidth || 1280);
+  const h = Math.round(vv?.height || window.innerHeight || 720);
   const shortSide = Math.min(w, h);
   const coarse =
     typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
   const maxTouchPoints = navigator.maxTouchPoints || 0;
   const isTouchFirst = coarse && maxTouchPoints > 0;
-  const isSmallPhone = isTouchFirst && shortSide < 500;
+  const isSmallPhone = isTouchFirst && shortSide < 520;
   const isPortrait = h > w * 1.02;
+  const isShortLandscape = !isPortrait && h < 520;
+  const isNarrowPortrait = isPortrait && w < 560;
 
   const ua = navigator.userAgent || '';
   const isIos =
@@ -66,6 +73,8 @@ export function computeDeviceProfile(): DeviceProfile {
     isTouchFirst,
     isSmallPhone,
     isPortrait,
+    isShortLandscape,
+    isNarrowPortrait,
     isIosSafari,
     isStandalone,
     isDevFlag: readSearchFlag('dev'),
@@ -85,6 +94,8 @@ function handleEnvChange() {
     next.isTouchFirst !== cachedProfile.isTouchFirst ||
     next.isSmallPhone !== cachedProfile.isSmallPhone ||
     next.isPortrait !== cachedProfile.isPortrait ||
+    next.isShortLandscape !== cachedProfile.isShortLandscape ||
+    next.isNarrowPortrait !== cachedProfile.isNarrowPortrait ||
     next.viewportWidth !== cachedProfile.viewportWidth ||
     next.viewportHeight !== cachedProfile.viewportHeight
   ) {
@@ -102,7 +113,16 @@ export const deviceProfileStore = {
     if (!bound && typeof window !== 'undefined') {
       bound = true;
       window.addEventListener('resize', handleEnvChange, { passive: true });
-      window.addEventListener('orientationchange', handleEnvChange, { passive: true });
+      window.visualViewport?.addEventListener('resize', handleEnvChange, { passive: true });
+      window.addEventListener(
+        'orientationchange',
+        () => {
+          handleEnvChange();
+          window.setTimeout(handleEnvChange, 120);
+          window.setTimeout(handleEnvChange, 340);
+        },
+        { passive: true }
+      );
     }
     return () => {
       listeners.delete(cb);
@@ -110,7 +130,7 @@ export const deviceProfileStore = {
   },
 };
 
-export async function enterImmersiveLandscape(): Promise<{
+export async function enterImmersiveLandscape(lockOrientation = false): Promise<{
   fullscreenEntered: boolean;
   orientationLocked: boolean;
   wakeLocked: boolean;
@@ -119,7 +139,7 @@ export async function enterImmersiveLandscape(): Promise<{
   let orientationLocked = false;
   let wakeLocked = false;
 
-  if (typeof document !== 'undefined') {
+  if (lockOrientation && typeof document !== 'undefined') {
     const docEl = document.documentElement as HTMLElement & {
       webkitRequestFullscreen?: () => Promise<void> | void;
     };
@@ -138,18 +158,18 @@ export async function enterImmersiveLandscape(): Promise<{
     } catch {
       fullscreenEntered = false;
     }
-  }
 
-  try {
-    const orient = screen.orientation as ScreenOrientation & {
-      lock?: (mode: string) => Promise<void>;
-    };
-    if (orient && typeof orient.lock === 'function') {
-      await orient.lock('landscape');
-      orientationLocked = true;
+    try {
+      const orient = screen.orientation as ScreenOrientation & {
+        lock?: (mode: string) => Promise<void>;
+      };
+      if (orient && typeof orient.lock === 'function') {
+        await orient.lock('landscape');
+        orientationLocked = true;
+      }
+    } catch {
+      orientationLocked = false;
     }
-  } catch {
-    orientationLocked = false;
   }
 
   try {

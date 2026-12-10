@@ -6,6 +6,42 @@
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.l1-scroll-y {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (pointer: coarse) {
+  .theme-l1 input[type="range"].l1-range::-webkit-slider-thumb,
+  .theme-verdant input[type="range"].vh-range::-webkit-slider-thumb,
+  input[type="range"].ward-range::-webkit-slider-thumb {
+    width: 20px;
+    height: 20px;
+    margin-top: -9px;
+  }
+
+  .theme-l1 input[type="range"].l1-range::-moz-range-thumb,
+  .theme-verdant input[type="range"].vh-range::-moz-range-thumb,
+  input[type="range"].ward-range::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+  }
+}
+
 @keyframes fadeIn {
   from {
     opacity: 0;

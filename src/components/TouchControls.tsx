@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { Camera, Sparkles, Wand2 } from 'lucide-react';
 import { ContextualPromptInfo } from '../types';
 import { inputController } from '../services/inputController';
@@ -8,27 +8,37 @@ interface TouchControlsProps {
   touchSize: number; // 0.8 - 1.3
   touchOpacity: number; // 0.3 - 0.9
   leftHanded: boolean;
+  isPortrait?: boolean;
+  isShortLandscape?: boolean;
+  hasActiveExperience?: boolean;
   prompt?: ContextualPromptInfo | null;
   onPromptAction?: (actionId: ContextualPromptInfo['actionId']) => void;
+  onTapCanvas?: (clientX: number, clientY: number) => void;
 }
 
 const DEAD_ZONE = 0.12;
+const TAP_MAX_MOVE_PX = 9;
+const TAP_MAX_DURATION_MS = 340;
 
 /**
- * Multi-touch landscape controls for Level 1.
- * - Floating joystick in the movement 40% zone (left by default, right when leftHanded).
- * - Camera look + 2-finger pinch zoom in the remaining 60% zone.
- * - Writes directly to `inputController` and updates ring/knob DOM transforms via refs
- *   so there are ZERO React state re-renders during drag.
- * - Renders a contextual 72px action button only when a valid prompt exists.
+ * Multi-touch portrait & landscape controls for Level 1.
+ * - Floating joystick in the movement zone (left by default, right when leftHanded).
+ * - Camera look + 2-finger pinch zoom in the remaining look zone.
+ * - Short single-finger taps in the look zone forward directly to 3D raycast selection.
+ * - Lifts anchors & action buttons cleanly clear of the ExperienceHUD bottom playback dock.
+ * - Resets pointer state on window blur / visibilitychange so controls never stick.
  */
 export const TouchControls: React.FC<TouchControlsProps> = ({
   enabled,
   touchSize,
   touchOpacity,
   leftHanded,
+  isPortrait = false,
+  isShortLandscape = false,
+  hasActiveExperience = false,
   prompt = null,
   onPromptAction,
+  onTapCanvas,
 }) => {
   const joyBaseRef = useRef<HTMLDivElement | null>(null);
   const joyKnobRef = useRef<HTMLDivElement | null>(null);
@@ -41,6 +51,25 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
 
   const lookPointers = useRef<Map<number, { x: number; y: number }>>(new Map());
   const prevPinchDist = useRef<number | null>(null);
+  const tapCandidateRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    startTime: number;
+  } | null>(null);
+
+  const resetAllTouches = useCallback(() => {
+    joyState.current.pointerId = null;
+    lookPointers.current.clear();
+    prevPinchDist.current = null;
+    tapCandidateRef.current = null;
+    inputController.setTouchMove(0, 0, false);
+    inputController.state.isDraggingLook = false;
+    if (joyBaseRef.current) joyBaseRef.current.style.opacity = '0';
+    if (joyKnobRef.current) {
+      joyKnobRef.current.style.transform = 'translate3d(0px, 0px, 0)';
+    }
+  }, []);
 
   useEffect(() => {
     joyState.current.maxRadius = 48 * touchSize;
@@ -48,25 +77,36 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
 
   useEffect(() => {
     if (!enabled) {
-      joyState.current.pointerId = null;
-      lookPointers.current.clear();
-      prevPinchDist.current = null;
-      inputController.setTouchMove(0, 0, false);
-      if (joyBaseRef.current) joyBaseRef.current.style.opacity = '0';
+      resetAllTouches();
+      return;
     }
-    return () => {
-      inputController.setTouchMove(0, 0, false);
+    const onVisibilityOrBlur = () => {
+      if (document.visibilityState === 'hidden' || !document.hasFocus()) {
+        resetAllTouches();
+      }
     };
-  }, [enabled]);
+    window.addEventListener('blur', resetAllTouches);
+    document.addEventListener('visibilitychange', onVisibilityOrBlur);
+    return () => {
+      window.removeEventListener('blur', resetAllTouches);
+      document.removeEventListener('visibilitychange', onVisibilityOrBlur);
+      resetAllTouches();
+    };
+  }, [enabled, resetAllTouches]);
 
   if (!enabled) return null;
 
-  const baseDiameter = Math.round(112 * touchSize);
-  const knobDiameter = Math.round(44 * touchSize);
+  const sizeScale = isPortrait ? Math.min(touchSize, 1.1) : touchSize;
+  const baseDiameter = Math.round(108 * sizeScale);
+  const knobDiameter = Math.round(42 * sizeScale);
 
   const handleJoyDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (joyState.current.pointerId !== null) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore synthetic events
+    }
     joyState.current.pointerId = e.pointerId;
     joyState.current.originX = e.clientX;
     joyState.current.originY = e.clientY;
@@ -120,6 +160,11 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
     if (joyKnobRef.current) {
       joyKnobRef.current.style.transform = 'translate3d(0px, 0px, 0)';
     }
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
   };
 
   const computePinchDist = (): number | null => {
@@ -129,10 +174,25 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
   };
 
   const handleLookDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
     lookPointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     prevPinchDist.current = computePinchDist();
     inputController.state.isDraggingLook = true;
+
+    if (lookPointers.current.size === 1) {
+      tapCandidateRef.current = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        startTime: performance.now(),
+      };
+    } else {
+      tapCandidateRef.current = null;
+    }
   };
 
   const handleLookMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -141,6 +201,13 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
     const dx = e.clientX - prev.x;
     const dy = e.clientY - prev.y;
     lookPointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    const tap = tapCandidateRef.current;
+    if (tap && tap.pointerId === e.pointerId) {
+      if (Math.hypot(e.clientX - tap.startX, e.clientY - tap.startY) > TAP_MAX_MOVE_PX) {
+        tapCandidateRef.current = null;
+      }
+    }
 
     if (lookPointers.current.size >= 2) {
       const dist = computePinchDist();
@@ -154,26 +221,52 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
     }
   };
 
-  const handleLookUp = (e: React.PointerEvent<HTMLDivElement>) => {
+  const finishLookPointer = (e: React.PointerEvent<HTMLDivElement>, allowTap: boolean) => {
+    const tap = tapCandidateRef.current;
+    if (allowTap && tap && tap.pointerId === e.pointerId) {
+      const elapsed = performance.now() - tap.startTime;
+      const moved = Math.hypot(e.clientX - tap.startX, e.clientY - tap.startY);
+      if (elapsed <= TAP_MAX_DURATION_MS && moved <= TAP_MAX_MOVE_PX) {
+        onTapCanvas?.(e.clientX, e.clientY);
+      }
+    }
+    if (tap && tap.pointerId === e.pointerId) {
+      tapCandidateRef.current = null;
+    }
+
     lookPointers.current.delete(e.pointerId);
     prevPinchDist.current = computePinchDist();
     if (lookPointers.current.size === 0) {
       inputController.state.isDraggingLook = false;
     }
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
   };
 
   const showActionBtn = Boolean(prompt && prompt.actionId !== 'none');
+  const joyWidthCls = isPortrait ? 'w-[42%]' : 'w-[40%]';
+  const lookWidthCls = isPortrait ? 'w-[58%]' : 'w-[60%]';
+  const anchorBottomCls = hasActiveExperience
+    ? isShortLandscape
+      ? 'bottom-20'
+      : 'bottom-28 sm:bottom-32'
+    : isShortLandscape
+      ? 'bottom-4'
+      : 'bottom-7 sm:bottom-8';
 
   return (
     <div className="fixed inset-0 z-15 pointer-events-none select-none">
-      {/* Movement floating joystick zone (40% width) */}
+      {/* Movement floating joystick zone */}
       <div
         onPointerDown={handleJoyDown}
         onPointerMove={handleJoyMove}
         onPointerUp={handleJoyUp}
         onPointerCancel={handleJoyUp}
         aria-label="Movement joystick zone"
-        className={`fixed top-16 bottom-0 w-[40%] pointer-events-auto touch-none ${
+        className={`fixed top-16 bottom-0 ${joyWidthCls} pointer-events-auto touch-none ${
           leftHanded ? 'right-0' : 'left-0'
         }`}
       >
@@ -182,25 +275,25 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
           aria-hidden="true"
           style={{
             opacity: touchOpacity * 0.34,
-            width: Math.round(76 * touchSize),
-            height: Math.round(76 * touchSize),
+            width: Math.round(72 * sizeScale),
+            height: Math.round(72 * sizeScale),
           }}
-          className={`absolute bottom-7 rounded-full border border-[#f1dfb4]/35 flex items-center justify-center pointer-events-none ${
-            leftHanded ? 'right-7' : 'left-7'
+          className={`absolute ${anchorBottomCls} rounded-full border border-[#f1dfb4]/35 flex items-center justify-center pointer-events-none transition-[bottom] duration-200 ${
+            leftHanded ? 'right-4 sm:right-7' : 'left-4 sm:left-7'
           }`}
         >
           <span className="w-3 h-3 rounded-full bg-[#f1dfb4]/40" />
         </div>
       </div>
 
-      {/* Camera look & pinch zoom zone (60% width) */}
+      {/* Camera look, tap selection & 2-finger pinch zoom zone */}
       <div
         onPointerDown={handleLookDown}
         onPointerMove={handleLookMove}
-        onPointerUp={handleLookUp}
-        onPointerCancel={handleLookUp}
+        onPointerUp={(e) => finishLookPointer(e, true)}
+        onPointerCancel={(e) => finishLookPointer(e, false)}
         aria-label="Camera look zone"
-        className={`fixed top-16 bottom-0 w-[60%] pointer-events-auto touch-none ${
+        className={`fixed top-16 bottom-0 ${lookWidthCls} pointer-events-auto touch-none ${
           leftHanded ? 'left-0' : 'right-0'
         }`}
       />
@@ -224,12 +317,13 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
         />
       </div>
 
-      {/* Contextual action button cluster — shown ONLY when an interactive prompt exists */}
+      {/* Contextual action button cluster — lifts automatically above ExperienceHUD dock */}
       {showActionBtn && prompt && (
         <div
+          onPointerDown={(e) => e.stopPropagation()}
           style={{ opacity: Math.min(0.96, touchOpacity + 0.25) }}
-          className={`fixed bottom-8 z-25 pointer-events-auto flex items-end gap-2.5 ${
-            leftHanded ? 'left-7 l1-safe-left flex-row-reverse' : 'right-7 l1-safe-right'
+          className={`fixed ${anchorBottomCls} z-25 pointer-events-auto flex items-end gap-2 sm:gap-2.5 transition-[bottom] duration-200 ${
+            leftHanded ? 'left-4 sm:left-7 l1-safe-left flex-row-reverse' : 'right-4 sm:right-7 l1-safe-right'
           }`}
         >
           {prompt.cameraModeLabel && (
@@ -237,7 +331,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
               type="button"
               onClick={() => onPromptAction?.('toggle_camera')}
               aria-label={`Switch camera angle (${prompt.cameraModeLabel})`}
-              className="w-[48px] h-[48px] rounded-full l1-btn-secondary flex flex-col items-center justify-center text-[9px] shadow-lg"
+              className="w-[46px] h-[46px] sm:w-[48px] sm:h-[48px] rounded-full l1-btn-secondary flex flex-col items-center justify-center text-[9px] shadow-lg touch-manipulation"
             >
               <Camera className="w-4 h-4 text-[#f1dfb4]" />
             </button>
@@ -248,7 +342,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
               type="button"
               onClick={() => onPromptAction?.('experience_secondary')}
               aria-label={prompt.secondaryLabel}
-              className="w-[54px] h-[54px] rounded-full l1-btn-secondary flex flex-col items-center justify-center gap-0.5 text-[9px] leading-tight px-1 shadow-lg"
+              className="w-[52px] h-[52px] sm:w-[54px] sm:h-[54px] rounded-full l1-btn-secondary flex flex-col items-center justify-center gap-0.5 text-[9px] leading-tight px-1 shadow-lg touch-manipulation"
             >
               <Wand2 className="w-4 h-4 text-[#e3b29c]" />
               <span className="truncate max-w-[44px]">{prompt.secondaryLabel.split(' ')[0]}</span>
@@ -259,10 +353,10 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
             type="button"
             onClick={() => onPromptAction?.(prompt.actionId)}
             aria-label={prompt.label}
-            className="w-[72px] h-[72px] rounded-full l1-btn-primary flex flex-col items-center justify-center gap-0.5 text-[10px] leading-tight px-1 shadow-xl"
+            className="w-[66px] h-[66px] sm:w-[72px] sm:h-[72px] rounded-full l1-btn-primary flex flex-col items-center justify-center gap-0.5 text-[10px] leading-tight px-1 shadow-xl touch-manipulation"
           >
             <Sparkles className="w-5 h-5" />
-            <span className="truncate max-w-[62px]">{prompt.label.split(' ')[0]}</span>
+            <span className="truncate max-w-[58px]">{prompt.label.split(' ')[0]}</span>
           </button>
         </div>
       )}

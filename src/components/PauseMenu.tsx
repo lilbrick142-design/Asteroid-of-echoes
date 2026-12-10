@@ -32,11 +32,11 @@ export const PauseMenu: React.FC<PauseMenuProps> = ({
       aria-modal="true"
       aria-label="Pause Menu"
       onClick={onResume}
-      className="fixed inset-0 z-50 bg-[#0b0a1f]/70 backdrop-blur-[4px] flex items-center justify-center p-4 l1-safe-top l1-safe-bottom"
+      className="fixed inset-0 z-50 bg-[#0b0a1f]/70 backdrop-blur-[4px] flex items-center justify-center p-3 sm:p-4 l1-safe-top l1-safe-bottom l1-safe-left l1-safe-right"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="l1-glass-strong l1-panel-in rounded-2xl w-full max-w-sm p-6 sm:p-7 relative"
+        className="l1-glass-strong l1-panel-in rounded-2xl w-full max-w-sm max-h-[90dvh] overflow-y-auto l1-scroll-y p-5 sm:p-7 relative"
       >
         <button
           type="button"

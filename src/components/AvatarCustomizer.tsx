@@ -99,6 +99,7 @@ interface AvatarCustomizerProps {
   onChangePreviewAnim?: (anim: WardrobePreviewAnim) => void;
   onTriggerPreviewGesture?: (gesture: AvatarGesture, durationSec?: number) => void;
   onSavedToast?: () => void;
+  isShortLandscape?: boolean;
   theme?: 'l1' | 'verdant';
 }
 
@@ -251,7 +252,7 @@ const ColorPickerRow: React.FC<ColorPickerRowProps> = ({
         </label>
       </div>
     </div>
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="flex flex-wrap items-center gap-2 md:gap-1.5">
       {swatches.map((hex) => {
         const active = value.toLowerCase() === hex.toLowerCase();
         return (
@@ -260,7 +261,7 @@ const ColorPickerRow: React.FC<ColorPickerRowProps> = ({
             type="button"
             aria-label={`${label} ${hex}`}
             onClick={() => onSelect(hex)}
-            className={`w-6 h-6 rounded-full border transition-transform cursor-pointer ${
+            className={`w-8 h-8 md:w-6 md:h-6 rounded-full border transition-transform cursor-pointer touch-manipulation ${
               active
                 ? 'border-[#f0d698] scale-110 ring-2 ring-[#f0d698]/35'
                 : 'border-[#eef0f6]/20 hover:scale-105 hover:border-[#eef0f6]/50'
@@ -286,7 +287,7 @@ const ToggleRow: React.FC<ToggleRowProps> = ({ label, description, checked, onTo
     role="switch"
     aria-checked={checked}
     onClick={onToggle}
-    className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer ${
+    className={`w-full min-h-[44px] flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer touch-manipulation ${
       checked
         ? 'bg-[#5a4d7c]/55 border-[#c3b2eb]/45 text-[#eef0f6]'
         : 'bg-[#1e2133] border-[#eef0f6]/10 text-[#eef0f6]/78 hover:bg-[#252940] hover:border-[#eef0f6]/22'
@@ -409,6 +410,7 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
   onChangePreviewAnim,
   onTriggerPreviewGesture,
   onSavedToast,
+  isShortLandscape = false,
 }) => {
   const savedOutfits = useSyncExternalStore(
     avatarSettings.subscribe,
@@ -422,16 +424,18 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
   const [accFilter, setAccFilter] = useState<'all' | AccessoryCategory>('all');
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const [drawerTab, setDrawerTab] = useState<'accessories' | 'outfits'>('accessories');
+  const [mobileSheetCollapsed, setMobileSheetCollapsed] = useState<boolean>(false);
   const [newOutfitName, setNewOutfitName] = useState<string>('');
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState<string>('');
   const [confirmResetAll, setConfirmResetAll] = useState<boolean>(false);
 
-  const dragRef = useRef<{ active: boolean; lastX: number; pointerId: number }>({
-    active: false,
-    lastX: 0,
-    pointerId: -1,
-  });
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchDistRef = useRef<number | null>(null);
+  const yawLiveRef = useRef<number>(previewYawDeg);
+  const zoomLiveRef = useRef<number>(previewZoom);
+  yawLiveRef.current = previewYawDeg;
+  zoomLiveRef.current = previewZoom;
 
   const activeCategoryMeta = useMemo(
     () => CATEGORIES.find((c) => c.id === activeCategory) ?? CATEGORIES[0],
@@ -457,6 +461,7 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
 
   const handleSelectCategory = (id: WardrobeCategoryId) => {
     setActiveCategory(id);
+    setMobileSheetCollapsed(false);
     const meta = CATEGORIES.find((c) => c.id === id);
     if (meta?.autoFocus && onChangePreviewFocus) {
       onChangePreviewFocus(meta.autoFocus);
@@ -466,9 +471,16 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
     }
   };
 
+  const getPinchDistance = (): number | null => {
+    if (pointersRef.current.size < 2) return null;
+    const pts = Array.from(pointersRef.current.values()) as Array<{ x: number; y: number }>;
+    return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+  };
+
   const handlePreviewPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('button')) return;
-    dragRef.current = { active: true, lastX: e.clientX, pointerId: e.pointerId };
+    if ((e.target as HTMLElement).closest('button, input, a')) return;
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    pinchDistRef.current = getPinchDistance();
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -477,15 +489,32 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
   };
 
   const handlePreviewPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragRef.current.active) return;
-    const dx = e.clientX - dragRef.current.lastX;
-    dragRef.current.lastX = e.clientX;
-    onChangePreviewYaw(((previewYawDeg + dx * 0.65) % 360 + 360) % 360);
+    const prev = pointersRef.current.get(e.pointerId);
+    if (!prev) return;
+    const dx = e.clientX - prev.x;
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pointersRef.current.size >= 2) {
+      const nextDist = getPinchDistance();
+      if (nextDist !== null && pinchDistRef.current !== null && onChangePreviewZoom) {
+        const delta = (nextDist - pinchDistRef.current) * 0.0055;
+        const clamped = Math.max(0.65, Math.min(1.75, zoomLiveRef.current + delta));
+        const rounded = Number(clamped.toFixed(3));
+        zoomLiveRef.current = rounded;
+        onChangePreviewZoom(rounded);
+      }
+      pinchDistRef.current = nextDist;
+    } else if (pointersRef.current.size === 1) {
+      const nextYaw = (((yawLiveRef.current + dx * 0.65) % 360) + 360) % 360;
+      yawLiveRef.current = nextYaw;
+      onChangePreviewYaw(nextYaw);
+    }
   };
 
   const handlePreviewPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragRef.current.active) return;
-    dragRef.current.active = false;
+    if (!pointersRef.current.has(e.pointerId)) return;
+    pointersRef.current.delete(e.pointerId);
+    pinchDistRef.current = getPinchDistance();
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {
@@ -496,8 +525,10 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
   const handlePreviewWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     if (!onChangePreviewZoom) return;
     e.preventDefault();
-    const next = Math.max(0.68, Math.min(1.85, previewZoom - e.deltaY * 0.001));
-    onChangePreviewZoom(Number(next.toFixed(2)));
+    const next = Math.max(0.65, Math.min(1.75, zoomLiveRef.current - e.deltaY * 0.001));
+    const rounded = Number(next.toFixed(2));
+    zoomLiveRef.current = rounded;
+    onChangePreviewZoom(rounded);
   };
 
   const handleSaveOutfit = () => {
@@ -1843,9 +1874,13 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
       aria-label="Character Customisation Studio"
     >
       {/* Top Studio Header Bar */}
-      <header className="pointer-events-auto shrink-0 flex items-center justify-between px-4 md:px-6 h-12 bg-[#0b0d17]/95 border-b border-[#eef0f6]/10">
+      <header
+        className={`pointer-events-auto shrink-0 flex items-center justify-between px-3 md:px-6 bg-[#0b0d17]/95 border-b border-[#eef0f6]/10 l1-safe-top l1-safe-left l1-safe-right ${
+          isShortLandscape ? 'h-11' : 'h-13 md:h-12'
+        }`}
+      >
         <div className="flex items-center gap-3 min-w-0">
-          <h1 className="text-[13px] md:text-[14px] font-semibold tracking-[0.16em] uppercase text-[#f0d698] truncate">
+          <h1 className="text-[12px] sm:text-[13px] md:text-[14px] font-semibold tracking-[0.14em] md:tracking-[0.16em] uppercase text-[#f0d698] truncate">
             CHARACTER CUSTOMISATION
           </h1>
           <span className="hidden sm:inline text-[10px] tracking-[0.14em] uppercase text-[#eef0f6]/45">
@@ -1853,7 +1888,7 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
           </span>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <span className="hidden sm:inline text-[11px] font-medium tracking-[0.16em] uppercase text-[#9db4d9]/80">
             {activeProfileLabel}
           </span>
@@ -1863,28 +1898,36 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
               onSavedToast?.();
               onClose();
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#5a4d7c] hover:bg-[#6a5b91] border border-[#f0d698]/50 text-[11px] font-medium text-[#f8f3e4] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] md:min-h-0 md:py-1 rounded-lg bg-[#5a4d7c] hover:bg-[#6a5b91] border border-[#f0d698]/50 text-[11px] font-medium text-[#f8f3e4] transition-colors cursor-pointer touch-manipulation"
           >
-            <Save className="w-3 h-3 text-[#f0d698]" />
+            <Save className="w-3.5 h-3.5 md:w-3 md:h-3 text-[#f0d698]" />
             Done
           </button>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close wardrobe"
-            className="w-7 h-7 rounded-lg bg-[#1d2033] hover:bg-[#2a2e47] border border-[#eef0f6]/12 flex items-center justify-center text-[#eef0f6]/75 hover:text-white transition-colors cursor-pointer"
+            className="w-10 h-10 md:w-7 md:h-7 rounded-lg bg-[#1d2033] hover:bg-[#2a2e47] border border-[#eef0f6]/12 flex items-center justify-center text-[#eef0f6]/75 hover:text-white transition-colors cursor-pointer touch-manipulation"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-4 h-4 md:w-3.5 md:h-3.5" />
           </button>
         </div>
       </header>
 
-      {/* Main 3-Column Studio Body */}
-      <div className="flex-1 min-h-0 flex flex-col md:flex-row">
+      {/* Main Responsive Studio Body (3-column on desktop or side-split in short landscape, stacked w/ collapsible sheet on portrait) */}
+      <div
+        className={`flex-1 min-h-0 flex ${
+          isShortLandscape ? 'flex-row' : 'flex-col md:flex-row'
+        }`}
+      >
         {/* Left Category Rail (14 categories) */}
         <nav
           aria-label="Wardrobe categories"
-          className="pointer-events-auto shrink-0 md:w-[196px] bg-[#0b0d17]/92 md:border-r border-b md:border-b-0 border-[#eef0f6]/10 px-3 py-2 md:py-3 flex md:flex-col gap-1.5 overflow-x-auto md:overflow-x-hidden md:overflow-y-auto"
+          className={
+            isShortLandscape
+              ? 'pointer-events-auto shrink-0 w-[108px] bg-[#0b0d17]/92 border-r border-[#eef0f6]/10 px-2 py-2 flex flex-col gap-1 overflow-y-auto l1-scroll-y l1-safe-left'
+              : 'pointer-events-auto shrink-0 md:w-[196px] bg-[#0b0d17]/92 md:border-r border-b md:border-b-0 border-[#eef0f6]/10 px-3 py-2 md:py-3 flex md:flex-col gap-1.5 overflow-x-auto md:overflow-x-hidden md:overflow-y-auto ward-scroll-hide touch-pan-x md:touch-auto l1-scroll-y'
+          }
         >
           {CATEGORIES.map((cat) => {
             const active = activeCategory === cat.id;
@@ -1893,7 +1936,11 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
                 key={cat.id}
                 type="button"
                 onClick={() => handleSelectCategory(cat.id)}
-                className={`shrink-0 md:w-full text-left px-3.5 py-2 rounded-xl text-[12px] font-medium transition-all cursor-pointer border ${
+                className={`shrink-0 text-left rounded-xl text-[12px] font-medium transition-all cursor-pointer border touch-manipulation ${
+                  isShortLandscape
+                    ? 'w-full px-2.5 py-2 text-[11px]'
+                    : 'md:w-full min-h-[38px] md:min-h-0 px-3.5 py-2'
+                } ${
                   active
                     ? 'bg-[#5a4d7c]/90 border-[#c3b2eb]/45 text-[#ffffff] shadow-[0_4px_14px_rgba(10,8,24,0.5)]'
                     : 'bg-[#1c1f32]/90 border-[#eef0f6]/8 text-[#eef0f6]/78 hover:bg-[#252942] hover:text-[#eef0f6]'
@@ -1905,9 +1952,15 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
           })}
         </nav>
 
-        {/* Centre Transparent Live 3D Preview Window */}
+        {/* Centre Transparent Live 3D Preview Window (touch-none enables 2-finger pinch + 1-finger yaw) */}
         <div
-          className="pointer-events-auto relative flex-1 min-h-[240px] flex flex-col justify-between p-2.5 md:p-4 select-none cursor-grab active:cursor-grabbing"
+          className={`pointer-events-auto relative flex-1 min-w-0 flex flex-col justify-between select-none cursor-grab active:cursor-grabbing touch-none ${
+            isShortLandscape
+              ? 'min-h-0 p-1.5'
+              : mobileSheetCollapsed
+                ? 'min-h-[260px] p-2.5 md:p-4'
+                : 'min-h-[195px] p-2 md:p-4'
+          }`}
           onPointerDown={handlePreviewPointerDown}
           onPointerMove={handlePreviewPointerMove}
           onPointerUp={handlePreviewPointerUp}
@@ -1915,19 +1968,19 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
           onWheel={handlePreviewWheel}
         >
           {/* Subtle Midnight Glass outer frame border leaving center 100% transparent to WebGL */}
-          <div className="pointer-events-none absolute inset-2 md:inset-3.5 rounded-2xl border border-[#eef0f6]/14 shadow-[inset_0_0_48px_rgba(8,10,20,0.45)]" />
+          <div className="pointer-events-none absolute inset-1.5 md:inset-3.5 rounded-2xl border border-[#eef0f6]/14 shadow-[inset_0_0_48px_rgba(8,10,20,0.45)]" />
 
           {/* Top-inside subtle preview animation & angle strip */}
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-1.5 px-2 pt-1">
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-1.5 px-1.5 pt-0.5">
             {/* Idle / Walk / Run live animation toggle */}
-            <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-[#0d101d]/75 border border-[#eef0f6]/12">
-              <Play className="w-3 h-3 text-[#f0d698]/75 ml-1.5 mr-0.5" />
+            <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-[#0d101d]/78 border border-[#eef0f6]/12">
+              <Play className="w-3 h-3 text-[#f0d698]/75 ml-1.5 mr-0.5 hidden sm:inline" />
               {(['idle', 'walk', 'run'] as const).map((mode) => (
                 <button
                   key={mode}
                   type="button"
                   onClick={() => onChangePreviewAnim?.(mode)}
-                  className={`px-2 py-0.5 rounded-md text-[10px] uppercase tracking-[0.08em] font-medium transition-colors cursor-pointer ${
+                  className={`px-2 py-1 md:py-0.5 rounded-md text-[10px] uppercase tracking-[0.08em] font-medium transition-colors cursor-pointer touch-manipulation ${
                     previewAnim === mode
                       ? 'bg-[#5a4d7c] text-[#f8f3e4]'
                       : 'text-[#eef0f6]/65 hover:text-[#eef0f6]'
@@ -1940,7 +1993,7 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
 
             {/* Focus & Gesture quick triggers */}
             <div className="inline-flex items-center gap-1">
-              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-[#0d101d]/75 border border-[#eef0f6]/12">
+              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-[#0d101d]/78 border border-[#eef0f6]/12">
                 {(
                   [
                     { id: 'full', label: 'Full' },
@@ -1952,7 +2005,7 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
                     key={f.id}
                     type="button"
                     onClick={() => onChangePreviewFocus?.(f.id)}
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-medium transition-colors cursor-pointer ${
+                    className={`px-2 py-1 md:py-0.5 rounded-md text-[10px] font-medium transition-colors cursor-pointer touch-manipulation ${
                       previewFocus === f.id
                         ? 'bg-[#5a4d7c] text-[#f8f3e4]'
                         : 'text-[#eef0f6]/65 hover:text-[#eef0f6]'
@@ -1968,9 +2021,10 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
                   type="button"
                   onClick={() => onTriggerPreviewGesture('wave', 1.45)}
                   title="Wave pose"
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0d101d]/75 hover:bg-[#23273d]/90 border border-[#eef0f6]/12 text-[10px] text-[#f0d698] cursor-pointer"
+                  aria-label="Wave pose"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 md:px-2 md:py-1 rounded-lg bg-[#0d101d]/78 hover:bg-[#23273d]/90 border border-[#eef0f6]/12 text-[10px] text-[#f0d698] cursor-pointer touch-manipulation"
                 >
-                  <Hand className="w-3 h-3" />
+                  <Hand className="w-3.5 h-3.5 md:w-3 md:h-3" />
                   <span className="hidden sm:inline">Wave</span>
                 </button>
               )}
@@ -1979,9 +2033,10 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
                   type="button"
                   onClick={() => onTriggerPreviewGesture('celebrate', 1.5)}
                   title="Celebrate pose"
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0d101d]/75 hover:bg-[#23273d]/90 border border-[#eef0f6]/12 text-[10px] text-[#c3b2eb] cursor-pointer"
+                  aria-label="Celebrate pose"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 md:px-2 md:py-1 rounded-lg bg-[#0d101d]/78 hover:bg-[#23273d]/90 border border-[#eef0f6]/12 text-[10px] text-[#c3b2eb] cursor-pointer touch-manipulation"
                 >
-                  <Sparkles className="w-3 h-3" />
+                  <Sparkles className="w-3.5 h-3.5 md:w-3 md:h-3" />
                   <span className="hidden sm:inline">Pose</span>
                 </button>
               )}
@@ -1989,8 +2044,8 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
           </div>
 
           {/* Bottom live caption + angle / zoom buttons */}
-          <div className="relative z-10 flex flex-col items-center gap-1.5 pb-1">
-            <div className="inline-flex items-center gap-1 px-1.5 py-1 rounded-xl bg-[#0d101d]/75 border border-[#eef0f6]/12">
+          <div className="relative z-10 flex flex-col items-center gap-1 pb-0.5">
+            <div className="inline-flex items-center gap-1 px-1.5 py-1 rounded-xl bg-[#0d101d]/78 border border-[#eef0f6]/12">
               {(
                 [
                   { label: 'Front', deg: 0 },
@@ -2004,7 +2059,7 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
                     key={ang.label}
                     type="button"
                     onClick={() => onChangePreviewYaw(ang.deg)}
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-medium transition-colors cursor-pointer ${
+                    className={`px-2.5 py-1 md:px-2 md:py-0.5 rounded-md text-[10px] font-medium transition-colors cursor-pointer touch-manipulation ${
                       close
                         ? 'bg-[#5a4d7c] text-[#f8f3e4]'
                         : 'text-[#eef0f6]/68 hover:text-[#eef0f6]'
@@ -2018,76 +2073,113 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
               <button
                 type="button"
                 aria-label="Zoom out"
-                onClick={() =>
-                  onChangePreviewZoom?.(Number(Math.max(0.68, previewZoom - 0.16).toFixed(2)))
-                }
-                className="p-1 rounded text-[#eef0f6]/70 hover:text-[#f0d698] cursor-pointer"
+                onClick={() => {
+                  const next = Number(Math.max(0.65, zoomLiveRef.current - 0.16).toFixed(2));
+                  zoomLiveRef.current = next;
+                  onChangePreviewZoom?.(next);
+                }}
+                className="w-8 h-8 md:w-auto md:h-auto md:p-1 rounded flex items-center justify-center text-[#eef0f6]/70 hover:text-[#f0d698] cursor-pointer touch-manipulation"
               >
-                <ZoomOut className="w-3 h-3" />
+                <ZoomOut className="w-3.5 h-3.5 md:w-3 md:h-3" />
               </button>
               <button
                 type="button"
                 aria-label="Zoom in"
-                onClick={() =>
-                  onChangePreviewZoom?.(Number(Math.min(1.85, previewZoom + 0.16).toFixed(2)))
-                }
-                className="p-1 rounded text-[#eef0f6]/70 hover:text-[#f0d698] cursor-pointer"
+                onClick={() => {
+                  const next = Number(Math.min(1.75, zoomLiveRef.current + 0.16).toFixed(2));
+                  zoomLiveRef.current = next;
+                  onChangePreviewZoom?.(next);
+                }}
+                className="w-8 h-8 md:w-auto md:h-auto md:p-1 rounded flex items-center justify-center text-[#eef0f6]/70 hover:text-[#f0d698] cursor-pointer touch-manipulation"
               >
-                <ZoomIn className="w-3 h-3" />
+                <ZoomIn className="w-3.5 h-3.5 md:w-3 md:h-3" />
               </button>
               <button
                 type="button"
+                aria-label="Reset camera"
                 title="Reset camera"
                 onClick={() => {
+                  yawLiveRef.current = 0;
+                  zoomLiveRef.current = 1.0;
                   onChangePreviewYaw(0);
                   onChangePreviewZoom?.(1.0);
                   onChangePreviewFocus?.('full');
                   onChangePreviewAnim?.('idle');
                 }}
-                className="p-1 rounded text-[#eef0f6]/70 hover:text-[#f0d698] cursor-pointer"
+                className="w-8 h-8 md:w-auto md:h-auto md:p-1 rounded flex items-center justify-center text-[#eef0f6]/70 hover:text-[#f0d698] cursor-pointer touch-manipulation"
               >
-                <RotateCcw className="w-3 h-3" />
+                <RotateCcw className="w-3.5 h-3.5 md:w-3 md:h-3" />
               </button>
             </div>
 
-            <div className="text-center pointer-events-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
-              <div className="text-[11px] font-semibold tracking-[0.18em] uppercase text-[#f0d698]">
-                LIVE CHARACTER PREVIEW
+            {!isShortLandscape && (
+              <div className="text-center pointer-events-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)] hidden sm:block">
+                <div className="text-[11px] font-semibold tracking-[0.18em] uppercase text-[#f0d698]">
+                  LIVE CHARACTER PREVIEW
+                </div>
+                <div className="text-[10px] tracking-[0.06em] text-[#eef0f6]/62">
+                  Drag to rotate · Pinch or scroll to zoom
+                </div>
               </div>
-              <div className="text-[10px] tracking-[0.06em] text-[#eef0f6]/62">
-                Rotate · Zoom · Inspect
-              </div>
-            </div>
+            )}
           </div>
         </div>
 
-        {/* Right Component Editor Panel */}
-        <aside className="pointer-events-auto shrink-0 md:w-[328px] lg:w-[352px] max-h-[44vh] md:max-h-none bg-[#0b0d17]/94 md:border-l border-t md:border-t-0 border-[#eef0f6]/10 flex flex-col min-h-0">
-          <div className="shrink-0 px-4 pt-3.5 pb-2.5 border-b border-[#eef0f6]/10 flex items-start justify-between gap-2">
-            <div>
-              <h2 className="text-[13px] font-semibold tracking-[0.14em] uppercase text-[#f0d698]">
+        {/* Right / Bottom Component Editor Panel */}
+        <aside
+          className={`pointer-events-auto shrink-0 bg-[#0b0d17]/94 flex flex-col min-h-0 ${
+            isShortLandscape
+              ? 'w-[258px] sm:w-[290px] max-h-none border-l border-[#eef0f6]/10 l1-safe-right'
+              : `md:w-[328px] lg:w-[352px] md:border-l border-t md:border-t-0 border-[#eef0f6]/10 ${
+                  mobileSheetCollapsed ? 'max-h-14 md:max-h-none' : 'max-h-[39dvh] md:max-h-none'
+                }`
+          }`}
+        >
+          <div className="shrink-0 px-3.5 md:px-4 pt-2.5 md:pt-3.5 pb-2 md:pb-2.5 border-b border-[#eef0f6]/10 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h2 className="text-[12px] md:text-[13px] font-semibold tracking-[0.14em] uppercase text-[#f0d698] truncate">
                 {activeCategoryMeta.heading}
               </h2>
-              <p className="text-[11px] text-[#eef0f6]/58 mt-0.5">
+              <p className="text-[10.5px] md:text-[11px] text-[#eef0f6]/58 truncate mt-0.5">
                 {activeCategoryMeta.subtitle}
               </p>
             </div>
-            {canResetCurrent && (
-              <button
-                type="button"
-                onClick={() =>
-                  avatarSettings.resetComponent(activeCategory as ResettableComponentId)
-                }
-                title={`Reset ${activeCategoryMeta.label} to original GLB defaults`}
-                className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#1c1f33] hover:bg-[#2a2e47] border border-[#eef0f6]/12 text-[10px] text-[#eef0f6]/72 hover:text-[#f0d698] transition-colors cursor-pointer"
-              >
-                <RotateCcw className="w-2.5 h-2.5" />
-                Reset
-              </button>
-            )}
+            <div className="flex items-center gap-1.5 shrink-0">
+              {canResetCurrent && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    avatarSettings.resetComponent(activeCategory as ResettableComponentId)
+                  }
+                  title={`Reset ${activeCategoryMeta.label} to original GLB defaults`}
+                  className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 md:px-2 md:py-1 rounded-lg bg-[#1c1f33] hover:bg-[#2a2e47] border border-[#eef0f6]/12 text-[10px] text-[#eef0f6]/72 hover:text-[#f0d698] transition-colors cursor-pointer touch-manipulation"
+                >
+                  <RotateCcw className="w-3 h-3 md:w-2.5 md:h-2.5" />
+                  Reset
+                </button>
+              )}
+              {!isShortLandscape && (
+                <button
+                  type="button"
+                  onClick={() => setMobileSheetCollapsed((v) => !v)}
+                  aria-label={mobileSheetCollapsed ? 'Expand customiser controls' : 'Collapse customiser controls'}
+                  className="md:hidden w-9 h-9 rounded-lg bg-[#1c1f33] border border-[#eef0f6]/15 flex items-center justify-center text-[#f0d698] cursor-pointer touch-manipulation"
+                >
+                  {mobileSheetCollapsed ? (
+                    <ChevronUp className="w-4 h-4" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4" />
+                  )}
+                </button>
+              )}
+            </div>
           </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-3">
+          <div
+            className={`flex-1 min-h-0 overflow-y-auto l1-scroll-y px-3.5 md:px-4 py-3 space-y-3 ${
+              mobileSheetCollapsed && !isShortLandscape ? 'hidden md:block' : ''
+            }`}
+          >
             {/* Compatibility Notices (non-destructive with 1-click fixes) */}
             {notices.length > 0 && (
               <div className="space-y-1.5">
@@ -2126,73 +2218,74 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
       </div>
 
       {/* Collapsible Bottom Drawer (matches Midnight Glass hairline + circular chevron cue) */}
-      <div className="pointer-events-auto shrink-0 bg-[#0b0d17]/96 border-t border-[#eef0f6]/14 relative">
+      <div className="pointer-events-auto shrink-0 bg-[#0b0d17]/96 border-t border-[#eef0f6]/14 relative l1-safe-bottom l1-safe-left l1-safe-right">
         <button
           type="button"
           onClick={() => setDrawerOpen((v) => !v)}
           aria-expanded={drawerOpen}
           aria-label={drawerOpen ? 'Collapse bottom drawer' : 'Expand bottom drawer'}
-          className="absolute left-1/2 -translate-x-1/2 -top-4 w-8 h-8 rounded-full bg-[#0d101d] hover:bg-[#23273e] border border-[#eef0f6]/25 text-[#eef0f6]/85 hover:text-[#f0d698] flex items-center justify-center shadow-lg transition-colors cursor-pointer z-10"
+          className="absolute left-1/2 -translate-x-1/2 -top-4 w-9 h-9 md:w-8 md:h-8 rounded-full bg-[#0d101d] hover:bg-[#23273e] border border-[#eef0f6]/25 text-[#eef0f6]/85 hover:text-[#f0d698] flex items-center justify-center shadow-lg transition-colors cursor-pointer z-10 touch-manipulation"
         >
           {drawerOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
         </button>
 
-        <div className="flex items-center justify-between px-4 md:px-6 h-10">
-          <div className="flex items-center gap-4">
+        <div className="flex items-center justify-between px-3 md:px-6 h-10 overflow-x-auto ward-scroll-hide gap-3">
+          <div className="flex items-center gap-3 sm:gap-4 shrink-0">
             <button
               type="button"
               onClick={() => {
                 setDrawerTab('accessories');
-                setDrawerOpen(true);
+                setDrawerOpen((v) => (drawerTab === 'accessories' ? !v : true));
               }}
-              className={`text-[11px] font-semibold tracking-[0.14em] uppercase transition-colors cursor-pointer ${
+              className={`text-[10.5px] md:text-[11px] font-semibold tracking-[0.12em] md:tracking-[0.14em] uppercase transition-colors cursor-pointer py-1 whitespace-nowrap ${
                 drawerTab === 'accessories' && drawerOpen
                   ? 'text-[#f0d698]'
                   : 'text-[#f0d698]/80 hover:text-[#f0d698]'
               }`}
             >
-              BROWSE ACCESSORIES ({activeAccessoryCount})
+              ACCESSORIES ({activeAccessoryCount})
             </button>
             <button
               type="button"
               onClick={() => {
                 setDrawerTab('outfits');
-                setDrawerOpen(true);
+                setDrawerOpen((v) => (drawerTab === 'outfits' ? !v : true));
               }}
-              className={`text-[11px] font-semibold tracking-[0.14em] uppercase transition-colors cursor-pointer ${
+              className={`text-[10.5px] md:text-[11px] font-semibold tracking-[0.12em] md:tracking-[0.14em] uppercase transition-colors cursor-pointer py-1 whitespace-nowrap ${
                 drawerTab === 'outfits' && drawerOpen
                   ? 'text-[#f0d698]'
                   : 'text-[#eef0f6]/55 hover:text-[#f0d698]'
               }`}
             >
-              OUTFIT MANAGEMENT ({savedOutfits.length})
+              OUTFITS ({savedOutfits.length})
             </button>
           </div>
-          <div className="hidden sm:flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => avatarSettings.randomize()}
-              className="inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.12em] text-[#eef0f6]/60 hover:text-[#f0d698] cursor-pointer"
+              className="inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.12em] text-[#eef0f6]/65 hover:text-[#f0d698] cursor-pointer py-1"
             >
               <Shuffle className="w-3 h-3" />
-              Shuffle
+              <span>Shuffle</span>
             </button>
             <span className="text-[#eef0f6]/20">·</span>
             <button
               type="button"
               onClick={() => avatarSettings.reset()}
-              className="inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.12em] text-[#eef0f6]/60 hover:text-[#f0d698] cursor-pointer"
+              className="inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.12em] text-[#eef0f6]/65 hover:text-[#f0d698] cursor-pointer py-1 whitespace-nowrap"
             >
               <RotateCcw className="w-3 h-3" />
-              Original GLB
+              <span className="hidden sm:inline">Original GLB</span>
+              <span className="sm:hidden">Reset</span>
             </button>
           </div>
         </div>
 
         {drawerOpen && (
-          <div className="px-4 md:px-6 pb-3 pt-1 border-t border-[#eef0f6]/8">
+          <div className="px-3 md:px-6 pb-3 pt-1 border-t border-[#eef0f6]/8 max-h-[28dvh] overflow-y-auto">
             {drawerTab === 'accessories' ? (
-              <div className="flex items-stretch gap-2 overflow-x-auto py-1">
+              <div className="flex items-stretch gap-2 overflow-x-auto touch-pan-x py-1">
                 {WARDROBE_ACCESSORY_CATALOG.map((item) => {
                   const active = appearance.accessories[item.id];
                   return (
@@ -2200,7 +2293,7 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
                       key={item.id}
                       type="button"
                       onClick={() => toggleAccessory(item.id)}
-                      className={`shrink-0 w-[144px] px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer ${
+                      className={`shrink-0 w-[140px] px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer touch-manipulation ${
                         active
                           ? 'bg-[#5a4d7c]/85 border-[#f0d698]/60 text-[#f8f3e4]'
                           : 'bg-[#1c1f32] border-[#eef0f6]/10 text-[#eef0f6]/78 hover:bg-[#252942]'
@@ -2218,7 +2311,7 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
                 })}
               </div>
             ) : (
-              <div className="flex items-center gap-2 overflow-x-auto py-1">
+              <div className="flex items-center gap-2 overflow-x-auto touch-pan-x py-1">
                 <div className="shrink-0 flex items-center gap-1.5 pr-2 border-r border-[#eef0f6]/12">
                   <input
                     type="text"
@@ -2229,12 +2322,12 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
                       if (e.key === 'Enter') handleSaveOutfit();
                     }}
                     placeholder="New outfit name..."
-                    className="w-36 px-2.5 py-1.5 rounded-lg bg-[#141726] border border-[#eef0f6]/15 text-[11px] text-[#eef0f6] placeholder:text-[#eef0f6]/35 focus:outline-none focus:border-[#f0d698]/60"
+                    className="w-36 px-2.5 py-2 md:py-1.5 rounded-lg bg-[#141726] border border-[#eef0f6]/15 text-[11px] text-[#eef0f6] placeholder:text-[#eef0f6]/35 focus:outline-none focus:border-[#f0d698]/60"
                   />
                   <button
                     type="button"
                     onClick={handleSaveOutfit}
-                    className="px-2.5 py-1.5 rounded-lg bg-[#5a4d7c] hover:bg-[#6a5b91] border border-[#f0d698]/45 text-[11px] font-medium text-[#f8f3e4] cursor-pointer"
+                    className="px-3 py-2 md:px-2.5 md:py-1.5 rounded-lg bg-[#5a4d7c] hover:bg-[#6a5b91] border border-[#f0d698]/45 text-[11px] font-medium text-[#f8f3e4] cursor-pointer"
                   >
                     Save
                   </button>
@@ -2242,7 +2335,7 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
                 {savedOutfits.map((o) => (
                   <div
                     key={o.id}
-                    className="shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#1d2033] border border-[#eef0f6]/12"
+                    className="shrink-0 flex items-center gap-1.5 px-2.5 py-2 md:py-1.5 rounded-xl bg-[#1d2033] border border-[#eef0f6]/12"
                   >
                     <button
                       type="button"
@@ -2259,17 +2352,17 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
                       type="button"
                       title="Duplicate"
                       onClick={() => avatarSettings.duplicateOutfit(o.id)}
-                      className="text-[#eef0f6]/45 hover:text-[#f0d698] cursor-pointer"
+                      className="p-1 text-[#eef0f6]/45 hover:text-[#f0d698] cursor-pointer"
                     >
-                      <Copy className="w-3 h-3" />
+                      <Copy className="w-3.5 h-3.5 md:w-3 md:h-3" />
                     </button>
                     <button
                       type="button"
                       title="Delete"
                       onClick={() => avatarSettings.deleteOutfit(o.id)}
-                      className="text-[#eef0f6]/45 hover:text-[#f29eb6] cursor-pointer"
+                      className="p-1 text-[#eef0f6]/45 hover:text-[#f29eb6] cursor-pointer"
                     >
-                      <Trash2 className="w-3 h-3" />
+                      <Trash2 className="w-3.5 h-3.5 md:w-3 md:h-3" />
                     </button>
                   </div>
                 ))}
@@ -2278,7 +2371,7 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
                     key={p.id}
                     type="button"
                     onClick={() => avatarSettings.applyPreset(p.id)}
-                    className={`shrink-0 px-2.5 py-1.5 rounded-xl border text-[11px] font-medium cursor-pointer transition-colors ${
+                    className={`shrink-0 px-3 py-2 md:px-2.5 md:py-1.5 rounded-xl border text-[11px] font-medium cursor-pointer transition-colors ${
                       appearance.presetId === p.id
                         ? 'bg-[#5a4d7c]/80 border-[#f0d698]/60 text-[#f8f3e4]'
                         : 'bg-[#171a2b] border-[#eef0f6]/10 text-[#eef0f6]/75 hover:bg-[#23273e]'

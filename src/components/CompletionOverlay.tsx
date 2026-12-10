@@ -18,8 +18,8 @@ export const CompletionOverlay: React.FC<CompletionOverlayProps> = ({
   reducedMotion = false,
 }) => {
   return (
-    <div className="fixed inset-0 z-25 pointer-events-none flex flex-col items-center justify-end p-4 sm:p-10 l1-safe-bottom l1-safe-left l1-safe-right">
-      <div className="w-full max-w-xl l1-glass-strong l1-panel-in rounded-2xl p-6 sm:p-8 text-center relative overflow-hidden pointer-events-auto">
+    <div className="fixed inset-0 z-25 pointer-events-none flex flex-col items-center justify-end p-3 sm:p-10 l1-safe-top l1-safe-bottom l1-safe-left l1-safe-right">
+      <div className="w-full max-w-xl max-h-[90dvh] overflow-y-auto l1-scroll-y l1-glass-strong l1-panel-in rounded-2xl p-5 sm:p-8 text-center relative pointer-events-auto">
         <div
           aria-hidden="true"
           className="l1-signal-sweep absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#f1dfb4] to-transparent"

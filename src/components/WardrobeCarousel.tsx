@@ -359,9 +359,9 @@ export function WardrobeCarousel<T extends string>({
           type="button"
           onClick={() => stepSelection(-1)}
           aria-label={`Previous ${ariaLabel}`}
-          className="shrink-0 w-7 h-7 rounded-full flex items-center justify-center bg-[#1c1f33] hover:bg-[#2a2e47] border border-[#eef0f6]/12 text-[#eef0f6]/75 hover:text-[#f0d698] transition-colors cursor-pointer"
+          className="shrink-0 w-9 h-9 md:w-7 md:h-7 rounded-full flex items-center justify-center bg-[#1c1f33] hover:bg-[#2a2e47] border border-[#eef0f6]/12 text-[#eef0f6]/75 hover:text-[#f0d698] transition-colors cursor-pointer touch-manipulation"
         >
-          <ChevronLeft className="w-3.5 h-3.5" />
+          <ChevronLeft className="w-4 h-4 md:w-3.5 md:h-3.5" />
         </button>
 
         <div
@@ -371,7 +371,7 @@ export function WardrobeCarousel<T extends string>({
           onPointerUp={endDrag}
           onPointerLeave={endDrag}
           onPointerCancel={endDrag}
-          className="ward-scroll-hide flex-1 flex items-stretch gap-2 overflow-x-auto snap-x snap-mandatory scroll-px-6 py-1 px-1 cursor-grab active:cursor-grabbing select-none"
+          className="ward-scroll-hide touch-pan-x flex-1 flex items-stretch gap-2 overflow-x-auto snap-x snap-mandatory scroll-px-6 py-1 px-1 cursor-grab active:cursor-grabbing select-none"
         >
           {items.map((item) => {
             const isSelected = item.id === selectedId;
@@ -466,9 +466,9 @@ export function WardrobeCarousel<T extends string>({
           type="button"
           onClick={() => stepSelection(1)}
           aria-label={`Next ${ariaLabel}`}
-          className="shrink-0 w-7 h-7 rounded-full flex items-center justify-center bg-[#1c1f33] hover:bg-[#2a2e47] border border-[#eef0f6]/12 text-[#eef0f6]/75 hover:text-[#f0d698] transition-colors cursor-pointer"
+          className="shrink-0 w-9 h-9 md:w-7 md:h-7 rounded-full flex items-center justify-center bg-[#1c1f33] hover:bg-[#2a2e47] border border-[#eef0f6]/12 text-[#eef0f6]/75 hover:text-[#f0d698] transition-colors cursor-pointer touch-manipulation"
         >
-          <ChevronRight className="w-3.5 h-3.5" />
+          <ChevronRight className="w-4 h-4 md:w-3.5 md:h-3.5" />
         </button>
       </div>
     </div>

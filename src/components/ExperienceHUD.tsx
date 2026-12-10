@@ -19,11 +19,15 @@ interface ExperienceHUDProps {
   experience: ActiveExperienceState;
   theme?: UITheme;
   isSmallPhone?: boolean;
+  isTouchFirst?: boolean;
+  isShortLandscape?: boolean;
   isHidden?: boolean;
   isFreeCamera?: boolean;
   cameraAngleLabel?: string | null;
   hasScriptedCamera?: boolean;
   hasMultipleCameraAngles?: boolean;
+  memoryIndex?: number | null;
+  memoryTotal?: number;
   onToggleFreeCamera?: () => void;
   onCycleCameraAngle?: () => void;
   onStepMemory?: (dir: -1 | 1) => void;
@@ -40,11 +44,15 @@ export const ExperienceHUD: React.FC<ExperienceHUDProps> = ({
   experience,
   theme = 'l1',
   isSmallPhone = false,
+  isTouchFirst = false,
+  isShortLandscape = false,
   isHidden = false,
   isFreeCamera = false,
   cameraAngleLabel = null,
   hasScriptedCamera = false,
   hasMultipleCameraAngles = false,
+  memoryIndex = null,
+  memoryTotal = 0,
   onToggleFreeCamera,
   onCycleCameraAngle,
   onStepMemory,
@@ -89,48 +97,60 @@ export const ExperienceHUD: React.FC<ExperienceHUDProps> = ({
     ((hasScriptedCamera && Boolean(onToggleFreeCamera)) ||
       (hasMultipleCameraAngles && !isFreeCamera && Boolean(onCycleCameraAngle)));
 
+  const compactDock = isSmallPhone || isShortLandscape;
+
   return (
     <div className={isVerdant ? 'theme-verdant' : undefined}>
-      {/* Nearby Memory Frame Interaction Prompt (shown only outside L1 HUD overlap when appropriate) */}
+      {/* Nearby Memory Frame Interaction Prompt (shown only in Verdant zone when desktop) */}
       {nearbyMemory && !selectedMemory && !isExiting && !isSmallPhone && isVerdant && (
-        <div className={`fixed bottom-36 left-1/2 -translate-x-1/2 z-25 pointer-events-auto ${panelAnimCls}`}>
+        <div className={`fixed bottom-36 left-1/2 -translate-x-1/2 z-25 pointer-events-auto max-w-[92vw] ${panelAnimCls}`}>
           <button
             type="button"
             onClick={() => songExperienceManager.setSelectedMemory(nearbyMemory)}
-            className={`${panelCls} flex items-center gap-2.5 px-4 min-h-[42px] rounded-xl ${titleTextCls} text-xs font-medium hover:border-[#e6d3a7]/60 transition-colors whitespace-nowrap cursor-pointer`}
+            className={`${panelCls} flex items-center gap-2.5 px-4 min-h-[44px] rounded-xl ${titleTextCls} text-xs font-medium hover:border-[#e6d3a7]/60 transition-colors cursor-pointer`}
           >
-            <ImageIcon className={`w-3.5 h-3.5 ${accentTextCls}`} />
-            <span>{nearbyMemory.caption}</span>
+            <ImageIcon className={`w-3.5 h-3.5 shrink-0 ${accentTextCls}`} />
+            <span className="truncate">{nearbyMemory.caption}</span>
             <span className="opacity-40">·</span>
-            <span className={subAccentCls}>Focus Frame (E)</span>
+            <span className={`${subAccentCls} whitespace-nowrap`}>
+              {isTouchFirst ? 'Focus Frame' : 'Focus Frame (E)'}
+            </span>
           </button>
         </div>
       )}
 
-      {/* Top Caption Bar during 3D Frame Inspection with Prev / Next Memory stepping */}
+      {/* Top Inspection Bar during 3D Photo Memory Viewing: sits cleanly at very top with 1 / N counter */}
       {selectedMemory && !isExiting && (
         <div
-          className={`fixed top-20 left-1/2 -translate-x-1/2 z-25 pointer-events-auto max-w-[min(640px,94vw)] ${panelAnimCls}`}
+          className={`fixed top-2 sm:top-3 left-1/2 -translate-x-1/2 z-30 pointer-events-auto w-[min(660px,95vw)] l1-safe-top ${panelAnimCls}`}
         >
-          <div className={`${panelStrongCls} flex items-center justify-between gap-2.5 sm:gap-4 px-3.5 sm:px-5 py-2.5 sm:py-3 rounded-xl`}>
+          <div className={`${panelStrongCls} flex items-center justify-between gap-2 sm:gap-3 px-2.5 sm:px-4 py-1.5 sm:py-2.5 rounded-xl`}>
             {onStepMemory && (
               <button
                 type="button"
                 onClick={() => onStepMemory(-1)}
                 aria-label="Previous memory frame"
                 title="Previous memory (←)"
-                className={`${btnSecondaryCls} min-w-[40px] min-h-[40px] px-2 rounded-lg inline-flex items-center justify-center shrink-0 cursor-pointer`}
+                className={`${btnSecondaryCls} min-w-[44px] min-h-[44px] px-2 rounded-lg inline-flex items-center justify-center shrink-0 cursor-pointer`}
               >
                 <ChevronLeft className={`w-4 h-4 ${accentTextCls}`} />
               </button>
             )}
 
             <div className="min-w-0 flex-1 text-center sm:text-left">
-              <p className={`font-display text-lg font-medium ${titleTextCls} truncate leading-tight`}>
-                {selectedMemory.caption}
-              </p>
+              <div className="flex items-center justify-center sm:justify-start gap-2 min-w-0">
+                <p className={`font-display text-base sm:text-lg font-medium ${titleTextCls} truncate leading-tight`}>
+                  {selectedMemory.caption}
+                </p>
+                {memoryTotal > 0 && memoryIndex !== null && memoryIndex > 0 && (
+                  <span className={`font-mono text-[11px] tabular-nums shrink-0 ${accentTextCls} opacity-85`}>
+                    <span className="opacity-40 mr-1.5">·</span>
+                    {memoryIndex} / {memoryTotal}
+                  </span>
+                )}
+              </div>
               {selectedMemory.date && (
-                <p className={`text-[11px] ${accentTextCls} opacity-80 truncate mt-0.5`}>
+                <p className={`text-[11px] ${mutedTextCls} truncate mt-0.5`}>
                   {selectedMemory.date}
                 </p>
               )}
@@ -142,7 +162,7 @@ export const ExperienceHUD: React.FC<ExperienceHUDProps> = ({
                 onClick={() => onStepMemory(1)}
                 aria-label="Next memory frame"
                 title="Next memory (→)"
-                className={`${btnSecondaryCls} min-w-[40px] min-h-[40px] px-2 rounded-lg inline-flex items-center justify-center shrink-0 cursor-pointer`}
+                className={`${btnSecondaryCls} min-w-[44px] min-h-[44px] px-2 rounded-lg inline-flex items-center justify-center shrink-0 cursor-pointer`}
               >
                 <ChevronRight className={`w-4 h-4 ${accentTextCls}`} />
               </button>
@@ -151,10 +171,11 @@ export const ExperienceHUD: React.FC<ExperienceHUDProps> = ({
             <button
               type="button"
               onClick={() => songExperienceManager.setSelectedMemory(null)}
-              className={`${btnSecondaryCls} min-h-[40px] px-3 sm:px-3.5 rounded-lg inline-flex items-center gap-1.5 text-xs whitespace-nowrap shrink-0 cursor-pointer`}
+              aria-label="Return to gallery"
+              className={`${btnSecondaryCls} min-h-[44px] px-3 sm:px-3.5 rounded-lg inline-flex items-center gap-1.5 text-xs whitespace-nowrap shrink-0 cursor-pointer`}
             >
               <ArrowLeft className={`w-3.5 h-3.5 ${accentTextCls}`} />
-              <span className="hidden sm:inline">Return (Esc)</span>
+              <span className="hidden sm:inline">{isTouchFirst ? 'Gallery' : 'Return (Esc)'}</span>
               <span className="sm:hidden">Back</span>
             </button>
           </div>
@@ -163,14 +184,14 @@ export const ExperienceHUD: React.FC<ExperienceHUDProps> = ({
 
       {/* Collapsible Playback Dock */}
       <div
-        className={`fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-25 pointer-events-auto flex flex-col items-center l1-safe-bottom ${
-          isSmallPhone ? 'w-[min(460px,76vw)]' : 'w-[min(780px,93vw)]'
+        className={`fixed bottom-2 sm:bottom-3.5 left-1/2 -translate-x-1/2 z-25 pointer-events-auto flex flex-col items-center l1-safe-bottom ${
+          compactDock ? 'w-[min(560px,94vw)]' : 'w-[min(780px,93vw)]'
         }`}
       >
         <button
           type="button"
           onClick={() => setIsCollapsed((prev) => !prev)}
-          className={`mb-1 px-3 py-1 rounded-t-lg border border-b-0 text-[11px] flex items-center gap-1.5 transition-colors cursor-pointer ${tabSurfaceCls}`}
+          className={`mb-1 px-3 min-h-[28px] py-0.5 rounded-t-lg border border-b-0 text-[11px] flex items-center gap-1.5 transition-colors cursor-pointer ${tabSurfaceCls}`}
         >
           {isCollapsed ? (
             <>
@@ -186,11 +207,11 @@ export const ExperienceHUD: React.FC<ExperienceHUDProps> = ({
         </button>
 
         {!isCollapsed && (
-          <div className={`w-full ${panelStrongCls} rounded-2xl px-4 sm:px-5 py-3`}>
-            <div className="flex items-center justify-between gap-2.5 sm:gap-3">
+          <div className={`w-full ${panelStrongCls} rounded-2xl ${compactDock ? 'px-3 py-2' : 'px-4 sm:px-5 py-3'}`}>
+            <div className="flex items-center justify-between gap-2 sm:gap-3">
               {/* Song & Experience Title */}
               <div className="min-w-0">
-                <div className={`flex items-center gap-1.5 text-[11px] ${subAccentCls} truncate`}>
+                <div className={`flex items-center gap-1.5 text-[10px] sm:text-[11px] ${subAccentCls} truncate`}>
                   <span className="truncate">{song.experienceTitle}</span>
                   <span aria-hidden="true" className="opacity-50">
                     ·
@@ -199,7 +220,7 @@ export const ExperienceHUD: React.FC<ExperienceHUDProps> = ({
                 </div>
                 <h4
                   className={`font-display font-medium ${titleTextCls} leading-tight truncate ${
-                    isSmallPhone ? 'text-base' : 'text-xl'
+                    compactDock ? 'text-sm sm:text-base' : 'text-lg sm:text-xl'
                   }`}
                 >
                   {song.title}
@@ -208,7 +229,7 @@ export const ExperienceHUD: React.FC<ExperienceHUDProps> = ({
 
               {/* Camera & Playback Controls */}
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                {showCameraControls && !isSmallPhone && (
+                {showCameraControls && (
                   <>
                     {hasScriptedCamera && onToggleFreeCamera && (
                       <button
@@ -216,13 +237,15 @@ export const ExperienceHUD: React.FC<ExperienceHUDProps> = ({
                         onClick={onToggleFreeCamera}
                         title="Toggle Guided or Free camera (V)"
                         aria-label={`Camera mode: ${isFreeCamera ? 'Free' : 'Guided'}`}
-                        className={`${btnSecondaryCls} min-h-[44px] px-2.5 sm:px-3 rounded-xl inline-flex items-center justify-center gap-1.5 text-[11px] uppercase tracking-[0.08em] cursor-pointer whitespace-nowrap`}
+                        className={`${btnSecondaryCls} min-w-[44px] min-h-[44px] px-2.5 sm:px-3 rounded-xl inline-flex items-center justify-center gap-1.5 text-[11px] uppercase tracking-[0.08em] cursor-pointer whitespace-nowrap`}
                       >
                         <Video className={`w-3.5 h-3.5 ${accentTextCls}`} />
                         <span className="hidden md:inline">
                           {isFreeCamera ? 'Free' : 'Guided'}
                         </span>
-                        <kbd className="hidden lg:inline font-mono text-[10px] opacity-70">V</kbd>
+                        {!isTouchFirst && (
+                          <kbd className="hidden lg:inline font-mono text-[10px] opacity-70">V</kbd>
+                        )}
                       </button>
                     )}
 
@@ -232,13 +255,15 @@ export const ExperienceHUD: React.FC<ExperienceHUDProps> = ({
                         onClick={onCycleCameraAngle}
                         title="Cycle camera angle (C)"
                         aria-label={`Camera angle: ${cameraAngleLabel || 'Next'}`}
-                        className={`${btnSecondaryCls} min-h-[44px] px-2.5 sm:px-3 rounded-xl inline-flex items-center justify-center gap-1.5 text-[11px] cursor-pointer whitespace-nowrap`}
+                        className={`${btnSecondaryCls} min-w-[44px] min-h-[44px] px-2.5 sm:px-3 rounded-xl inline-flex items-center justify-center gap-1.5 text-[11px] cursor-pointer whitespace-nowrap`}
                       >
                         <Camera className={`w-3.5 h-3.5 ${subAccentCls}`} />
                         <span className="hidden md:inline max-w-[104px] truncate">
                           {cameraAngleLabel || 'Angle'}
                         </span>
-                        <kbd className="hidden lg:inline font-mono text-[10px] opacity-70">C</kbd>
+                        {!isTouchFirst && (
+                          <kbd className="hidden lg:inline font-mono text-[10px] opacity-70">C</kbd>
+                        )}
                       </button>
                     )}
                   </>
@@ -249,17 +274,17 @@ export const ExperienceHUD: React.FC<ExperienceHUDProps> = ({
                   onClick={() => songExperienceManager.togglePause()}
                   disabled={isExiting}
                   aria-label={isPaused ? 'Resume song' : 'Pause song'}
-                  className={`${btnSecondaryCls} min-w-[44px] min-h-[44px] px-3 rounded-xl inline-flex items-center justify-center gap-1.5 text-xs uppercase tracking-[0.1em] disabled:opacity-45 cursor-pointer`}
+                  className={`${btnSecondaryCls} min-w-[44px] min-h-[44px] px-2.5 sm:px-3 rounded-xl inline-flex items-center justify-center gap-1.5 text-xs uppercase tracking-[0.1em] disabled:opacity-45 cursor-pointer`}
                 >
                   {isPaused ? (
                     <>
                       <Play className={`w-3.5 h-3.5 fill-current ${accentTextCls}`} />
-                      {!isSmallPhone && <span>Resume</span>}
+                      {!compactDock && <span>Resume</span>}
                     </>
                   ) : (
                     <>
                       <Pause className={`w-3.5 h-3.5 ${accentTextCls}`} />
-                      {!isSmallPhone && <span>Pause</span>}
+                      {!compactDock && <span>Pause</span>}
                     </>
                   )}
                 </button>
@@ -268,16 +293,16 @@ export const ExperienceHUD: React.FC<ExperienceHUDProps> = ({
                   type="button"
                   onClick={() => songExperienceManager.exitExperience()}
                   disabled={isExiting}
-                  className={`${btnPrimaryCls} min-h-[44px] px-3.5 sm:px-4 rounded-xl inline-flex items-center justify-center gap-1.5 text-xs uppercase tracking-[0.11em] disabled:opacity-45 cursor-pointer whitespace-nowrap`}
+                  className={`${btnPrimaryCls} min-h-[44px] px-3 sm:px-4 rounded-xl inline-flex items-center justify-center gap-1.5 text-xs uppercase tracking-[0.11em] disabled:opacity-45 cursor-pointer whitespace-nowrap`}
                 >
                   <LogOut className="w-3.5 h-3.5" />
-                  <span>{isSmallPhone ? 'Return' : 'Return'}</span>
+                  <span>Return</span>
                 </button>
               </div>
             </div>
 
             {/* Hairline seek bar with star thumb */}
-            <div className="mt-1 flex items-center gap-3">
+            <div className="mt-0.5 flex items-center gap-2.5 sm:gap-3">
               <span className={`font-mono text-[11px] ${accentTextCls} opacity-85 tabular-nums shrink-0 w-9`}>
                 {formatTime(experience.elapsedSec)}
               </span>

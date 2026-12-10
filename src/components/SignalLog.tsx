@@ -7,6 +7,7 @@ interface SignalLogProps {
   autoAdvance?: boolean;
   reducedMotion?: boolean;
   isSmallPhone?: boolean;
+  isShortLandscape?: boolean;
   skipLabel?: string;
   finalCtaLabel?: string;
   onComplete: () => void;
@@ -27,6 +28,7 @@ export const SignalLog: React.FC<SignalLogProps> = ({
   autoAdvance = false,
   reducedMotion = false,
   isSmallPhone = false,
+  isShortLandscape = false,
   skipLabel = 'Skip transmission',
   finalCtaLabel = 'Continue',
   onComplete,
@@ -101,8 +103,8 @@ export const SignalLog: React.FC<SignalLogProps> = ({
 
   return (
     <div
-      className={`fixed inset-0 z-40 flex flex-col justify-end pointer-events-auto l1-safe-top l1-safe-bottom l1-safe-left l1-safe-right ${
-        isSmallPhone ? 'items-start p-3' : 'items-center p-6 sm:p-10'
+      className={`fixed inset-0 z-40 flex flex-col justify-end items-center pointer-events-auto l1-safe-top l1-safe-bottom l1-safe-left l1-safe-right ${
+        isShortLandscape ? 'p-3' : isSmallPhone ? 'p-3.5' : 'p-6 sm:p-10'
       }`}
       style={{
         background:
@@ -111,14 +113,14 @@ export const SignalLog: React.FC<SignalLogProps> = ({
       onClick={handleAdvance}
     >
       {/* Top-right unobtrusive Skip button */}
-      <div className="fixed top-4 right-4 l1-safe-top l1-safe-right z-50">
+      <div className="fixed top-3 right-3 sm:top-4 sm:right-4 l1-safe-top l1-safe-right z-50">
         <button
           type="button"
           onClick={(e) => {
             e.stopPropagation();
             onComplete();
           }}
-          className="min-h-[44px] px-4 py-2 rounded-lg text-xs uppercase tracking-[0.14em] text-[#f3eef8]/75 hover:text-[#f1dfb4] bg-[#160e2a]/55 border border-[#f1dfb4]/18 transition-colors cursor-pointer"
+          className="min-h-[44px] px-4 py-2 rounded-lg text-xs uppercase tracking-[0.14em] text-[#f3eef8]/75 hover:text-[#f1dfb4] bg-[#160e2a]/65 border border-[#f1dfb4]/22 transition-colors cursor-pointer touch-manipulation"
         >
           {skipLabel}
         </button>
@@ -132,10 +134,12 @@ export const SignalLog: React.FC<SignalLogProps> = ({
           e.stopPropagation();
           handleAdvance();
         }}
-        className={`relative overflow-hidden l1-glass-strong rounded-2xl w-full cursor-pointer select-none ${
-          isSmallPhone
-            ? 'max-w-[78vw] max-h-[42dvh] px-5 py-4'
-            : 'max-w-2xl px-7 sm:px-9 py-6 sm:py-8 mb-4'
+        className={`relative overflow-y-auto l1-scroll-y l1-glass-strong rounded-2xl w-full cursor-pointer select-none ${
+          isShortLandscape
+            ? 'max-w-xl max-h-[68dvh] px-5 py-4'
+            : isSmallPhone
+              ? 'max-w-lg max-h-[68dvh] px-5 py-4 mb-2'
+              : 'max-w-2xl max-h-[75dvh] px-7 sm:px-9 py-6 sm:py-8 mb-4'
         }`}
       >
         {/* Top-edge signal sweep line on each new transmission line */}

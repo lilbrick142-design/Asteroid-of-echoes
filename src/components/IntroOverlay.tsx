@@ -7,6 +7,7 @@ interface IntroOverlayProps {
   autoAdvance?: boolean;
   reducedMotion?: boolean;
   isSmallPhone?: boolean;
+  isShortLandscape?: boolean;
 }
 
 export const INTRO_LINES: ReadonlyArray<string> = [
@@ -30,6 +31,7 @@ export const IntroOverlay: React.FC<IntroOverlayProps> = ({
   autoAdvance = false,
   reducedMotion = false,
   isSmallPhone = false,
+  isShortLandscape = false,
 }) => {
   const handleComplete = () => {
     audioEngine.startAmbientSpacePad();
@@ -43,6 +45,7 @@ export const IntroOverlay: React.FC<IntroOverlayProps> = ({
       autoAdvance={autoAdvance}
       reducedMotion={reducedMotion}
       isSmallPhone={isSmallPhone}
+      isShortLandscape={isShortLandscape}
       skipLabel="Skip transmission"
       finalCtaLabel="Begin Approach"
       onComplete={handleComplete}

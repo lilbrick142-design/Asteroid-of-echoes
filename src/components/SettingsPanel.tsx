@@ -40,14 +40,14 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       aria-modal="true"
       aria-label="Settings"
       onClick={onClose}
-      className="fixed inset-0 z-55 bg-[#0b0a1f]/75 backdrop-blur-[4px] flex items-center justify-center p-3 sm:p-6 l1-safe-top l1-safe-bottom"
+      className="fixed inset-0 z-55 bg-[#0b0a1f]/75 backdrop-blur-[4px] flex items-center justify-center p-3 sm:p-6 l1-safe-top l1-safe-bottom l1-safe-left l1-safe-right"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="l1-glass-strong l1-panel-in rounded-2xl w-full max-w-xl max-h-[88dvh] flex flex-col overflow-hidden"
+        className="l1-glass-strong l1-panel-in rounded-2xl w-full max-w-xl max-h-[90dvh] flex flex-col overflow-hidden"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#f1dfb4]/14">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[#f1dfb4]/14">
           <div>
             <h2 className="font-display text-2xl sm:text-3xl text-[#f3eef8] leading-none">
               Settings
@@ -95,7 +95,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-3">
+        <div className="flex-1 overflow-y-auto l1-scroll-y px-4 sm:px-6 py-4 sm:py-5 space-y-3">
           {tab === 'controls' && (
             <>
               <L1Slider
@@ -288,15 +288,17 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 onChange={(v) => settingsStore.update({ reducedMotion: v })}
               />
 
-              <div className="text-xs text-[#f3eef8]/55 pt-2">
-                Tip: Press <kbd className="font-mono text-[#f1dfb4]">H</kbd> during gameplay to toggle a clean photo view.
-              </div>
+              {!isTouchFirst && (
+                <div className="text-xs text-[#f3eef8]/55 pt-2">
+                  Tip: Press <kbd className="font-mono text-[#f1dfb4]">H</kbd> during gameplay to toggle a clean photo view.
+                </div>
+              )}
             </>
           )}
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between gap-3 px-6 py-4 border-t border-[#f1dfb4]/14">
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-t border-[#f1dfb4]/14">
           <L1HoldDestructiveButton
             label="Reset Settings"
             holdingLabel="Hold to reset…"

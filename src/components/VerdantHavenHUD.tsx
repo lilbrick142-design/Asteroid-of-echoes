@@ -15,6 +15,8 @@ import { VerdantHavenUiSnapshot } from '../level2/types';
 
 interface VerdantHavenHUDProps {
   snapshot: VerdantHavenUiSnapshot;
+  isTouchFirst?: boolean;
+  isShortLandscape?: boolean;
   onTriggerInteract: () => void;
   onSecondaryInteract: () => void;
   onPourStart: () => void;
@@ -46,6 +48,8 @@ function getMemoryVignetteRgba(key?: string): string {
 export const VerdantHavenHUD: React.FC<VerdantHavenHUDProps> = React.memo(
   ({
     snapshot,
+    isTouchFirst = false,
+    isShortLandscape = false,
     onTriggerInteract,
     onSecondaryInteract,
     onPourStart,
@@ -141,10 +145,10 @@ export const VerdantHavenHUD: React.FC<VerdantHavenHUDProps> = React.memo(
         {snapshot.isInsideGreenhouse &&
           snapshot.machineLines.length > 0 &&
           !isLetterActive && (
-            <div className="fixed top-20 left-4 md:left-6 z-10 max-w-[19rem] sm:max-w-xs vh-panel-in">
-              <div className="vh-panel rounded-2xl px-4 py-3.5">
-                <div className="flex items-center justify-between gap-3 mb-2">
-                  <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-[#9cb5a3] min-w-0">
+            <div className="fixed top-20 left-3 sm:left-4 md:left-6 z-10 max-w-[calc(100vw-8.5rem)] sm:max-w-xs vh-panel-in l1-safe-top l1-safe-left">
+              <div className="vh-panel rounded-2xl px-3.5 sm:px-4 py-3 sm:py-3.5">
+                <div className="flex items-center justify-between gap-2 sm:gap-3 mb-2">
+                  <div className="flex items-center gap-2 text-[10.5px] sm:text-[11px] font-mono uppercase tracking-[0.12em] sm:tracking-[0.14em] text-[#9cb5a3] min-w-0">
                     <Sprout className="w-3.5 h-3.5 text-[#e6d3a7] shrink-0" />
                     <span className="truncate">{snapshot.machineHeader}</span>
                   </div>
@@ -176,7 +180,7 @@ export const VerdantHavenHUD: React.FC<VerdantHavenHUDProps> = React.memo(
                     {snapshot.environment.temperatureC.toFixed(1)}°C ·{' '}
                     {Math.round(snapshot.environment.humidityPct)}% RH
                   </span>
-                  <span className="text-[#9cb5a3]">
+                  <span className="text-[#9cb5a3] hidden sm:inline">
                     {snapshot.environment.ventilationOn ? 'Vent Active' : 'Vent Paused'}
                   </span>
                 </div>
@@ -206,15 +210,21 @@ export const VerdantHavenHUD: React.FC<VerdantHavenHUDProps> = React.memo(
 
         {/* Botanical Journal Quick Button inside Greenhouse */}
         {journalEligible && (
-          <div className="fixed top-20 right-4 md:right-6 z-20 pointer-events-auto">
+          <div className="fixed top-20 right-3 sm:right-4 md:right-6 z-20 pointer-events-auto l1-safe-top l1-safe-right">
             <button
               type="button"
               onClick={onToggleJournal}
-              className="vh-btn-secondary min-h-[44px] flex items-center gap-2.5 px-4 py-2 rounded-xl text-xs font-medium cursor-pointer"
+              aria-label={snapshot.isJournalOpen ? 'Close Journal' : 'Open Botanical Journal'}
+              className="vh-btn-secondary min-h-[44px] flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs font-medium cursor-pointer"
             >
-              <BookOpen className="w-4 h-4 text-[#e6d3a7]" />
-              <span>{snapshot.isJournalOpen ? 'Close Journal' : 'Botanical Journal'}</span>
-              <span className="vh-kbd">J</span>
+              <BookOpen className="w-4 h-4 text-[#e6d3a7] shrink-0" />
+              <span className="hidden sm:inline">
+                {snapshot.isJournalOpen ? 'Close Journal' : 'Botanical Journal'}
+              </span>
+              <span className="sm:hidden">
+                {snapshot.isJournalOpen ? 'Close' : 'Journal'}
+              </span>
+              {!isTouchFirst && <span className="vh-kbd">J</span>}
             </button>
           </div>
         )}
@@ -240,7 +250,7 @@ export const VerdantHavenHUD: React.FC<VerdantHavenHUDProps> = React.memo(
 
         {/* Tactile Letter Reading Pagination + Fold & Close Controls */}
         {snapshot.isReadingLetter && (
-          <div className="fixed bottom-12 left-1/2 -translate-x-1/2 z-20 pointer-events-auto vh-panel-in max-w-[94vw]">
+          <div className="fixed bottom-8 sm:bottom-12 left-1/2 -translate-x-1/2 z-20 pointer-events-auto vh-panel-in max-w-[94vw] l1-safe-bottom">
             <div className="vh-panel-strong flex flex-wrap items-center justify-center gap-2 rounded-2xl px-3.5 py-2.5">
               {snapshot.letterTotalPages > 1 && (
                 <>
@@ -248,7 +258,7 @@ export const VerdantHavenHUD: React.FC<VerdantHavenHUDProps> = React.memo(
                     type="button"
                     onClick={() => onTurnLetterPage(-1)}
                     disabled={snapshot.letterPage <= 0}
-                    className="vh-btn-secondary min-h-[40px] flex items-center gap-1 px-3 py-1.5 rounded-lg disabled:opacity-35 text-xs cursor-pointer"
+                    className="vh-btn-secondary min-h-[44px] flex items-center gap-1 px-3 py-1.5 rounded-lg disabled:opacity-35 text-xs cursor-pointer"
                   >
                     <ChevronLeft className="w-3.5 h-3.5 text-[#e6d3a7]" />
                     <span>Prev</span>
@@ -260,7 +270,7 @@ export const VerdantHavenHUD: React.FC<VerdantHavenHUDProps> = React.memo(
                     type="button"
                     onClick={() => onTurnLetterPage(1)}
                     disabled={snapshot.letterPage >= snapshot.letterTotalPages - 1}
-                    className="vh-btn-secondary min-h-[40px] flex items-center gap-1 px-3 py-1.5 rounded-lg disabled:opacity-35 text-xs cursor-pointer"
+                    className="vh-btn-secondary min-h-[44px] flex items-center gap-1 px-3 py-1.5 rounded-lg disabled:opacity-35 text-xs cursor-pointer"
                   >
                     <span>Next</span>
                     <ChevronRight className="w-3.5 h-3.5 text-[#e6d3a7]" />
@@ -272,12 +282,14 @@ export const VerdantHavenHUD: React.FC<VerdantHavenHUDProps> = React.memo(
               <button
                 type="button"
                 onClick={onCloseLetter}
-                className="vh-btn-primary min-h-[40px] flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs cursor-pointer"
+                className="vh-btn-primary min-h-[44px] flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs cursor-pointer"
               >
                 <span>Fold &amp; Put Away</span>
-                <kbd className="px-1.5 py-0.5 rounded bg-[#101d16]/15 border border-[#101d16]/25 font-mono text-[10px] text-[#101d16]">
-                  Esc
-                </kbd>
+                {!isTouchFirst && (
+                  <kbd className="px-1.5 py-0.5 rounded bg-[#101d16]/15 border border-[#101d16]/25 font-mono text-[10px] text-[#101d16]">
+                    Esc
+                  </kbd>
+                )}
               </button>
             </div>
           </div>
@@ -285,16 +297,16 @@ export const VerdantHavenHUD: React.FC<VerdantHavenHUDProps> = React.memo(
 
         {/* Botanical Journal Page Navigation Controls */}
         {snapshot.isJournalOpen && (
-          <div className="fixed bottom-12 left-1/2 -translate-x-1/2 z-20 pointer-events-auto vh-panel-in max-w-[94vw]">
+          <div className="fixed bottom-8 sm:bottom-12 left-1/2 -translate-x-1/2 z-20 pointer-events-auto vh-panel-in max-w-[94vw] l1-safe-bottom">
             <div className="vh-panel-strong flex flex-wrap items-center justify-center gap-2 rounded-2xl px-3.5 py-2.5">
               <button
                 type="button"
                 onClick={() => onTurnJournalPage(-1)}
-                className="vh-btn-secondary min-h-[40px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs cursor-pointer"
+                className="vh-btn-secondary min-h-[44px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs cursor-pointer"
               >
                 <ChevronLeft className="w-3.5 h-3.5 text-[#9cb5a3]" />
                 <span>Prev</span>
-                <span className="vh-kbd">A</span>
+                {!isTouchFirst && <span className="vh-kbd">A</span>}
               </button>
               <span className="px-2.5 font-mono tabular-nums text-[11px] text-[#e6d3a7]">
                 Specimen {snapshot.journalPage + 1} / {Math.max(1, snapshot.journalEntries.length)}
@@ -302,20 +314,20 @@ export const VerdantHavenHUD: React.FC<VerdantHavenHUDProps> = React.memo(
               <button
                 type="button"
                 onClick={() => onTurnJournalPage(1)}
-                className="vh-btn-secondary min-h-[40px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs cursor-pointer"
+                className="vh-btn-secondary min-h-[44px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs cursor-pointer"
               >
                 <span>Next</span>
-                <span className="vh-kbd">D</span>
+                {!isTouchFirst && <span className="vh-kbd">D</span>}
                 <ChevronRight className="w-3.5 h-3.5 text-[#9cb5a3]" />
               </button>
               <div className="w-px h-6 bg-[#e6d3a7]/22 mx-1 hidden sm:block" />
               <button
                 type="button"
                 onClick={onToggleJournal}
-                className="vh-btn-secondary min-h-[40px] flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs cursor-pointer"
+                className="vh-btn-secondary min-h-[44px] flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs cursor-pointer"
               >
                 <span>Close</span>
-                <span className="vh-kbd">J</span>
+                {!isTouchFirst && <span className="vh-kbd">J</span>}
               </button>
             </div>
           </div>
@@ -325,7 +337,11 @@ export const VerdantHavenHUD: React.FC<VerdantHavenHUDProps> = React.memo(
         {(snapshot.promptText || snapshot.secondaryPromptText) &&
           !snapshot.isReadingLetter &&
           !snapshot.isJournalOpen && (
-            <div className="fixed bottom-16 left-1/2 -translate-x-1/2 z-20 pointer-events-auto vh-panel-in flex flex-wrap items-center justify-center gap-2.5 max-w-[94vw]">
+            <div
+              className={`fixed left-1/2 -translate-x-1/2 z-20 pointer-events-auto vh-panel-in flex flex-wrap items-center justify-center gap-2.5 max-w-[94vw] l1-safe-bottom ${
+                !snapshot.isFirstPerson && isTouchFirst ? 'bottom-40 sm:bottom-16' : 'bottom-12 sm:bottom-16'
+              }`}
+            >
               {snapshot.promptText &&
                 (snapshot.canHoldPour ? (
                   <button
@@ -352,7 +368,7 @@ export const VerdantHavenHUD: React.FC<VerdantHavenHUDProps> = React.memo(
                           : `Hydration ${hydrationPct}%`}
                       </div>
                     </div>
-                    {snapshot.promptKey && (
+                    {!isTouchFirst && snapshot.promptKey && (
                       <kbd className="relative z-10 inline-flex items-center justify-center min-w-[1.5rem] h-[1.45rem] px-1.5 rounded bg-[#081316]/85 border border-[#84c7d1]/50 font-mono text-[11px] text-[#84c7d1]">
                         {snapshot.promptKey}
                       </kbd>
@@ -375,7 +391,9 @@ export const VerdantHavenHUD: React.FC<VerdantHavenHUDProps> = React.memo(
                         </div>
                       )}
                     </div>
-                    {snapshot.promptKey && <span className="vh-kbd">{snapshot.promptKey}</span>}
+                    {!isTouchFirst && snapshot.promptKey && (
+                      <span className="vh-kbd">{snapshot.promptKey}</span>
+                    )}
                   </button>
                 ))}
 
@@ -389,7 +407,7 @@ export const VerdantHavenHUD: React.FC<VerdantHavenHUDProps> = React.memo(
                   <span className="text-xs font-medium text-[#f6f1e7]">
                     {snapshot.secondaryPromptText}
                   </span>
-                  {snapshot.secondaryPromptKey && (
+                  {!isTouchFirst && snapshot.secondaryPromptKey && (
                     <span className="vh-kbd">{snapshot.secondaryPromptKey}</span>
                   )}
                 </button>
@@ -398,14 +416,18 @@ export const VerdantHavenHUD: React.FC<VerdantHavenHUDProps> = React.memo(
           )}
 
         {/* Quiet First-Person Look & Control Hint */}
-        {snapshot.isFirstPerson && !isLetterActive && !snapshot.isJournalOpen && (
-          <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-10 pointer-events-none max-w-[94vw]">
+        {snapshot.isFirstPerson && !isLetterActive && !snapshot.isJournalOpen && !isShortLandscape && (
+          <div className="fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-10 pointer-events-none max-w-[94vw] l1-safe-bottom">
             <div className="vh-panel px-4 py-1.5 rounded-lg text-[11px] text-[#eae2d2]/80 text-center truncate">
               {snapshot.isRestingAtWindow
-                ? 'Resting by observation window · Move mouse to gaze at stars · WASD or E to stand'
-                : snapshot.isPointerLocked
-                  ? 'Mouse Look · WASD Walk · E Interact · F Switch / Rotate · J Journal · Esc Cursor'
-                  : 'Click / Drag Look · WASD Walk · E Interact · F Switch / Rotate · J Journal'}
+                ? isTouchFirst
+                  ? 'Resting by observation window · Drag to gaze · Tap Stand up'
+                  : 'Resting by observation window · Move mouse to gaze at stars · WASD or E to stand'
+                : isTouchFirst
+                  ? 'Drag screen to look · Tap prompts to interact · Use Journal above'
+                  : snapshot.isPointerLocked
+                    ? 'Mouse Look · WASD Walk · E Interact · F Switch / Rotate · J Journal · Esc Cursor'
+                    : 'Click / Drag Look · WASD Walk · E Interact · F Switch / Rotate · J Journal'}
             </div>
           </div>
         )}

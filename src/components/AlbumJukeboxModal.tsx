@@ -13,6 +13,8 @@ interface AlbumJukeboxModalProps {
   onExperienceSong: (song: SongItem) => void;
   theme?: UITheme;
   isSmallPhone?: boolean;
+  isShortLandscape?: boolean;
+  isPortrait?: boolean;
   reducedMotion?: boolean;
 }
 
@@ -23,6 +25,8 @@ export const AlbumJukeboxModal: React.FC<AlbumJukeboxModalProps> = ({
   onExperienceSong,
   theme = 'l1',
   isSmallPhone = false,
+  isShortLandscape = false,
+  isPortrait = false,
   reducedMotion = false,
 }) => {
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -87,6 +91,9 @@ export const AlbumJukeboxModal: React.FC<AlbumJukeboxModalProps> = ({
     : 'text-[#f3eef8]/75 hover:text-[#f1dfb4] border-[#f1dfb4]/16 hover:border-[#f1dfb4]/45';
   const btnPrimaryCls = isVerdant ? 'vh-btn-primary' : 'l1-btn-primary';
 
+  const useHorizontalShelf = isShortLandscape;
+  const compactCards = isSmallPhone || isShortLandscape;
+
   return (
     <div
       role="dialog"
@@ -98,16 +105,24 @@ export const AlbumJukeboxModal: React.FC<AlbumJukeboxModalProps> = ({
       <div
         ref={dialogRef}
         onClick={(e) => e.stopPropagation()}
-        className={`${shellCls} rounded-2xl max-w-5xl w-full max-h-[88dvh] flex flex-col overflow-hidden`}
+        className={`${shellCls} rounded-2xl max-w-5xl w-full max-h-[90dvh] flex flex-col overflow-hidden`}
       >
         {/* Header */}
-        <div className={`flex items-center justify-between gap-4 px-5 sm:px-7 py-4 sm:py-5 border-b ${headerBorderCls}`}>
+        <div
+          className={`flex items-center justify-between gap-4 border-b ${headerBorderCls} ${
+            isShortLandscape ? 'px-4 py-2.5' : 'px-4 sm:px-7 py-3.5 sm:py-5'
+          }`}
+        >
           <div className="flex items-center gap-4 min-w-0">
-            {!isSmallPhone && !isVerdant && (
+            {!compactCards && !isVerdant && (
               <ConstellationProgress collectedIds={collectedIds} size="md" className="shrink-0" />
             )}
             <div className="min-w-0">
-              <h3 className={`font-display text-2xl sm:text-3xl font-medium ${titleCls} leading-tight truncate`}>
+              <h3
+                className={`font-display font-medium ${titleCls} leading-tight truncate ${
+                  isShortLandscape ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-3xl'
+                }`}
+              >
                 Recovered Echoes
               </h3>
               <p className={`text-xs ${accentCls} font-mono tabular-nums mt-0.5`}>
@@ -127,12 +142,12 @@ export const AlbumJukeboxModal: React.FC<AlbumJukeboxModalProps> = ({
           </button>
         </div>
 
-        {/* Mobile landscape snap-scroll carousel vs desktop responsive grid */}
+        {/* Short landscape snap-scroll shelf vs portrait vertical list vs desktop responsive grid */}
         <div
           className={
-            isSmallPhone
-              ? 'flex-1 overflow-x-auto overflow-y-hidden flex gap-3.5 px-4 py-4 snap-x snap-mandatory l1-no-scrollbar'
-              : 'flex-1 overflow-y-auto p-5 sm:p-7 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5'
+            useHorizontalShelf
+              ? 'flex-1 overflow-x-auto overflow-y-hidden touch-pan-x flex gap-3 px-4 py-3 snap-x snap-mandatory l1-no-scrollbar'
+              : 'flex-1 overflow-y-auto l1-scroll-y p-4 sm:p-7 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5'
           }
         >
           {SONGS_DATA.map((song) => {
@@ -159,8 +174,8 @@ export const AlbumJukeboxModal: React.FC<AlbumJukeboxModalProps> = ({
             return (
               <article
                 key={song.id}
-                className={`rounded-xl p-3.5 border flex flex-col justify-between transition-transform duration-200 ${
-                  isSmallPhone ? 'w-[225px] shrink-0 snap-center' : ''
+                className={`rounded-xl p-3 sm:p-3.5 border flex flex-col justify-between transition-transform duration-200 ${
+                  useHorizontalShelf ? 'w-[215px] shrink-0 snap-center' : ''
                 } ${cardCls}`}
                 style={
                   isCollected && !isVerdant
@@ -173,8 +188,10 @@ export const AlbumJukeboxModal: React.FC<AlbumJukeboxModalProps> = ({
               >
                 {/* Cached real album cover art or quiet locked silhouette */}
                 <div
-                  className={`w-full rounded-lg relative overflow-hidden mb-3 border ${
-                    isSmallPhone ? 'aspect-[16/10]' : 'aspect-square'
+                  className={`w-full rounded-lg relative overflow-hidden mb-2.5 sm:mb-3 border ${
+                    useHorizontalShelf || (isPortrait && isSmallPhone)
+                      ? 'aspect-[16/9]'
+                      : 'aspect-square'
                   } ${coverBorderCls}`}
                 >
                   {isCollected && coverUrl ? (

@@ -29,7 +29,6 @@ import { LevelBriefOverlay } from './components/LevelBriefOverlay';
 import { HUD } from './components/HUD';
 import { Level1HUD } from './components/Level1HUD';
 import { TouchControls } from './components/TouchControls';
-import { RotateDevicePrompt } from './components/RotateDevicePrompt';
 import { PauseMenu } from './components/PauseMenu';
 import { SettingsPanel } from './components/SettingsPanel';
 import { AvatarCustomizer, WardrobeFocus } from './components/AvatarCustomizer';
@@ -100,6 +99,8 @@ export default function App() {
     angleLabel: null,
     hasScriptedCamera: false,
     hasMultipleCameraAngles: false,
+    memoryIndex: null,
+    memoryTotal: 0,
   });
 
   const [verdantSnapshot, setVerdantSnapshot] = useState<VerdantHavenUiSnapshot>(
@@ -299,7 +300,7 @@ export default function App() {
     setIsAvatarOpen(false);
     setIsSettingsOpen(false);
     if (device.isTouchFirst) {
-      enterImmersiveLandscape().then((res) => {
+      enterImmersiveLandscape(false).then((res) => {
         if (res.fullscreenEntered) {
           wasFullscreenRef.current = true;
         }
@@ -441,7 +442,7 @@ export default function App() {
 
   const handleWardrobeZoomDelta = useCallback((delta: number) => {
     setWardrobeZoom((prev) =>
-      Math.max(0.62, Math.min(1.65, Number((prev + delta).toFixed(3))))
+      Math.max(0.65, Math.min(1.75, Number((prev + delta).toFixed(3))))
     );
   }, []);
 
@@ -562,8 +563,7 @@ export default function App() {
     device.isTouchFirst &&
     gameStage === 'LEVEL1_GAMEPLAY' &&
     !isPaused &&
-    !isAnyModalOpen &&
-    !(device.isSmallPhone && device.isPortrait);
+    !isAnyModalOpen;
 
   return (
     <div
@@ -604,6 +604,7 @@ export default function App() {
           isIosSafari={device.isIosSafari}
           isStandalone={device.isStandalone}
           isSmallPhone={device.isSmallPhone}
+          isShortLandscape={device.isShortLandscape}
           reducedMotion={settings.reducedMotion}
         />
       )}
@@ -615,6 +616,7 @@ export default function App() {
           autoAdvance={settings.autoAdvanceSignal}
           reducedMotion={settings.reducedMotion}
           isSmallPhone={device.isSmallPhone}
+          isShortLandscape={device.isShortLandscape}
         />
       )}
 
@@ -624,6 +626,7 @@ export default function App() {
           onDismiss={() => setGameStage('LEVEL1_GAMEPLAY')}
           reducedMotion={settings.reducedMotion}
           isSmallPhone={device.isSmallPhone}
+          isShortLandscape={device.isShortLandscape}
         />
       )}
 
@@ -657,8 +660,14 @@ export default function App() {
                   touchSize={settings.touchSize}
                   touchOpacity={settings.touchOpacity}
                   leftHanded={settings.leftHanded}
+                  isPortrait={device.isPortrait}
+                  isShortLandscape={device.isShortLandscape}
+                  hasActiveExperience={
+                    activeExperience.status !== 'idle' && activeExperience.song !== null
+                  }
                   prompt={level1Prompt}
                   onPromptAction={handlePromptAction}
+                  onTapCanvas={(x, y) => verdantActionsRef.current?.tapCanvasAt(x, y)}
                 />
               )}
             </>
@@ -672,6 +681,8 @@ export default function App() {
               setPlayerControls={setPlayerControls}
               locationTitle={locationTitle}
               hideControlsGuide={verdantSnapshot.isFirstPerson}
+              isTouchFirst={device.isTouchFirst}
+              isShortLandscape={device.isShortLandscape}
               onSkipToLevel2={handleSkipToLevel2}
               showSkipToLevel2={
                 !verdantSnapshot.isOnHavenExterior && !verdantSnapshot.isInsideGreenhouse
@@ -684,11 +695,15 @@ export default function App() {
             experience={activeExperience}
             theme={isInLevel1Zone ? 'l1' : 'verdant'}
             isSmallPhone={device.isSmallPhone}
+            isTouchFirst={device.isTouchFirst}
+            isShortLandscape={device.isShortLandscape}
             isHidden={isInLevel1Zone && (isHudHidden || isAvatarOpen)}
             isFreeCamera={expCameraStatus.isFreeCamera}
             cameraAngleLabel={expCameraStatus.angleLabel}
             hasScriptedCamera={expCameraStatus.hasScriptedCamera}
             hasMultipleCameraAngles={expCameraStatus.hasMultipleCameraAngles}
+            memoryIndex={expCameraStatus.memoryIndex}
+            memoryTotal={expCameraStatus.memoryTotal}
             onToggleFreeCamera={handleToggleFreeCamera}
             onCycleCameraAngle={handleCycleCameraAngle}
             onStepMemory={
@@ -701,6 +716,8 @@ export default function App() {
           {!isAnyModalOpen && !isPaused && gameStage === 'LEVEL1_GAMEPLAY' && (
             <VerdantHavenHUD
               snapshot={verdantSnapshot}
+              isTouchFirst={device.isTouchFirst}
+              isShortLandscape={device.isShortLandscape}
               onTriggerInteract={handleVerdantInteract}
               onSecondaryInteract={handleVerdantSecondaryInteract}
               onPourStart={handleVerdantPourStart}
@@ -780,6 +797,8 @@ export default function App() {
           onExperienceSong={handleRevisitExperience}
           theme={isInLevel1Zone ? 'l1' : 'verdant'}
           isSmallPhone={device.isSmallPhone}
+          isShortLandscape={device.isShortLandscape}
+          isPortrait={device.isPortrait}
           reducedMotion={settings.reducedMotion}
         />
       )}
@@ -808,6 +827,7 @@ export default function App() {
           onChangePreviewAnim={setWardrobePreviewAnim}
           onTriggerPreviewGesture={handleTriggerPreviewGesture}
           onSavedToast={handleWardrobeSavedToast}
+          isShortLandscape={device.isShortLandscape}
           theme="l1"
         />
       )}
@@ -838,11 +858,6 @@ export default function App() {
 
       {/* Dev-Only ?perf Metrics Overlay */}
       {device.isPerfFlag && <PerfOverlay metrics={perfMetrics} />}
-
-      {/* Small Phone Portrait Rotate Prompt */}
-      <RotateDevicePrompt
-        visible={device.isSmallPhone && device.isPortrait && gameStage !== 'TITLE'}
-      />
     </div>
   );
 }

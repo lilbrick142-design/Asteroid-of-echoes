@@ -44,6 +44,8 @@ export interface ExperienceCameraStatus {
   angleLabel: string | null;
   hasScriptedCamera: boolean;
   hasMultipleCameraAngles: boolean;
+  memoryIndex: number | null;
+  memoryTotal: number;
 }
 
 export interface VerdantCanvasActions {
@@ -63,6 +65,7 @@ export interface VerdantCanvasActions {
   cycleExperienceCamera: () => boolean;
   toggleExperienceFreeCamera: () => boolean;
   stepMemory: (dir: -1 | 1) => boolean;
+  tapCanvasAt: (clientX: number, clientY: number) => void;
   collectNearestAlbum: () => boolean;
   triggerAvatarGesture: (gesture: AvatarGesture, durationSec?: number) => void;
 }
@@ -248,10 +251,20 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     const fog = new THREE.FogExp2(0x100c26, 0.0056);
     scene.fog = fog;
 
+    const getViewportSize = () => {
+      const cw = mountEl.clientWidth;
+      const ch = mountEl.clientHeight;
+      const vv = window.visualViewport;
+      const w = Math.max(1, Math.round(cw || vv?.width || window.innerWidth || 1280));
+      const h = Math.max(1, Math.round(ch || vv?.height || window.innerHeight || 720));
+      return { w, h };
+    };
+    const initSize = getViewportSize();
+
     // 2. Camera (near 0.06 so Level 2 first-person EVA wrist cuffs never near-clip)
     const camera = new THREE.PerspectiveCamera(
       50,
-      window.innerWidth / window.innerHeight,
+      initSize.w / initSize.h,
       0.06,
       1000
     );
@@ -272,7 +285,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         ? 1
         : Math.min(window.devicePixelRatio || 1, qualitySettings.getEffectivePixelRatioCap());
 
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setSize(initSize.w, initSize.h);
     renderer.setPixelRatio(getTargetPixelRatio());
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -648,8 +661,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       }
       if (isSoftwareGl) return;
 
-      const w = Math.max(1, window.innerWidth);
-      const h = Math.max(1, window.innerHeight);
+      const { w, h } = getViewportSize();
       const bw = preset.bloomHalfRes ? Math.max(1, Math.floor(w * 0.5)) : w;
       const bh = preset.bloomHalfRes ? Math.max(1, Math.floor(h * 0.5)) : h;
       currentBloomHalfRes = preset.bloomHalfRes;
@@ -671,7 +683,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     };
     const handleContextRestored = () => {
       setIsContextLost(false);
-      renderer.setSize(window.innerWidth, window.innerHeight);
+      const { w, h } = getViewportSize();
+      renderer.setSize(w, h);
       renderer.setPixelRatio(getTargetPixelRatio());
       buildComposer(qualitySettings.getPreset());
     };
@@ -793,7 +806,10 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         ? experienceController.hasMultipleCameraAngles()
         : false;
       const angleLabel = inExp ? experienceController.getCameraModeLabel() : null;
-      const sig = `${inExp}|${isFreeCamera}|${hasScriptedCamera}|${hasMultipleCameraAngles}|${angleLabel ?? ''}`;
+      const memCounter = inExp ? experienceController.getMemoryCounter() : null;
+      const memoryIndex = memCounter ? memCounter.current : null;
+      const memoryTotal = memCounter ? memCounter.total : 0;
+      const sig = `${inExp}|${isFreeCamera}|${hasScriptedCamera}|${hasMultipleCameraAngles}|${angleLabel ?? ''}|${memoryIndex ?? ''}|${memoryTotal}`;
       if (sig !== lastCameraSignature) {
         lastCameraSignature = sig;
         onExperienceCameraChangeRef.current({
@@ -801,6 +817,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
           angleLabel,
           hasScriptedCamera,
           hasMultipleCameraAngles,
+          memoryIndex,
+          memoryTotal,
         });
       }
     };
@@ -873,6 +891,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
           return true;
         },
         stepMemory: (dir: -1 | 1) => experienceController.stepMemory(dir, handles),
+        tapCanvasAt: (clientX: number, clientY: number) => handleTapAtClientXY(clientX, clientY),
         collectNearestAlbum: () => tryCollectNearestAlbum(5.6),
         triggerAvatarGesture: (gesture: AvatarGesture, durationSec?: number) => {
           avatar.triggerGesture(gesture, durationSec);
@@ -1054,20 +1073,18 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       verdantManager.setPointerLocked(locked);
     };
 
-    const handlePointerClick = (event: MouseEvent) => {
+    const handleTapAtClientXY = (clientX: number, clientY: number) => {
       if (isModalOpenRef.current || isPausedRef.current || isWardrobeOpenRef.current) return;
       if (gameStageRef.current !== 'LEVEL1_GAMEPLAY') return;
       if (verdantManager.isFirstPersonMode() || verdantManager.isAirlockTransitioning()) {
         return;
       }
-      if (lastClickDragDist > 6) {
-        lastClickDragDist = 0;
-        return;
-      }
-      lastClickDragDist = 0;
 
-      _mouseVec.x = (event.clientX / window.innerWidth) * 2 - 1;
-      _mouseVec.y = -(event.clientY / window.innerHeight) * 2 + 1;
+      const rect = domEl.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+
+      _mouseVec.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      _mouseVec.y = -((clientY - rect.top) / rect.height) * 2 + 1;
       _raycaster.setFromCamera(_mouseVec, camera);
 
       // Give active 3D experience first click priority (memory frames, astrolabe, roses, etc.)
@@ -1093,6 +1110,15 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         const pt = intersects[0].point;
         playerTargetPos = new THREE.Vector3(pt.x, pt.y, pt.z);
       }
+    };
+
+    const handlePointerClick = (event: MouseEvent) => {
+      if (lastClickDragDist > 6) {
+        lastClickDragDist = 0;
+        return;
+      }
+      lastClickDragDist = 0;
+      handleTapAtClientXY(event.clientX, event.clientY);
     };
 
     const handleWindowKeyDown = (e: KeyboardEvent) => {
@@ -1255,8 +1281,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     document.addEventListener('pointerlockchange', handlePointerLockChange);
 
     const handleResize = () => {
-      const w = Math.max(1, window.innerWidth);
-      const h = Math.max(1, window.innerHeight);
+      const { w, h } = getViewportSize();
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
@@ -1269,7 +1294,23 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         }
       }
     };
+    let resizeDelayA = 0;
+    let resizeDelayB = 0;
+    const handleOrientationResize = () => {
+      handleResize();
+      window.clearTimeout(resizeDelayA);
+      window.clearTimeout(resizeDelayB);
+      resizeDelayA = window.setTimeout(handleResize, 120);
+      resizeDelayB = window.setTimeout(handleResize, 320);
+    };
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => handleResize());
+      resizeObserver.observe(mountEl);
+    }
     window.addEventListener('resize', handleResize);
+    window.visualViewport?.addEventListener('resize', handleResize);
+    window.addEventListener('orientationchange', handleOrientationResize);
 
     // 18. Main Loop State
     let frameId = 0;
@@ -2298,6 +2339,11 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       document.removeEventListener('pointerlockchange', handlePointerLockChange);
       window.removeEventListener('resize', handleResize);
+      window.visualViewport?.removeEventListener('resize', handleResize);
+      window.removeEventListener('orientationchange', handleOrientationResize);
+      window.clearTimeout(resizeDelayA);
+      window.clearTimeout(resizeDelayB);
+      resizeObserver?.disconnect();
       if (verdantActionsRef) verdantActionsRef.current = null;
       verdantManager.dispose();
       experienceController.dispose(handles);

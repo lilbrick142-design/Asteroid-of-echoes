@@ -468,22 +468,30 @@ export class MemoryGalleryExperience implements ISongExperience {
       this.selectedFrame.group.getWorldPosition(_frameWorldPos);
       _frameForward.set(0, 0, 1).applyQuaternion(this.selectedFrame.group.quaternion).normalize();
 
-      // Aspect-ratio aware 3D close-up framing so both portrait and landscape frames fill ~70% cleanly in 3D space
+      // Aspect-ratio & viewport-chrome aware 3D close-up framing so both portrait and landscape frames
+      // stay clear of the top inspection header and bottom playback dock across all devices.
       const targetScale = 1.42;
-      const totalH = 2.4 * targetScale;
-      const totalW = (2.0 * this.selectedFrame.aspectRatio + 0.5) * targetScale;
+      const totalH = 2.65 * targetScale; // includes overhead brass picture light
+      const totalW = (2.0 * this.selectedFrame.aspectRatio + 0.56) * targetScale;
 
       const fovRad = THREE.MathUtils.degToRad(handles.camera.fov);
       const tanHalf = Math.tan(fovRad * 0.5);
-      const viewAspect = Math.max(0.5, handles.camera.aspect);
+      const viewAspect = Math.max(0.42, handles.camera.aspect);
 
-      const distV = (totalH * 0.5) / (tanHalf * 0.66);
-      const distH = (totalW * 0.5) / (tanHalf * viewAspect * 0.72);
-      const idealDist = THREE.MathUtils.clamp(Math.max(distV, distH), 2.9, 7.6);
+      // Reserve generous vertical clearance on short landscape phones & desktop for header + dock
+      const verticalFill = viewAspect > 1.65 ? 0.45 : viewAspect < 0.9 ? 0.54 : 0.50;
+      const horizontalFill = viewAspect < 0.9 ? 0.80 : 0.72;
+
+      const distV = (totalH * 0.5) / (tanHalf * verticalFill);
+      const distH = (totalW * 0.5) / (tanHalf * viewAspect * horizontalFill);
+      const idealDist = THREE.MathUtils.clamp(Math.max(distV, distH), 3.1, 18.0);
+
+      // Nudge camera lookAt slightly down so frame shifts slightly into the upper-middle clear band above bottom dock
+      const bandOffsetY = viewAspect < 0.9 ? -0.14 : -0.18;
 
       _camGoalPos.copy(_frameWorldPos).addScaledVector(_frameForward, idealDist);
-      _camGoalPos.y = Math.max(1.8, _camGoalPos.y + 0.05);
-      _camGoalLook.copy(_frameWorldPos);
+      _camGoalPos.y = Math.max(1.8, _camGoalPos.y + 0.04);
+      _camGoalLook.set(_frameWorldPos.x, _frameWorldPos.y + bandOffsetY, _frameWorldPos.z);
 
       return {
         position: _camGoalPos,
@@ -579,6 +587,17 @@ export class MemoryGalleryExperience implements ISongExperience {
     handles.onSelectMemory(this.selectedFrame.memory);
     audioEngine.playInteractionChime(direction > 0 ? 1.12 : 0.98);
     return true;
+  }
+
+  public getMemoryCounter(): { current: number; total: number } | null {
+    if (this.frames.length === 0) return null;
+    const curIdx = this.selectedFrame
+      ? this.frames.findIndex((f) => f.memory.id === this.selectedFrame?.memory.id)
+      : -1;
+    return {
+      current: curIdx >= 0 ? curIdx + 1 : 0,
+      total: this.frames.length,
+    };
   }
 
   public cycleCameraAngle(): boolean {
