@@ -1,144 +1,151 @@
-/**
- * Shared spatial layout & collision constants for Level 2 — The Verdant Haven.
- * Pure TypeScript (no Three.js imports) so collision logic can be tested directly in Node.
- */
+import * as THREE from 'three';
+import { OrientedBoxCollider2D } from './types';
 
-export interface WalkDisc {
-  readonly x: number;
-  readonly z: number;
-  readonly r: number;
-}
+// Preserved Asteroid 2 & Celestial Pathway Coordinates
+export const PATHWAY_START_Z = -17.4;
+export const PATHWAY_END_Z = -60.6;
+export const PATHWAY_END_Y = 4.2;
 
-export interface CircleCollider2D {
-  readonly x: number;
-  readonly z: number;
-  readonly radius: number;
-}
-
-export interface OrientedBoxCollider2D {
-  readonly cx: number;
-  readonly cz: number;
-  readonly halfW: number;
-  readonly halfD: number;
-  readonly yaw: number;
-}
-
-export interface KeepClearRect2D {
-  readonly minX: number;
-  readonly maxX: number;
-  readonly minZ: number;
-  readonly maxZ: number;
-}
-
-export interface ArcBandCollider2D {
-  /** Center of the apse arc in world XZ. */
-  readonly cx: number;
-  readonly cz: number;
-  /** Players inside the angular sector with radial distance > innerRadius are kept at <= innerRadius. */
-  readonly innerRadius: number;
-  /** Minimum angle (radians) measured from -X toward -Z (i.e. atan2(-(z - cz), -(x - cx))). */
-  readonly alphaMin: number;
-  /** Maximum angle (radians). */
-  readonly alphaMax: number;
-  /** Smooth angular cap margin (radians) so edge push-out slides without snagging. */
-  readonly capRadius: number;
-}
-
-// Exterior Asteroid 2 plateau
+export const HAVEN_CENTER_X = 0;
 export const HAVEN_CENTER_Z = -91.0;
 export const HAVEN_BASE_Y = 4.2;
 export const HAVEN_WALK_RADIUS = 31.5;
 
-// Main Biodome
-export const GREENHOUSE_CENTER_X = 0.0;
-export const GREENHOUSE_CENTER_Z = -92.5;
-export const GREENHOUSE_DOME_RADIUS = 12.2;
+// Airlock Vestibule & Permanent Dome Footprint
+export const AIRLOCK_CENTER_Z = -79.2;
+export const AIRLOCK_DOOR_Z = -77.52;
+export const DOME_CENTER_X = 0;
+export const DOME_CENTER_Z = -92.6;
+export const DOME_MAIN_RADIUS = 11.4;
+export const DOME_EXTERIOR_RADIUS = 12.2;
 
-// Northern Conservatory & Heaven's Garden Apse
-export const APSE_CENTER_X = 0.0;
-export const APSE_CENTER_Z = -104.8;
-export const APSE_RADIUS = 8.2;
+// North Panoramic Observation & Resting Bay (contiguous with main dome!)
+export const OBS_BAY_CENTER_X = 0;
+export const OBS_BAY_CENTER_Z = -102.2;
+export const OBS_BAY_RADIUS = 5.6;
 
-// Front Airlock
-export const AIRLOCK_CENTER_Z = -79.4;
+export const INTERIOR_FLOOR_Y = HAVEN_BASE_Y + 0.04;
+export const FIRST_PERSON_EYE_HEIGHT = 1.62;
 
-// Interior walkable union discs
-export const MAIN_WALK: WalkDisc = {
-  x: GREENHOUSE_CENTER_X,
-  z: GREENHOUSE_CENTER_Z,
-  r: GREENHOUSE_DOME_RADIUS - 1.1, // 11.1 m
+// Entry triggers
+export const AIRLOCK_TRIGGER_POS = new THREE.Vector3(0, HAVEN_BASE_Y, -75.8);
+export const INTERIOR_AIRLOCK_EXIT_POS = new THREE.Vector3(0, INTERIOR_FLOOR_Y, -82.0);
+export const INTERIOR_ENTRY_STAND_POS = new THREE.Vector3(0, INTERIOR_FLOOR_Y, -84.0);
+
+// Area A — Central Control Room
+export const CONTROL_CENTER_POS = new THREE.Vector3(0, INTERIOR_FLOOR_Y, -92.6);
+export const CONTROL_CONSOLE_SE_POS = new THREE.Vector3(4.3, INTERIOR_FLOOR_Y, -98.2);
+export const CONTROL_CONSOLE_SW_POS = new THREE.Vector3(-4.3, INTERIOR_FLOOR_Y, -98.2);
+
+// Area B — Memory Workspace / Study Desk (West)
+export const STUDY_DESK_POS = new THREE.Vector3(-7.35, INTERIOR_FLOOR_Y, -93.6);
+export const STUDY_DESK_YAW = 1.38; // angled cleanly toward center-north
+export const STUDY_DIARY_WORLD_POS = new THREE.Vector3(-7.22, INTERIOR_FLOOR_Y + 0.81, -93.35);
+export const STUDY_LAMP_WORLD_POS = new THREE.Vector3(-7.48, INTERIOR_FLOOR_Y + 0.86, -94.35);
+export const STUDY_LETTER_WORLD_POS = new THREE.Vector3(-7.15, INTERIOR_FLOOR_Y + 0.8, -94.05);
+export const STUDY_PHOTO_WORLD_POS = new THREE.Vector3(-7.08, INTERIOR_FLOOR_Y + 0.8, -92.85);
+export const STUDY_CASSETTE_WORLD_POS = new THREE.Vector3(-7.52, INTERIOR_FLOOR_Y + 0.82, -92.75);
+export const MAGNETIC_BOARD_WORLD_POS = new THREE.Vector3(-9.75, INTERIOR_FLOOR_Y + 1.55, -94.0);
+
+// Area C — Personal Archive (East)
+export const ARCHIVE_SHELF_POS = new THREE.Vector3(7.45, INTERIOR_FLOOR_Y, -93.5);
+export const ARCHIVE_SHELF_YAW = -1.42;
+export const ARCHIVE_KEEPSAKE_WORLD_POS = new THREE.Vector3(7.15, INTERIOR_FLOOR_Y + 0.94, -93.5);
+export const ARCHIVE_PHOTO_WORLD_POS = new THREE.Vector3(7.15, INTERIOR_FLOOR_Y + 0.94, -92.65);
+export const ARCHIVE_CASSETTE_WORLD_POS = new THREE.Vector3(7.18, INTERIOR_FLOOR_Y + 0.94, -94.35);
+export const ARCHIVE_CALENDAR_WORLD_POS = new THREE.Vector3(9.45, INTERIOR_FLOOR_Y + 1.62, -93.6);
+
+// Area D — Resting Quarters & Panoramic Observation Window (North Bay)
+export const RESTING_BUNK_POS = new THREE.Vector3(-3.05, INTERIOR_FLOOR_Y, -104.55);
+export const RESTING_BUNK_YAW = 0.28;
+export const WINDOW_CENTER_POS = new THREE.Vector3(0, INTERIOR_FLOOR_Y + 1.65, -107.6);
+export const WINDOW_STAND_POS = new THREE.Vector3(0.4, INTERIOR_FLOOR_Y, -105.0);
+
+// Area E — Engineering Corner (South-East)
+export const ENGINEERING_BENCH_POS = new THREE.Vector3(6.2, INTERIOR_FLOOR_Y, -86.6);
+export const ENGINEERING_BENCH_YAW = -0.78;
+
+// Solid Furniture Oriented Box Colliders (shared by Player WalkArea + Rocky Navigation)
+export const CENTRAL_TABLE_COLLIDER: OrientedBoxCollider2D = {
+  id: 'control_oval_table',
+  cx: CONTROL_CENTER_POS.x,
+  cz: CONTROL_CENTER_POS.z,
+  halfW: 1.98,
+  halfD: 1.18,
+  yaw: 0,
+  label: 'Control Table',
 };
 
-export const APSE_WALK: WalkDisc = {
-  x: APSE_CENTER_X,
-  z: APSE_CENTER_Z,
-  r: APSE_RADIUS - 1.05, // 7.15 m
+export const STUDY_DESK_COLLIDER: OrientedBoxCollider2D = {
+  id: 'study_desk',
+  cx: STUDY_DESK_POS.x,
+  cz: STUDY_DESK_POS.z,
+  halfW: 1.25,
+  halfD: 0.62,
+  yaw: STUDY_DESK_YAW,
+  label: 'Study Desk',
 };
 
-// Exact intersection lens between MAIN_WALK and APSE_WALK
-const _walkDist = Math.abs(APSE_WALK.z - MAIN_WALK.z); // 12.3
-const _walkA =
-  (MAIN_WALK.r * MAIN_WALK.r - APSE_WALK.r * APSE_WALK.r + _walkDist * _walkDist) /
-  (2 * _walkDist);
-export const LENS_INTERSECTION_Z = MAIN_WALK.z - _walkA; // ≈ -101.580
-export const LENS_INTERSECTION_X = Math.sqrt(
-  Math.max(0, MAIN_WALK.r * MAIN_WALK.r - _walkA * _walkA)
-); // ≈ 6.384
-
-// Exact shell intersection between outer main dome (12.2) and apse (8.2)
-const _shellA =
-  (GREENHOUSE_DOME_RADIUS * GREENHOUSE_DOME_RADIUS -
-    APSE_RADIUS * APSE_RADIUS +
-    _walkDist * _walkDist) /
-  (2 * _walkDist);
-export const SHELL_PORTAL_Z = GREENHOUSE_CENTER_Z - _shellA; // ≈ -101.967
-export const SHELL_PORTAL_HALF_W = Math.sqrt(
-  Math.max(0, GREENHOUSE_DOME_RADIUS * GREENHOUSE_DOME_RADIUS - _shellA * _shellA)
-); // ≈ 7.695
-
-// Interior exit airlock alcove
-export const EXIT_CORRIDOR = {
-  halfWidth: 1.15,
-  minZ: -83.8,
-  maxZ: -81.8,
-} as const;
-
-// Portal threshold keep-clear zone so the robot never parks in the doorway lens
-export const ROBOT_KEEP_CLEAR: KeepClearRect2D = {
-  minX: -2.0,
-  maxX: 2.0,
-  minZ: -103.0,
-  maxZ: -95.0,
+export const ARCHIVE_SHELF_COLLIDER: OrientedBoxCollider2D = {
+  id: 'archive_credence',
+  cx: ARCHIVE_SHELF_POS.x,
+  cz: ARCHIVE_SHELF_POS.z,
+  halfW: 1.38,
+  halfD: 0.56,
+  yaw: ARCHIVE_SHELF_YAW,
+  label: 'Personal Archive',
 };
 
-// Side tunnel hatch docking positions on main dome interior/exterior
-export const SIDE_TUNNEL_X = 11.8;
-export const SIDE_TUNNEL_Z = -93.0;
-
-// Heaven's Garden vertical wall arc band (northwest crescent of the apse)
-// Uses alpha = atan2(-(z - APSE_CENTER_Z), -(x - APSE_CENTER_X)) matching wall placement
-export const WALL_ARC_COLLIDER: ArcBandCollider2D = {
-  cx: APSE_CENTER_X,
-  cz: APSE_CENTER_Z,
-  innerRadius: 4.0,
-  alphaMin: 0.28,
-  alphaMax: 1.86,
-  capRadius: 0.45,
+export const RESTING_BUNK_COLLIDER: OrientedBoxCollider2D = {
+  id: 'resting_bunk',
+  cx: RESTING_BUNK_POS.x,
+  cz: RESTING_BUNK_POS.z,
+  halfW: 1.32,
+  halfD: 0.68,
+  yaw: RESTING_BUNK_YAW,
+  label: 'Resting Bunk',
 };
 
-// Observation bench oriented bounding box (2.15m x 0.58m centered at (2.85, -108.4), yaw = -0.45)
-export const BENCH_OBB_COLLIDER: OrientedBoxCollider2D = {
-  cx: 2.85,
-  cz: -108.4,
-  halfW: 2.15 * 0.5,
-  halfD: 0.58 * 0.5,
-  yaw: -0.45,
+export const ENGINEERING_BENCH_COLLIDER: OrientedBoxCollider2D = {
+  id: 'engineering_bench',
+  cx: ENGINEERING_BENCH_POS.x,
+  cz: ENGINEERING_BENCH_POS.z,
+  halfW: 1.22,
+  halfD: 0.52,
+  yaw: ENGINEERING_BENCH_YAW,
+  label: 'Engineering Workbench',
 };
 
-// Four decorative flank planters inside Heaven's Garden
-export const FLANK_POT_COLLIDERS: readonly CircleCollider2D[] = [
-  { x: 4.8, z: -103.4, radius: 0.6 },
-  { x: 5.45, z: -104.8, radius: 0.6 },
-  { x: 5.1, z: -106.6, radius: 0.6 },
-  { x: 2.1, z: -109.6, radius: 0.6 },
-];
+export function pushOutOrientedBox(
+  pos: THREE.Vector3,
+  box: OrientedBoxCollider2D,
+  entityRadius: number
+) {
+  const cos = Math.cos(-box.yaw);
+  const sin = Math.sin(-box.yaw);
+  const dx = pos.x - box.cx;
+  const dz = pos.z - box.cz;
+  const lx = dx * cos - dz * sin;
+  const lz = dx * sin + dz * cos;
+
+  const ex = box.halfW + entityRadius;
+  const ez = box.halfD + entityRadius;
+
+  if (Math.abs(lx) >= ex || Math.abs(lz) >= ez) return;
+
+  const penX = ex - Math.abs(lx);
+  const penZ = ez - Math.abs(lz);
+  let outX = lx;
+  let outZ = lz;
+
+  if (penX < penZ) {
+    outX = lx >= 0 ? ex : -ex;
+  } else {
+    outZ = lz >= 0 ? ez : -ez;
+  }
+
+  const invCos = Math.cos(box.yaw);
+  const invSin = Math.sin(box.yaw);
+  pos.x = box.cx + outX * invCos - outZ * invSin;
+  pos.z = box.cz + outX * invSin + outZ * invCos;
+}

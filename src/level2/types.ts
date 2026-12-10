@@ -1,197 +1,298 @@
-export type VerdantHavenState =
-  | 'locked'
-  | 'pathway_activating'
-  | 'pathway_available'
-  | 'traveling_to_haven'
-  | 'haven_arrived'
-  | 'greenhouse_entered'
-  | 'system_initialized'
-  | 'seedling_collection_available'
-  | 'seedling_collected'
-  | 'planting_available'
-  | 'seedling_planted'
-  | 'watering_available'
-  | 'watering_in_progress'
-  | 'watering_completed'
-  | 'flower_blooming'
-  | 'flower_bloomed'
-  | 'flower_interaction_available'
-  | 'letter_revealing'
-  | 'letter_opening'
-  | 'letter_reading'
-  | 'letter_closing'
-  | 'replanting_available'
-  | 'flower_being_carried'
-  | 'flower_replanted'
-  | 'level_completed';
+import * as THREE from 'three';
 
-export type FirstPersonHandAction =
-  | 'idle'
-  | 'reach_seedling'
-  | 'carry_seedling'
-  | 'plant_seedling'
-  | 'reach_watering_can'
-  | 'carry_watering_can'
-  | 'pour_water'
-  | 'touch_flower'
-  | 'receive_letter'
-  | 'fold_letter'
-  | 'carry_hero_flower'
-  | 'replant_flower'
-  | 'hold_journal'
-  | 'operate_panel';
+export type MemoryDeckChapterId =
+  | 'arrival'
+  | 'things_left_behind'
+  | 'familiar_places'
+  | 'things_we_keep'
+  | 'the_last_page';
 
-export type PlantSpeciesId =
-  | 'pink_rose'
-  | 'ivory_blossom'
-  | 'lavender_bell'
-  | 'peach_golden'
-  | 'leafy_ornamental';
+export type InteractableArtifactId =
+  | 'diary'
+  | 'photo_city_rain'
+  | 'photo_observatory_hill'
+  | 'photo_window_two_mugs'
+  | 'letter'
+  | 'drawer_upper'
+  | 'drawer_lower'
+  | 'desk_lamp'
+  | 'cassette_desk'
+  | 'magnetic_board'
+  | 'archive_cassette'
+  | 'archive_calendar'
+  | 'archive_keepsake'
+  | 'control_console'
+  | 'resting_window'
+  | 'rocky'
+  | 'airlock_exit';
 
-export type MemoryTriggerContext =
-  | 'collect_seedling'
-  | 'plant_flower'
-  | 'water_plant'
-  | 'touch_petal'
-  | 'inspect_plant'
-  | 'equipment'
-  | 'observation_window'
-  | 'idle_garden'
-  | 'garden_entered'
-  | 'letter_passage';
+export type InspectMode =
+  | 'none'
+  | 'diary'
+  | 'photo'
+  | 'letter'
+  | 'keepsake'
+  | 'note_board'
+  | 'resting_view';
 
-export interface MemoryFragment {
+export type RockyBehaviorState =
+  | 'resting_window'
+  | 'curious_desk'
+  | 'inspecting_console'
+  | 'watching_archive'
+  | 'escorting_player'
+  | 'waving_greeting';
+
+export interface DiaryEntryData {
+  page: number;
+  date: string;
+  heading: string;
+  body: string;
+  sketch: string;
+  marginNote: string;
+}
+
+export interface PhotographData {
   id: string;
-  triggers: MemoryTriggerContext[];
-  weight: number;
+  title: string;
+  location: string;
+  motif: string;
+  frontCaption: string;
+  backDate: string;
+  backNote: string;
+}
+
+export interface AudioLogData {
+  id: string;
+  title: string;
+  durationLabel: string;
+  transcript: string;
+}
+
+export interface MagneticNoteData {
+  id: string;
+  title: string;
+  text: string;
+}
+
+export interface ChapterDefinition {
+  id: MemoryDeckChapterId;
+  index: number;
+  title: string;
+  subtitle: string;
+}
+
+export interface MemorySequencePayload {
+  id: string;
+  mood: 'warm' | 'nostalgic' | 'gentle' | 'starlight';
+  speaker: string;
+  text: string;
   duration: number;
-  mood: 'warm' | 'gentle' | 'nostalgic' | 'melancholic';
-  speaker: string;
-  text: string;
-  visualHint: string;
-  visualPreset?: string;
-  letterKeywords?: string[];
 }
 
-export interface GreenhouseStepInstruction {
-  header: string;
-  lines: string[];
+export interface MemoryDeckContentData {
+  title: string;
+  subtitle: string;
+  chapters: ChapterDefinition[];
+  diary: {
+    title: string;
+    entries: DiaryEntryData[];
+  };
+  photographs: PhotographData[];
+  magneticNotes: MagneticNoteData[];
+  audioLogs: AudioLogData[];
+  archive: {
+    calendarMonth: string;
+    markedDay: number;
+    calendarNote: string;
+    keepsakeTitle: string;
+    keepsakeInscription: string;
+    keepsakeContents: string;
+  };
+  memorySequences: Record<string, MemorySequencePayload>;
+  rockyPhrases: {
+    greeting: string[];
+    desk: string[];
+    window: string[];
+    archive: string[];
+  };
+  letterBody: string;
 }
 
-export interface GreenhouseInstructionsConfig {
-  systemTitle: string;
-  steps: Record<string, GreenhouseStepInstruction>;
-}
-
-export interface BotanicalJournalEntry {
-  id: PlantSpeciesId;
-  commonName: string;
-  latinName: string;
-  colorHex: string;
-  discovered: boolean;
-  planted: boolean;
-  watered: boolean;
-  matured: boolean;
-  replanted?: boolean;
-  growthStage: number; // 0..1
-  description: string;
-  careNote: string;
-}
-
-export interface EnvironmentStatus {
-  temperatureC: number;
-  humidityPct: number;
-  ventilationOn: boolean;
-  growLightLevel: number; // 0.4..1.3
-  reservoirPct: number; // 0..100
-  condensationLevel: number; // 0..1
-}
-
-export interface ActiveMemoryDisplay {
-  id: string;
-  speaker: string;
-  text: string;
-  mood: 'warm' | 'gentle' | 'nostalgic' | 'melancholic';
-  visualPreset?: string;
-  visualHint?: string;
-  alpha: number;
-}
-
-export interface VerdantHavenUiSnapshot {
-  state: VerdantHavenState;
-  isUnlocked: boolean;
+export interface MemoryDeckUiSnapshot {
+  unlocked: boolean;
   isOnPathway: boolean;
   isOnHavenExterior: boolean;
-  isInsideGreenhouse: boolean;
+  isInsideDome: boolean;
   isFirstPerson: boolean;
-  isPointerLocked: boolean;
-  promptText: string | null;
-  promptSubtext: string | null;
-  promptKey: string | null;
-  secondaryPromptText: string | null;
-  secondaryPromptKey: string | null;
-  canHoldPour: boolean;
-  wateringProgress: number; // 0..1
-  bloomProgress: number; // 0..1
-  discoveryBannerVisible: boolean;
-  machineHeader: string;
-  machineLines: string[];
-  stepIndex: number; // 0..5
-  letterLoadError: string | null;
-  letterPage: number;
+  airlockBusy: boolean;
+  airlockProgress: number;
+  doorOpen: boolean;
+
+  currentChapter: ChapterDefinition;
+  chapterBannerVisible: boolean;
+  discoveredArtifacts: InteractableArtifactId[];
+  totalDiscoverableCount: number;
+  endingReached: boolean;
+
+  inspectMode: InspectMode;
+  inspectTitle: string;
+  inspectSubtitle: string;
+  inspectBody: string;
+  diaryPageIndex: number;
+  diaryTotalPages: number;
+  photoFlipped: boolean;
+  letterPageIndex: number;
   letterTotalPages: number;
-  isReadingLetter: boolean;
-  isRestingAtWindow: boolean;
-  isJournalOpen: boolean;
-  journalPage: number;
-  journalEntries: BotanicalJournalEntry[];
-  selectedSpeciesId: PlantSpeciesId;
-  environment: EnvironmentStatus;
-  robotStatusText: string;
-  activeMemory: ActiveMemoryDisplay | null;
-  heroReplanted: boolean;
-  statusBannerText: string | null;
+
+  activeAudioLog: {
+    title: string;
+    transcript: string;
+    remainingSec: number;
+  } | null;
+
+  activeMemory: {
+    speaker: string;
+    text: string;
+    mood: 'warm' | 'nostalgic' | 'gentle' | 'starlight';
+    alpha: number;
+  } | null;
+
+  rockyCaption: string | null;
+  rockyState: RockyBehaviorState;
+
+  promptPrimary: string | null;
+  promptObjectLabel: string | null;
+  promptSecondary: string | null;
+  promptKey: 'E' | 'R' | null;
+  promptHoldPour: boolean;
+  pointerLocked: boolean;
+  ambientAudioEnabled: boolean;
+  reducedMotion: boolean;
 }
 
-export const INITIAL_VERDANT_UI_SNAPSHOT: VerdantHavenUiSnapshot = {
-  state: 'locked',
-  isUnlocked: false,
+export interface MemoryDeckCanvasActions {
+  interact: () => void;
+  secondaryInteract: () => void;
+  closeInspection: () => void;
+  turnPage: (dir: -1 | 1) => void;
+  flipPhoto: () => void;
+  handleEscape: () => boolean;
+  guideToPathway: () => void;
+  skipToLevel2: () => void;
+  syncMuteState: () => void;
+  tapCanvasAt: (clientX: number, clientY: number) => void;
+  triggerAvatarGesture: (
+    gesture: 'wave' | 'celebrate' | 'nod' | 'inspect',
+    durationSec?: number
+  ) => void;
+  collectNearestAlbum: () => void;
+  triggerExperienceInteract: () => void;
+  triggerExperienceSecondaryInteract: () => void;
+  toggleExperienceFreeCamera: () => void;
+  cycleExperienceCamera: () => void;
+  stepMemory: (dir: -1 | 1) => void;
+}
+
+export interface Level2RenderingMoodState {
+  isOnHavenExterior: boolean;
+  isInsideDome: boolean;
+  spotlightAlpha: number;
+  memoryAlpha: number;
+  windowGlowAlpha: number;
+  memoryMood: 'warm' | 'nostalgic' | 'gentle' | 'starlight' | null;
+}
+
+export interface InteriorCollider {
+  id: string;
+  x: number;
+  z: number;
+  radius: number;
+  label?: string;
+}
+
+export interface OrientedBoxCollider2D {
+  id: string;
+  cx: number;
+  cz: number;
+  halfW: number;
+  halfD: number;
+  yaw: number;
+  label?: string;
+}
+
+export type Level2AudioCategory =
+  | 'airlock_door'
+  | 'airlock_pressurize'
+  | 'footstep'
+  | 'paper_turn'
+  | 'drawer_slide'
+  | 'switch_click'
+  | 'tape_play'
+  | 'rocky_chime'
+  | 'rocky_tap'
+  | 'memory_swell';
+
+export interface WalkableSurfaceBox {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  heightAt: (x: number, z: number) => number;
+}
+
+export interface RockyWaypoint {
+  id: string;
+  state: RockyBehaviorState;
+  pos: THREE.Vector3;
+  lookAt: THREE.Vector3;
+  minStaySec: number;
+  maxStaySec: number;
+}
+
+export const INITIAL_MEMORY_DECK_UI_SNAPSHOT: MemoryDeckUiSnapshot = {
+  unlocked: false,
   isOnPathway: false,
   isOnHavenExterior: false,
-  isInsideGreenhouse: false,
+  isInsideDome: false,
   isFirstPerson: false,
-  isPointerLocked: false,
-  promptText: null,
-  promptSubtext: null,
-  promptKey: null,
-  secondaryPromptText: null,
-  secondaryPromptKey: null,
-  canHoldPour: false,
-  wateringProgress: 0,
-  bloomProgress: 0,
-  discoveryBannerVisible: false,
-  machineHeader: 'VH-02 BOTANICAL SANCTUARY',
-  machineLines: [],
-  stepIndex: 0,
-  letterLoadError: null,
-  letterPage: 0,
-  letterTotalPages: 1,
-  isReadingLetter: false,
-  isRestingAtWindow: false,
-  isJournalOpen: false,
-  journalPage: 0,
-  journalEntries: [],
-  selectedSpeciesId: 'pink_rose',
-  environment: {
-    temperatureC: 22.4,
-    humidityPct: 68,
-    ventilationOn: true,
-    growLightLevel: 1.0,
-    reservoirPct: 92,
-    condensationLevel: 0.22,
+  airlockBusy: false,
+  airlockProgress: 0,
+  doorOpen: false,
+
+  currentChapter: {
+    id: 'arrival',
+    index: 1,
+    title: 'Arrival',
+    subtitle: 'An old control room. A quiet place. A collection of things you almost forgot.',
   },
-  robotStatusText: 'Humidity levels stable.',
+  chapterBannerVisible: false,
+  discoveredArtifacts: [],
+  totalDiscoverableCount: 12,
+  endingReached: false,
+
+  inspectMode: 'none',
+  inspectTitle: '',
+  inspectSubtitle: '',
+  inspectBody: '',
+  diaryPageIndex: 0,
+  diaryTotalPages: 4,
+  photoFlipped: false,
+  letterPageIndex: 0,
+  letterTotalPages: 1,
+
+  activeAudioLog: null,
   activeMemory: null,
-  heroReplanted: false,
-  statusBannerText: null,
+  rockyCaption: null,
+  rockyState: 'resting_window',
+
+  promptPrimary: null,
+  promptObjectLabel: null,
+  promptSecondary: null,
+  promptKey: null,
+  promptHoldPour: false,
+  pointerLocked: false,
+  ambientAudioEnabled: true,
+  reducedMotion: false,
 };
+

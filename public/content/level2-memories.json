@@ -1,104 +1,40 @@
 {
   "fragments": [
     {
-      "id": "mem_seedling_promise",
-      "triggers": ["collect_seedling", "plant_flower"],
-      "weight": 1.0,
-      "duration": 5.2,
+      "id": "mem_diary_first",
+      "triggers": ["diary_open"],
+      "weight": 1.2,
+      "duration": 6.2,
       "mood": "warm",
-      "speaker": "Him",
-      "text": "\"Start with just one small thing. Even a quiet room changes once something is growing in it.\"",
-      "visualHint": "hands_warmth",
-      "letterKeywords": ["small", "begin", "growing"]
+      "speaker": "Memory",
+      "text": "The scent of cedar shavings and warm lamp oil—two voices deciding softly where to bolt a wooden desk inside an iron dome."
     },
     {
-      "id": "mem_watering_patience",
-      "triggers": ["water_plant"],
-      "weight": 1.0,
-      "duration": 5.0,
+      "id": "mem_photo_back",
+      "triggers": ["photo_flip"],
+      "weight": 1.2,
+      "duration": 6.4,
+      "mood": "nostalgic",
+      "speaker": "Memory",
+      "text": "\"Keep the backs of the photos for the things the camera missed.\" Pencil graphite smudged slightly under a gloved thumb."
+    },
+    {
+      "id": "mem_archive_keepsake",
+      "triggers": ["keepsake_open"],
+      "weight": 1.3,
+      "duration": 6.4,
       "mood": "gentle",
-      "speaker": "Him",
-      "text": "\"Don't rush it. You always hurry past the quiet part—let the water take its time.\"",
-      "visualHint": "water_light",
-      "letterKeywords": ["patience", "dust", "garden"]
-    },
-    {
-      "id": "mem_petal_touch",
-      "triggers": ["touch_petal", "inspect_plant"],
-      "weight": 1.1,
-      "duration": 5.0,
-      "mood": "nostalgic",
-      "speaker": "Him",
-      "text": "\"You check every leaf like it might tell you a secret. Maybe that's why things bloom when you're around.\"",
-      "visualHint": "pink_bloom",
-      "letterKeywords": ["bloom", "bloomed"]
-    },
-    {
-      "id": "mem_starlight_window",
-      "triggers": ["observation_window", "idle_garden"],
-      "weight": 1.1,
-      "duration": 5.6,
-      "mood": "melancholic",
-      "speaker": "Him",
-      "text": "\"Look out there long enough and everything feels far away—until you remember who you're looking with.\"",
-      "visualHint": "starlight",
-      "letterKeywords": ["space", "dark", "sunlight"]
-    },
-    {
-      "id": "mem_greenhouse_joke",
-      "triggers": ["equipment", "collect_seedling"],
-      "weight": 0.9,
-      "duration": 4.8,
-      "mood": "warm",
-      "speaker": "Him",
-      "text": "\"If you ever end up running a station in deep space, I know you'll still steal half the power for flowers.\"",
-      "visualHint": "grow_light",
-      "letterKeywords": ["light", "warm"]
-    },
-    {
-      "id": "mem_shared_future",
-      "triggers": ["inspect_plant", "observation_window", "idle_garden"],
-      "weight": 1.0,
-      "duration": 5.4,
-      "mood": "nostalgic",
-      "speaker": "Him",
-      "text": "\"Wherever you land next, leave a corner where things can stay green. I'll find you there.\"",
-      "visualHint": "garden_horizon",
-      "letterKeywords": ["memory", "song", "carried"]
-    },
-    {
-      "id": "mem_letter_anchor_1",
-      "triggers": ["letter_passage"],
-      "weight": 1.2,
-      "duration": 5.8,
-      "mood": "warm",
       "speaker": "Memory",
-      "text": "The afternoon he handed you a single pink stem wrapped in folded paper, smiling before you could ask why.",
-      "visualHint": "pink_bloom",
-      "letterKeywords": ["small", "quiet", "begin", "leave"]
+      "text": "He placed the small smooth stone inside the velvet lining and closed the brass clasp without saying a word."
     },
     {
-      "id": "mem_letter_anchor_2",
-      "triggers": ["letter_passage"],
-      "weight": 1.2,
-      "duration": 5.8,
-      "mood": "melancholic",
+      "id": "mem_last_page",
+      "triggers": ["last_page_window"],
+      "weight": 1.5,
+      "duration": 7.5,
+      "mood": "starlight",
       "speaker": "Memory",
-      "text": "Both of you leaning by a window in the dark, listening to old tracks while the city lights blurred below.",
-      "visualHint": "starlight",
-      "visualPreset": "starlight_cool",
-      "letterKeywords": ["song", "dark", "memory", "sunlight", "bloomed"]
-    },
-    {
-      "id": "mem_heavens_garden_threshold",
-      "triggers": ["garden_entered"],
-      "weight": 1.4,
-      "duration": 5.8,
-      "mood": "warm",
-      "speaker": "Him",
-      "text": "\"Every dome needs one quiet wall of green that remembers the rain.\"",
-      "visualHint": "garden_horizon",
-      "visualPreset": "golden_canopy"
+      "text": "Nothing needed fixing here after all. The room was simply waiting for someone to sit by the window and remember it."
     }
   ]
 }

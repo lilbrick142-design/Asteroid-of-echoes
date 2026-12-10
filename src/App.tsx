@@ -21,7 +21,7 @@ import { SONGS_DATA, TOTAL_SONGS_COUNT } from './data/songs';
 import {
   ExperienceCameraStatus,
   GameCanvas,
-  VerdantCanvasActions,
+  MemoryCanvasActions,
 } from './components/GameCanvas';
 import { TitleScreen } from './components/TitleScreen';
 import { IntroOverlay } from './components/IntroOverlay';
@@ -34,7 +34,7 @@ import { SettingsPanel } from './components/SettingsPanel';
 import { AvatarCustomizer, WardrobeFocus } from './components/AvatarCustomizer';
 import { PerfOverlay } from './components/PerfOverlay';
 import { ExperienceHUD } from './components/ExperienceHUD';
-import { VerdantHavenHUD } from './components/VerdantHavenHUD';
+import { MemoryDeckHUD } from './components/MemoryDeckHUD';
 import { AlbumJukeboxModal } from './components/AlbumJukeboxModal';
 import { CompletionOverlay } from './components/CompletionOverlay';
 import { VictoryScreen } from './components/VictoryScreen';
@@ -50,8 +50,8 @@ import {
 import { settingsStore } from './services/settingsStore';
 import { avatarSettings } from './services/avatarSettings';
 import {
-  INITIAL_VERDANT_UI_SNAPSHOT,
-  VerdantHavenUiSnapshot,
+  INITIAL_MEMORY_DECK_UI_SNAPSHOT,
+  MemoryDeckUiSnapshot,
 } from './level2/types';
 
 export default function App() {
@@ -103,14 +103,14 @@ export default function App() {
     memoryTotal: 0,
   });
 
-  const [verdantSnapshot, setVerdantSnapshot] = useState<VerdantHavenUiSnapshot>(
-    INITIAL_VERDANT_UI_SNAPSHOT
+  const [memorySnapshot, setMemorySnapshot] = useState<MemoryDeckUiSnapshot>(
+    INITIAL_MEMORY_DECK_UI_SNAPSHOT
   );
-  const verdantActionsRef = useRef<VerdantCanvasActions | null>(null);
+  const memoryActionsRef = useRef<MemoryCanvasActions | null>(null);
   const wasFullscreenRef = useRef<boolean>(false);
   const transitionTimerRef = useRef<number | null>(null);
 
-  // Legacy Level 2 virtual controls state (unchanged)
+  // Legacy Level 2 virtual controls state (preserved for HUD D-pad)
   const [playerControls, setPlayerControls] = useState<PlayerControls>({
     forward: false,
     backward: false,
@@ -120,10 +120,10 @@ export default function App() {
   });
 
   const isInLevel1Zone =
-    !verdantSnapshot.isOnPathway &&
-    !verdantSnapshot.isOnHavenExterior &&
-    !verdantSnapshot.isInsideGreenhouse &&
-    !verdantSnapshot.isFirstPerson;
+    !memorySnapshot.isOnPathway &&
+    !memorySnapshot.isOnHavenExterior &&
+    !memorySnapshot.isInsideDome &&
+    !memorySnapshot.isFirstPerson;
 
   const isAnyModalOpen = isJukeboxOpen || isSettingsOpen || isAvatarOpen;
 
@@ -263,7 +263,7 @@ export default function App() {
         } else if (isJukeboxOpen) {
           setIsJukeboxOpen(false);
         } else if (!isInLevel1Zone) {
-          verdantActionsRef.current?.handleEscape();
+          memoryActionsRef.current?.handleEscape();
         } else if (gameStage === 'LEVEL1_GAMEPLAY') {
           setIsPaused((prev) => !prev);
         }
@@ -356,12 +356,12 @@ export default function App() {
     setGameStage('LEVEL1_FINISHED');
   }, []);
 
-  const handleWalkToVerdantHaven = useCallback(() => {
+  const handleWalkToMemoryDeck = useCallback(() => {
     setIsPaused(false);
     setIsJukeboxOpen(false);
     setGameStage('LEVEL1_GAMEPLAY');
     window.setTimeout(() => {
-      verdantActionsRef.current?.guideToPathway();
+      memoryActionsRef.current?.guideToPathway();
     }, 60);
   }, []);
 
@@ -375,7 +375,7 @@ export default function App() {
     setCollectedIds(SONGS_DATA.map((s) => s.id));
     setGameStage('LEVEL1_GAMEPLAY');
     window.setTimeout(() => {
-      verdantActionsRef.current?.skipToLevel2();
+      memoryActionsRef.current?.skipToLevel2();
     }, 50);
   }, []);
 
@@ -387,7 +387,7 @@ export default function App() {
     setIsSettingsOpen(false);
     setIsAvatarOpen(false);
     setCollectingSong(null);
-    setVerdantSnapshot(INITIAL_VERDANT_UI_SNAPSHOT);
+    setMemorySnapshot(INITIAL_MEMORY_DECK_UI_SNAPSHOT);
     setGameStage('LEVEL1_GAMEPLAY');
   }, []);
 
@@ -403,35 +403,29 @@ export default function App() {
   const handleToggleMute = useCallback(() => {
     const nextMuted = audioEngine.toggleMute();
     setIsMuted(nextMuted);
-    verdantActionsRef.current?.syncMuteState();
+    memoryActionsRef.current?.syncMuteState();
   }, []);
 
   const handleMuteChange = useCallback(() => {
     setIsMuted(audioEngine.getMutedState());
-    verdantActionsRef.current?.syncMuteState();
+    memoryActionsRef.current?.syncMuteState();
   }, []);
 
-  // Level 2 callbacks (unchanged)
-  const handleVerdantInteract = useCallback(() => verdantActionsRef.current?.interact(), []);
-  const handleVerdantSecondaryInteract = useCallback(
-    () => verdantActionsRef.current?.secondaryInteract(),
+  // Level 2 callbacks
+  const handleMemoryInteract = useCallback(() => memoryActionsRef.current?.interact(), []);
+  const handleMemorySecondaryInteract = useCallback(
+    () => memoryActionsRef.current?.secondaryInteract(),
     []
   );
-  const handleVerdantPourStart = useCallback(() => verdantActionsRef.current?.setPourHeld(true), []);
-  const handleVerdantPourEnd = useCallback(() => verdantActionsRef.current?.setPourHeld(false), []);
-  const handleVerdantCloseLetter = useCallback(() => verdantActionsRef.current?.closeLetter(), []);
-  const handleVerdantTurnLetterPage = useCallback(
-    (dir: -1 | 1) => verdantActionsRef.current?.turnLetterPage(dir),
+  const handleMemoryCloseInspection = useCallback(
+    () => memoryActionsRef.current?.closeInspection(),
     []
   );
-  const handleVerdantToggleJournal = useCallback(
-    () => verdantActionsRef.current?.toggleJournal(),
+  const handleMemoryTurnPage = useCallback(
+    (dir: -1 | 1) => memoryActionsRef.current?.turnPage(dir),
     []
   );
-  const handleVerdantTurnJournalPage = useCallback(
-    (dir: -1 | 1) => verdantActionsRef.current?.turnJournalPage(dir),
-    []
-  );
+  const handleMemoryFlipPhoto = useCallback(() => memoryActionsRef.current?.flipPhoto(), []);
 
   const handleWardrobeYawDrag = useCallback((deltaDeg: number) => {
     setWardrobeYawDeg((prev) => {
@@ -456,7 +450,7 @@ export default function App() {
 
   const handleTriggerPreviewGesture = useCallback(
     (gesture: AvatarGesture, durationSec?: number) => {
-      verdantActionsRef.current?.triggerAvatarGesture(gesture, durationSec);
+      memoryActionsRef.current?.triggerAvatarGesture(gesture, durationSec);
     },
     []
   );
@@ -466,15 +460,15 @@ export default function App() {
   }, [addToast]);
 
   const handleToggleFreeCamera = useCallback(() => {
-    verdantActionsRef.current?.toggleExperienceFreeCamera();
+    memoryActionsRef.current?.toggleExperienceFreeCamera();
   }, []);
 
   const handleCycleCameraAngle = useCallback(() => {
-    verdantActionsRef.current?.cycleExperienceCamera();
+    memoryActionsRef.current?.cycleExperienceCamera();
   }, []);
 
   const handleStepMemory = useCallback((dir: -1 | 1) => {
-    verdantActionsRef.current?.stepMemory(dir);
+    memoryActionsRef.current?.stepMemory(dir);
   }, []);
 
   // Single contextual prompt for Level 1 (both desktop prompt line & mobile touch action cluster)
@@ -520,22 +514,22 @@ export default function App() {
     if (actionId === 'close_memory') {
       songExperienceManager.setSelectedMemory(null);
     } else if (actionId === 'inspect_memory' || actionId === 'experience_primary') {
-      verdantActionsRef.current?.triggerExperienceInteract();
+      memoryActionsRef.current?.triggerExperienceInteract();
     } else if (actionId === 'experience_secondary') {
-      verdantActionsRef.current?.triggerExperienceSecondaryInteract();
+      memoryActionsRef.current?.triggerExperienceSecondaryInteract();
     } else if (actionId === 'toggle_camera') {
-      verdantActionsRef.current?.cycleExperienceCamera();
+      memoryActionsRef.current?.cycleExperienceCamera();
     } else if (actionId === 'collect_album') {
-      verdantActionsRef.current?.collectNearestAlbum();
+      memoryActionsRef.current?.collectNearestAlbum();
     } else if (actionId === 'open_collection') {
       setIsJukeboxOpen(true);
     }
   }, []);
 
-  const locationTitle = verdantSnapshot.isInsideGreenhouse
-    ? 'The Verdant Haven · Biodome'
-    : verdantSnapshot.isOnHavenExterior
-      ? 'The Verdant Haven'
+  const locationTitle = memorySnapshot.isInsideDome
+    ? 'The Memory Deck'
+    : memorySnapshot.isOnHavenExterior
+      ? 'Observation Dome Exterior'
       : 'Asteroid of Echoes';
 
   const currentPreset = qualitySettings.getPreset();
@@ -591,8 +585,8 @@ export default function App() {
         onExperiencePromptChange={setDynamicPrompt}
         onExperienceCameraChange={setExpCameraStatus}
         playerControls={playerControls}
-        onVerdantSnapshot={setVerdantSnapshot}
-        verdantActionsRef={verdantActionsRef}
+        onMemorySnapshot={setMemorySnapshot}
+        memoryActionsRef={memoryActionsRef}
       />
 
       {/* Cinematic Title Screen */}
@@ -667,7 +661,7 @@ export default function App() {
                   }
                   prompt={level1Prompt}
                   onPromptAction={handlePromptAction}
-                  onTapCanvas={(x, y) => verdantActionsRef.current?.tapCanvasAt(x, y)}
+                  onTapCanvas={(x, y) => memoryActionsRef.current?.tapCanvasAt(x, y)}
                 />
               )}
             </>
@@ -680,12 +674,12 @@ export default function App() {
               playerControls={playerControls}
               setPlayerControls={setPlayerControls}
               locationTitle={locationTitle}
-              hideControlsGuide={verdantSnapshot.isFirstPerson}
+              hideControlsGuide={memorySnapshot.isFirstPerson}
               isTouchFirst={device.isTouchFirst}
               isShortLandscape={device.isShortLandscape}
               onSkipToLevel2={handleSkipToLevel2}
               showSkipToLevel2={
-                !verdantSnapshot.isOnHavenExterior && !verdantSnapshot.isInsideGreenhouse
+                !memorySnapshot.isOnHavenExterior && !memorySnapshot.isInsideDome
               }
               onMuteChange={handleMuteChange}
             />
@@ -714,18 +708,15 @@ export default function App() {
           />
 
           {!isAnyModalOpen && !isPaused && gameStage === 'LEVEL1_GAMEPLAY' && (
-            <VerdantHavenHUD
-              snapshot={verdantSnapshot}
+            <MemoryDeckHUD
+              snapshot={memorySnapshot}
               isTouchFirst={device.isTouchFirst}
               isShortLandscape={device.isShortLandscape}
-              onTriggerInteract={handleVerdantInteract}
-              onSecondaryInteract={handleVerdantSecondaryInteract}
-              onPourStart={handleVerdantPourStart}
-              onPourEnd={handleVerdantPourEnd}
-              onCloseLetter={handleVerdantCloseLetter}
-              onTurnLetterPage={handleVerdantTurnLetterPage}
-              onToggleJournal={handleVerdantToggleJournal}
-              onTurnJournalPage={handleVerdantTurnJournalPage}
+              onInteract={handleMemoryInteract}
+              onSecondaryInteract={handleMemorySecondaryInteract}
+              onCloseInspection={handleMemoryCloseInspection}
+              onTurnPage={handleMemoryTurnPage}
+              onFlipPhoto={handleMemoryFlipPhoto}
             />
           )}
         </>
@@ -768,7 +759,7 @@ export default function App() {
       {gameStage === 'LEVEL1_COMPLETION' && (
         <CompletionOverlay
           onContinue={handleContinueToFinished}
-          onWalkToVerdantHaven={handleWalkToVerdantHaven}
+          onWalkToVerdantHaven={handleWalkToMemoryDeck}
           reducedMotion={settings.reducedMotion}
         />
       )}
@@ -837,7 +828,7 @@ export default function App() {
         <VictoryScreen
           onReplayLevel1={handleReplayLevel1}
           onLaunchExperienceFromSummary={handleLaunchExperienceFromSummary}
-          onTravelToVerdantHaven={handleWalkToVerdantHaven}
+          onTravelToVerdantHaven={handleWalkToMemoryDeck}
           reducedMotion={settings.reducedMotion}
         />
       )}

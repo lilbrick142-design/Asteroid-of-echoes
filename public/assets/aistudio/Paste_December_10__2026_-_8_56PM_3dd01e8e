@@ -1,0 +1,1830 @@
+# MASTER DEVELOPMENT PROMPT — LEVEL 2 COMPLETE REDESIGN
+## ASTEROID OF ECHOES — THE MEMORY DECK
+### A cinematic, first-person narrative experience about memories, companionship, and the things we keep.
+
+---
+
+# 1. YOUR ROLE AND OVERALL OBJECTIVE
+
+You are acting as a senior game developer, technical director, environment artist, narrative designer, gameplay engineer, lighting artist, animation specialist, and cinematic experience designer.
+
+Your task is to completely redesign and redevelop **Level 2 of Asteroid of Echoes**.
+
+This is not a minor renovation, a reskin, or an incremental improvement to the existing greenhouse. We are changing the entire interior concept, atmosphere, environmental storytelling, interaction design, and narrative experience.
+
+The previous Level 2 concept, internally known as Verdant Haven / Heaven's Garden, is being discontinued as the main experience.
+
+We are replacing it with a sophisticated, atmospheric, spacecraft-inspired control room and personal living space built inside a large architectural dome on the existing asteroid.
+
+The new experience should feel like stepping into a place that has been inhabited for a long time. It should have personality, history, warmth, imperfections, and a sense that something meaningful happened here.
+
+The player should not feel as though they have entered another ordinary game level.
+
+They should feel as though they have discovered an old, secluded place in space that holds memories waiting to be rediscovered.
+
+**The experience must prioritise narrative, atmosphere, environmental storytelling, physical interactions, and emotional immersion over conventional gameplay objectives.**
+
+Do not approach this as a mission-based space exploration game.
+
+Approach it as an interactive cinematic narrative experience.
+
+---
+
+# 2. CRITICAL WORLD DESIGN — THE ASTEROID MUST REMAIN THE SAME
+
+This is one of the most important requirements. Do not misunderstand the geography or rebuild the world as a separate spacecraft.
+
+The entire Level 2 base rests on the SAME asteroid that previously contained Heaven's Garden.
+
+The existing asteroid is retained as the physical location and foundation of the new experience.
+
+The architecture should be redesigned around the following structure:
+
+- The player completes Level 1, Asteroid of Echoes.
+- A celestial pathway or staircase connects Level 1 to the second asteroid.
+- The player travels along this pathway and reaches the existing Level 2 asteroid.
+- The asteroid contains a large, permanent architectural dome.
+- This dome is physically integrated into the asteroid's surface.
+- Inside this dome is the new spacecraft-inspired control room and habitat.
+- The interior contains a panoramic observation window, personal workspace, archive, resting area, and engineering corner.
+- Rocky lives inside this base.
+
+The base is stationary. It is not a spacecraft, does not fly, and is not a vehicle.
+
+The dome is not a spaceship parked on the asteroid.
+
+The exterior should communicate that this is a permanent inhabited structure built into an asteroid. The architecture should feel engineered to coexist with the surrounding rock.
+
+### Architectural requirements
+
+Create a convincing relationship between:
+
+1. The asteroid's natural rocky surface.
+2. The dome's exterior shell.
+3. Structural supports and foundations.
+4. The entrance and airlock-like doorway.
+5. The dome's interior ceiling and walls.
+6. The observation window and its surrounding framework.
+
+The dome should feel large enough to contain a complete living and working environment.
+
+Use reinforced structural ribs, metal supports, thick glass, mechanical framing, sealed doors, and carefully designed connections between the rock and architecture.
+
+The interior should feel like a functional habitat that was constructed to last.
+
+Do not make the dome a transparent bubble with a generic room placed inside it.
+
+Design it as a sophisticated architectural structure with an intentional silhouette, layered materials, believable construction, and a visually interesting interior.
+
+---
+
+# 3. THE NEW CREATIVE DIRECTION — THE MEMORY DECK
+
+Working title: **The Memory Deck**
+
+Tagline:
+
+"An old control room. A quiet place. A collection of things you almost forgot."
+
+The visual inspiration is the atmosphere of a tactile, lived-in, retro-futuristic spacecraft interior, particularly the warm, practical, carefully designed environments associated with Project Hail Mary.
+
+Use this as broad atmospheric inspiration only.
+
+Do not reproduce an existing film set, character, spacecraft, prop, or recognisable design.
+
+We want an original environment that combines:
+
+- Retro-futuristic spacecraft architecture.
+- Warm residential interiors.
+- Functional-looking control room equipment.
+- A personal study filled with meaningful objects.
+- A panoramic view of the galaxy.
+- Soft, cinematic lighting.
+- Nostalgic environmental storytelling.
+- A quiet, emotionally resonant atmosphere.
+
+The environment should look designed by someone who actually lived there.
+
+It should not look like a generic sci-fi game environment assembled from random futuristic assets.
+
+### Visual identity
+
+The design should feel:
+
+- Warm, but still unmistakably located in space.
+- Futuristic, but not sterile.
+- Nostalgic, but not outdated.
+- Technologically advanced, but tactile and practical.
+- Personal, but not cluttered.
+- Cinematic, but not visually overwhelming.
+
+Avoid the generic black-and-neon-blue sci-fi aesthetic.
+
+Avoid excessive holograms, floating interfaces, random glowing surfaces, and oversized futuristic screens.
+
+Prefer physical objects, mechanical detailing, carefully designed materials, and subtle lighting.
+
+---
+
+# 4. ATTACHED VISUAL REFERENCES — MANDATORY DESIGN INPUT
+
+I am attaching two initial visual reference images with this prompt. I may attach more references later.
+
+**You MUST inspect all attached reference images before designing or implementing the new Level 2 environment.**
+
+Do not treat these images as optional inspiration or ignore them once implementation begins.
+
+Study their architecture, lighting, spatial layout, materials, furniture, proportions, and atmosphere.
+
+The images are design references, not assets to copy directly.
+
+The objective is to extract their strongest architectural and visual characteristics and combine them into one original environment.
+
+## REFERENCE 1 — DARK SPACE HABITAT WITH PANORAMIC WINDOW
+
+The first reference depicts a dark, enclosed spacecraft-inspired living space.
+
+Study the following features:
+
+- Dark metallic wall panels.
+- Strong structural framing.
+- Layered ceiling construction.
+- Integrated wall storage and lockers.
+- A large panoramic observation window.
+- A thick, reinforced window frame.
+- A built-in resting or sleeping alcove beneath the window.
+- Compact furniture integrated into the architecture.
+- Geometric flooring.
+- Restrained blue lighting.
+- Small illuminated displays.
+- Warm task lighting around the desk.
+- A contrast between the dark interior and the bright view outside.
+
+### Features to incorporate
+
+The observation window should be one of the defining architectural features of the dome.
+
+Use the reference's strong structural window framing as inspiration.
+
+The window should look like a permanent part of the habitat's construction, not a transparent panel added to an ordinary room.
+
+Consider incorporating a built-in resting nook or seating area beside or beneath the observation window.
+
+This should become a quiet location where the player can spend time looking out into space.
+
+The resting area should be physically integrated into the architecture, with comfortable upholstery, cushions, a blanket, and subtle lighting.
+
+Also take inspiration from the compact, integrated storage and furniture.
+
+Some parts of the interior should feel purpose-built rather than like furniture randomly placed in an empty room.
+
+Use the dark industrial atmosphere carefully. The room should feel enclosed and atmospheric, but not oppressive.
+
+## REFERENCE 2 — CENTRAL COMMAND ROOM AND OVAL TABLE
+
+The second reference depicts a central control room with an oval-shaped table and surrounding seating.
+
+Study the following features:
+
+- A large central oval command table.
+- Multiple swivel-style chairs arranged around it.
+- A slightly elevated or defined central floor platform.
+- Recessed wall consoles.
+- Practical storage compartments.
+- Warm amber architectural lighting.
+- Cream, ivory, and muted neutral wall surfaces.
+- Dark flooring.
+- Integrated furniture.
+- A functional, organised room layout.
+- A central gathering space that feels inhabited.
+
+### Features to incorporate
+
+Use this image as inspiration for the main control-room arrangement.
+
+Consider creating a substantial oval or softly curved command table as the centrepiece of the central control area.
+
+Arrange several carefully designed chairs around it.
+
+Integrate supporting control panels and equipment into the surrounding walls.
+
+The table should look like a place where people once gathered, discussed things, studied information, or spent time together.
+
+It should feel functional and lived in rather than like a decorative science-fiction prop.
+
+Use the warmer architectural details and amber lighting from this reference to balance the darker industrial atmosphere of the first image.
+
+The command table is primarily an environmental feature. It should not become a complicated gameplay objective or spacecraft-control simulator.
+
+## COMBINING THE REFERENCES
+
+Do not create two separate rooms that imitate the two images independently.
+
+Combine their strongest characteristics into one coherent architectural identity.
+
+The intended combination is:
+
+- The dark structural language of Reference 1.
+- The integrated panoramic window of Reference 1.
+- The built-in resting nook of Reference 1.
+- The central oval command table of Reference 2.
+- The surrounding swivel seating of Reference 2.
+- The recessed wall consoles of Reference 2.
+- The warmer amber lighting of Reference 2.
+- The combination of dark industrial and warm neutral surfaces from both.
+
+The result should look like one sophisticated, permanent asteroid habitat that has been designed, modified, and inhabited over a long period.
+
+### Additional reference images
+
+If I attach more images:
+
+1. Inspect each image individually.
+2. Identify the specific architectural or visual feature it contributes.
+3. Determine which area of the new base it could inspire.
+4. Extract useful materials, furniture, lighting, proportions, or spatial arrangements.
+5. Combine useful characteristics with the established visual direction.
+6. Avoid introducing contradictory styles.
+7. Maintain one coherent identity throughout the dome.
+
+One image might inspire the ceiling, another the command table, another the observation window, and another the personal workspace.
+
+Do not assume every reference image represents an entire room that must be reproduced.
+
+Use design judgement to extract the most useful details.
+
+### Originality
+
+Do not reproduce the reference images pixel-for-pixel.
+
+Do not recreate their exact room layouts, props, characters, or distinctive compositions.
+
+Use them to understand the atmosphere, architecture, proportions, and visual language we want.
+
+The final environment must be an original design.
+
+---
+
+# 5. COMPLETE INTERIOR REDESIGN
+
+Scrap the previous greenhouse interior and create an entirely new interior environment.
+
+The interior must be a single, interconnected space within the dome.
+
+The player should be able to walk naturally between the different areas without encountering artificial transitions or disconnected rooms.
+
+The space should feel large, spacious, and believable, but also intimate enough to encourage exploration.
+
+Create five main environmental zones.
+
+## AREA A — THE CENTRAL CONTROL ROOM
+
+This is the first major area the player encounters after entering the dome.
+
+It establishes the identity of the base.
+
+### Central command table
+
+Use the second reference as inspiration for a large oval or softly curved central command table.
+
+The table should be a significant architectural centrepiece.
+
+Include:
+
+- A carefully designed oval tabletop.
+- A layered base or supporting structure.
+- Subtle embedded panels.
+- A few physical switches, controls, or indicator elements.
+- Carefully arranged equipment.
+- A refined surface finish.
+- Surrounding swivel-style chairs.
+- A defined floor platform or subtle architectural boundary.
+
+The chairs should have believable proportions, materials, and construction.
+
+They should look comfortable enough for people to spend extended periods sitting around the table.
+
+Do not make the table excessively futuristic or cover it with random glowing graphics.
+
+It should feel like a practical workspace designed for people.
+
+### Surrounding control room
+
+The room should also contain:
+
+- Curved control consoles.
+- Physical switches and knobs.
+- Small mechanical levers.
+- Analogue-style gauges.
+- Indicator lights.
+- Small embedded displays.
+- Mechanical panels.
+- Carefully arranged wiring and structural details.
+- Metal flooring with subtle wear.
+- Overhead structural supports.
+- Functional-looking ceiling fixtures.
+- Subtle ambient machinery.
+- Wall-integrated storage and equipment.
+
+Use a combination of old-fashioned physical controls and understated futuristic technology.
+
+The panels should look detailed without becoming noisy or cluttered.
+
+### Important interaction restriction
+
+The main control panels are environmental set dressing.
+
+They are NOT the gameplay objective.
+
+The player should not be required to operate the control room, manage spacecraft systems, navigate a vehicle, repair the base, or complete a series of technical tasks.
+
+Do not turn the experience into a spacecraft simulator.
+
+The console exists to establish the environment, tell stories through its design, and make the place feel inhabited.
+
+Some small decorative indicators may animate, flicker, or respond to environmental events, but the player should not be able to accidentally activate major base systems.
+
+The main narrative interactions happen elsewhere, particularly at the study desk.
+
+## AREA B — THE MEMORY WORKSPACE / STUDY DESK
+
+This is the emotional centre of the entire level.
+
+It should immediately attract the player's attention without using a quest marker or an obvious objective indicator.
+
+The desk should look personal, warm, and genuinely used.
+
+### Desk design
+
+Create a large, beautiful wooden desk.
+
+Use warm walnut or similar dark natural wood, with realistic grain, imperfections, subtle scratches, worn edges, and carefully modelled surface details.
+
+The desk should contrast with the metallic spacecraft interior.
+
+It should contain:
+
+- An open diary or journal.
+- Several photographs.
+- Folded letters.
+- Loose handwritten notes.
+- A pen and pen holder.
+- A small notebook.
+- A mug or personal drinking vessel.
+- A small collection of keepsakes.
+- A desk lamp with an adjustable mechanical arm.
+- A secondary small lamp or decorative light.
+- A few books or records.
+- A small music player or recording device.
+- A magnetic strip or board containing notes and photographs.
+- Drawers containing additional objects.
+- Small personal belongings that make the desk feel lived in.
+
+Do not simply scatter these objects randomly.
+
+Every object should have an intentional position and visual relationship with the others.
+
+The desk should look like someone left their work unfinished and stepped away.
+
+### Lighting
+
+The desk must have a warm, inviting pool of amber light from its task lamp.
+
+This light should interact beautifully with the surrounding cool galaxy light entering through the panoramic window.
+
+The player should see warm highlights across the wood, paper, photographs, and metallic objects.
+
+Create beautiful close-up compositions when the player approaches the desk.
+
+### Desk interaction system
+
+The player must be able to physically interact with important objects.
+
+Implement a reusable interaction framework that supports:
+
+- Picking up an object.
+- Holding it in front of the camera.
+- Rotating it to inspect different sides.
+- Examining its details.
+- Turning photographs over.
+- Reading handwritten text.
+- Opening and closing books.
+- Turning diary pages.
+- Opening drawers.
+- Taking out stored objects.
+- Returning objects to their original locations.
+- Placing objects back on the desk.
+- Triggering a memory sequence through specific discoveries.
+
+Interactions should feel tactile and deliberate.
+
+Objects should not simply disappear and open a flat UI panel.
+
+For example:
+
+When the player picks up a photograph, the camera should smoothly frame it. The photograph should be a real 3D object with visible thickness, texture, and a physical reverse side.
+
+When the player turns it over, handwriting on the back should become visible.
+
+When the player opens the diary, the actual physical diary should unfold or open. Pages should be turned with believable movement.
+
+The player should feel as though they are physically handling someone's belongings.
+
+### Diary system
+
+The diary is the primary narrative device.
+
+Implement a physical diary with:
+
+- A detailed cover.
+- Realistic paper.
+- Multiple pages.
+- Page-turning animation.
+- Handwritten-style text.
+- Occasional sketches or drawings.
+- Photographs or small items tucked between pages.
+- A physical bookmark or folded page.
+- Subtle page wear and imperfections.
+
+The diary content should be data-driven.
+
+Keep narrative text in editable external content files rather than hardcoding every line inside the main interaction component.
+
+The system should support adding, editing, reordering, and expanding entries without rewriting the diary interaction mechanics.
+
+The diary should not reveal the entire story immediately.
+
+It should contain fragments that gradually gain meaning as the player explores.
+
+## AREA C — THE PERSONAL ARCHIVE
+
+Create a storage wall or archive area connected naturally to the study.
+
+It should feel like a collection of personal belongings accumulated over time.
+
+Include:
+
+- Books and journals.
+- Storage boxes.
+- Old recordings.
+- Small keepsakes.
+- Photographs.
+- Personal souvenirs.
+- A calendar.
+- Labels and handwritten notes.
+- A few decorative objects.
+- Old media or recording equipment.
+- Small compartments and drawers.
+- A collection of meaningful objects with different visual designs.
+
+Use shelves, cabinets, wall-mounted storage, and small display areas.
+
+Do not make this look like a generic library.
+
+It should feel like a personal archive belonging to someone with a history.
+
+Some archive objects should be interactable.
+
+Examples:
+
+- A box containing photographs.
+- An old recording that plays a short audio memory.
+- A letter stored inside a drawer.
+- A keepsake that triggers a visual memory.
+- A calendar with a particular date marked.
+- An object with an inscription on its underside.
+
+Not every object needs a story.
+
+A few ordinary objects should exist purely to make the environment believable.
+
+## AREA D — THE RESTING QUARTERS
+
+Create a comfortable corner within the dome.
+
+Take particular inspiration from the integrated resting alcove in Reference 1.
+
+Rather than simply placing a chair in an empty corner, consider a built-in resting nook that forms part of the dome's architectural structure.
+
+It could sit beside or beneath the panoramic observation window.
+
+Include:
+
+- A cushioned built-in seating or sleeping area.
+- Comfortable pillows.
+- A folded blanket.
+- A side table.
+- A warm reading light.
+- A small collection of personal items.
+- A shelf or small storage area.
+- Soft upholstery.
+- Subtle signs of repeated use.
+
+This is also one of Rocky's preferred resting locations.
+
+The area should feel especially peaceful.
+
+It should be visually connected to the rest of the room, not hidden inside a completely separate level.
+
+## AREA E — THE ENGINEERING CORNER
+
+Create a small maintenance and engineering area.
+
+Include:
+
+- A workbench.
+- Tools.
+- Spare components.
+- Mechanical parts.
+- Storage containers.
+- A few old devices.
+- Subtle machinery.
+- A practical work light.
+
+This area should provide environmental storytelling and visual depth.
+
+It should not introduce repair quests, resource collection, or conventional progression mechanics.
+
+Some objects can be inspected, but the engineering corner is primarily an environmental feature.
+
+---
+
+# 6. THE PANORAMIC OBSERVATION WINDOW
+
+The observation window is one of the most important visual features in the entire level.
+
+Use Reference 1 as a strong architectural inspiration.
+
+It should be large, impressive, and architecturally integrated into the dome.
+
+It must look like a real structural window designed to withstand the environment outside.
+
+### Window construction
+
+Include:
+
+- Thick structural framing.
+- Multiple layers of glass.
+- Reinforced supports.
+- Mechanical locking details.
+- Subtle reflections.
+- Realistic glass material.
+- Carefully designed frame geometry.
+- Integrated surrounding structural ribs.
+
+Avoid making it look like a simple transparent rectangle placed on a wall.
+
+### View outside
+
+The window should reveal a beautiful view of the surrounding galaxy.
+
+Include:
+
+- Distant stars.
+- Nebulae.
+- Subtle colour gradients.
+- Distant planetary silhouettes.
+- Other asteroids or celestial bodies.
+- Occasional passing celestial phenomena.
+- Depth and scale.
+
+The exterior environment should feel alive.
+
+It should not be a completely static background image.
+
+Use subtle parallax, layered sky elements, slow-moving celestial objects, and restrained environmental animation.
+
+The view should occasionally change in a way that creates a sense of time passing.
+
+### Lighting from the window
+
+The galaxy should illuminate the interior.
+
+The window should cast cool blue, violet, pink, and occasional golden light into the room.
+
+These colours should subtly interact with:
+
+- The floor.
+- The control consoles.
+- The wooden desk.
+- The photographs.
+- The metallic surfaces.
+- The glass objects.
+
+The desk lamp should create a warm contrast.
+
+The interaction between warm interior light and cool cosmic light should become one of the defining visual characteristics of Level 2.
+
+At certain narrative moments, the exterior lighting may subtly change to reinforce the emotional atmosphere.
+
+Do not overuse dramatic flashes or extreme colour changes.
+
+---
+
+# 7. LIGHTING, MATERIALS AND COLOUR GRADING
+
+Lighting quality is critical.
+
+Do not simply increase the brightness of every object.
+
+Create a layered lighting system.
+
+### Suggested palette
+
+- Deep teal: #263B43
+- Desaturated blue-green: #465B60
+- Warm brass: #C0A77F
+- Warm ivory: #D3C9B7
+- Muted orange: #D77D55
+- Dark walnut wood for the study desk.
+- Charcoal and graphite structural panels.
+- Cream and muted neutral wall surfaces.
+- Restrained violet and blue from the outside environment.
+
+### Lighting layers
+
+1. Low-intensity warm ivory ceiling lights.
+2. Small teal, amber, and muted-red control-panel indicators.
+3. Warm amber light from the study desk lamp.
+4. Cool blue-violet light entering through the observation window.
+5. Subtle cyan floor or architectural lighting.
+6. Warm lighting around the archive and resting area.
+7. Focused work lighting in the engineering corner.
+8. Restrained amber architectural accent lighting around selected structural edges.
+
+### Material quality
+
+Use realistic materials and varied roughness values.
+
+Important materials include:
+
+- Brushed metal.
+- Painted metal.
+- Dark walnut wood.
+- Reinforced glass.
+- Worn plastic.
+- Fabric.
+- Leather or leather-like upholstery.
+- Paper.
+- Aged surfaces.
+- Rubber seals.
+- Ceramic objects.
+- Charcoal structural panels.
+- Cream and ivory wall finishes.
+- Dark geometric flooring.
+- Warm brass or bronze details.
+
+Avoid giving every object the same shiny metallic material.
+
+The environment should have a believable material hierarchy.
+
+The central command area can use more industrial surfaces, while the personal workspace should use warmer materials.
+
+### Colour grading
+
+The overall scene should feel cinematic and warm.
+
+Avoid:
+
+- Excessive bloom.
+- Blown-out highlights.
+- Completely black shadows.
+- Overly saturated neon.
+- Flat ambient lighting.
+- Uniform blue lighting.
+- Excessive fog.
+
+Preserve detail in both bright and dark areas.
+
+Use subtle post-processing where it improves the image, but do not sacrifice performance or visual clarity.
+
+---
+
+# 8. ROCKY — A LIVING COMPANION
+
+Rocky is a permanent resident of the base.
+
+He is not a quest-giving NPC, a robot assistant, a tutorial character, or a gameplay tool.
+
+He is a living companion with his own personality, routines, habits, and behaviours.
+
+I will provide an STL model of Rocky.
+
+Use the uploaded STL as the starting model for the character.
+
+Integrate the supplied model into the game and develop the rigging, animation, and behaviour around it.
+
+Do not replace Rocky with a generic placeholder character.
+
+### Character behaviour
+
+Rocky should be autonomous.
+
+He should not stand in one location waiting for the player.
+
+He should naturally move around the interior.
+
+Possible behaviours:
+
+- Wandering around the control room.
+- Inspecting objects.
+- Approaching the study desk.
+- Sitting or resting near the window.
+- Moving between favourite locations.
+- Approaching the player curiously.
+- Following the player for short periods.
+- Returning to his resting area.
+- Reacting to environmental sounds.
+- Looking towards the player when they enter.
+- Settling beside the player during important diary moments.
+- Reacting subtly to memory sequences.
+
+Rocky should have a collection of idle animations and natural movement transitions.
+
+Avoid robotic movement.
+
+His animation should feel organic and expressive.
+
+### Personality
+
+Rocky should feel familiar, curious, calm, and occasionally playful.
+
+He should have preferences.
+
+For example, he may:
+
+- Prefer a particular corner of the room.
+- Sit beside the observation window.
+- Wander towards the study when the player approaches.
+- Rest near the desk when the player is reading.
+- Occasionally inspect or move a small harmless object.
+- Return to a favourite resting spot.
+
+The player should gradually become attached to Rocky through repeated natural encounters.
+
+### Emotional storytelling
+
+Rocky should participate in important moments without explaining them.
+
+For example:
+
+When the player reads a particularly emotional diary entry, Rocky may quietly approach and settle beside them.
+
+When a memory sequence begins, Rocky might turn towards the player or become unusually still.
+
+When the player returns after exploring another area, Rocky might approach them.
+
+These behaviours should be subtle.
+
+Do not make Rocky excessively animated or constantly demand attention.
+
+### Audio
+
+Give Rocky a recognisable sound identity.
+
+Use appropriate movement sounds, subtle vocalisations or character sounds, and quiet reactions.
+
+His sounds should blend naturally into the ambient audio.
+
+Avoid excessive or repetitive audio loops.
+
+### Technical requirements
+
+- Use the supplied Rocky model.
+- Build a reliable animation system.
+- Implement autonomous behaviour using a lightweight state machine or equivalent architecture.
+- Ensure Rocky does not walk through furniture or walls.
+- Provide appropriate collision and navigation handling.
+- Prevent him from becoming trapped in corners.
+- Ensure he cannot obstruct the player's movement.
+- Make his behaviour deterministic enough to test but varied enough to feel natural.
+- Optimise his updates and animations.
+
+Rocky must remain a character, not a mechanical gameplay system.
+
+---
+
+# 9. FIRST-PERSON PLAYER EXPERIENCE
+
+Level 2 must remain a first-person experience.
+
+The player should only see their hands, wearing gloves, when appropriate.
+
+Do not change this to third-person.
+
+The camera should provide a convincing sense of physical presence.
+
+### Movement
+
+Implement or retain:
+
+- Smooth first-person movement.
+- Natural acceleration and deceleration.
+- Reliable collision.
+- Proper movement around furniture.
+- Smooth camera rotation.
+- Vertical camera looking.
+- Subtle head movement.
+- Natural interaction positioning.
+
+Avoid excessive camera bobbing.
+
+The player should feel grounded and comfortable.
+
+### Gloved hands
+
+The player should see their gloved hands during interactions.
+
+Use them when:
+
+- Picking up the diary.
+- Turning pages.
+- Holding photographs.
+- Opening drawers.
+- Inspecting keepsakes.
+- Handling letters.
+- Operating small personal objects.
+
+Hand animations should feel natural and should not obscure the objects being examined.
+
+The hands should match the overall visual identity of the environment.
+
+### Interaction presentation
+
+Do not rely on large floating UI panels.
+
+Use physical animation and camera framing wherever possible.
+
+For example:
+
+When approaching an interactable object, show a small, restrained interaction hint.
+
+When interacting, smoothly transition into an inspection position.
+
+When the interaction ends, return to normal first-person control.
+
+Avoid abrupt camera snaps.
+
+---
+
+# 10. THE NARRATIVE SYSTEM — THE MOST IMPORTANT FEATURE
+
+This is not a conventional game level.
+
+The player should discover the story through the environment.
+
+The room itself should act as a narrative device.
+
+The diary, photographs, letters, recordings, keepsakes, and objects should gradually reveal fragments of a larger story.
+
+Do not immediately explain everything.
+
+Do not start with a long cinematic exposition dump.
+
+Do not make the player read a wall of text before being allowed to explore.
+
+The narrative should emerge naturally through curiosity.
+
+### Narrative philosophy
+
+The experience should create the feeling of:
+
+- Recognising something familiar.
+- Discovering an object with personal significance.
+- Remembering a moment.
+- Connecting two seemingly unrelated details.
+- Feeling that the room has a history.
+- Understanding the importance of a companion.
+- Realising why certain objects were preserved.
+
+The story should have emotional depth, but it must not become melodramatic.
+
+Silence, music, environmental details, and small interactions should carry as much meaning as written dialogue.
+
+### Narrative chapters
+
+Organise the story into five broad narrative stages.
+
+These are not missions, quests, or mandatory objectives.
+
+They are narrative phases that emerge as the player discovers more of the environment.
+
+#### CHAPTER 1 — ARRIVAL
+
+The player reaches the asteroid and discovers the new dome.
+
+The entrance opens.
+
+The player enters the base.
+
+The control room is illuminated by its ambient lights.
+
+The player hears the low mechanical hum of the habitat.
+
+The panoramic window reveals the galaxy.
+
+Rocky is already inside.
+
+He notices the player, approaches curiously, and eventually returns to wandering around the room.
+
+The player notices the study desk and the open diary.
+
+This establishes the beginning of the experience.
+
+Do not force the player into a long introductory sequence.
+
+Let them explore.
+
+#### CHAPTER 2 — THINGS LEFT BEHIND
+
+The player discovers photographs, diary entries, letters, and small personal objects.
+
+These objects reveal fragments of the past.
+
+Each discovery should provide a little more context without revealing the entire story.
+
+A photograph might have handwriting on the back.
+
+A letter might contain an unfinished sentence.
+
+A diary page might mention an event without explaining it.
+
+An old recording might contain a short sound or voice memory.
+
+The player should begin to wonder about the person who occupied this place and the history behind the objects.
+
+#### CHAPTER 3 — FAMILIAR PLACES
+
+The player begins connecting the objects.
+
+A photograph relates to an earlier diary entry.
+
+A keepsake relates to a recording.
+
+A date on the calendar relates to a letter.
+
+The observation window becomes a meaningful location rather than simply a visual feature.
+
+Music and environmental sounds can trigger memories.
+
+The player starts recognising recurring details.
+
+The story should feel like a collection of fragments slowly forming a complete picture.
+
+#### CHAPTER 4 — THE THINGS WE KEEP
+
+The player discovers more meaningful objects.
+
+Rocky becomes an increasingly important part of the emotional experience.
+
+His routines and reactions should make the room feel alive.
+
+Some moments should be quiet and intimate.
+
+For example, the player might be reading an important diary entry while Rocky quietly settles beside the desk.
+
+The narrative should explore the meaning of companionship, memories, and preserving things that matter.
+
+Do not rely on lengthy exposition.
+
+Allow the player to interpret the experience through what they discover.
+
+#### CHAPTER 5 — THE LAST PAGE
+
+The final narrative discovery should bring the story together.
+
+It should provide an emotionally satisfying resolution without turning the ending into a conventional victory screen.
+
+The player should have the opportunity to return to the desk, look through the diary, spend time with Rocky, and look out of the observation window.
+
+End with a quiet, memorable moment.
+
+Do not use a loud achievement screen, mission-complete banner, or forced exit.
+
+The player should feel that they have experienced something personal.
+
+### Important narrative flexibility
+
+Do not invent a specific personal backstory without reviewing the existing narrative content or receiving approved story material.
+
+Build a flexible narrative-content system that allows the diary, photographs, letters, recordings, and memory sequences to be edited independently.
+
+The architecture should support a story about the protagonist, a previous occupant, or a personal relationship without requiring a rewrite of the interaction system.
+
+Keep the narrative content separate from the underlying gameplay code.
+
+---
+
+# 11. CINEMATIC MEMORY SEQUENCES
+
+This is one of the signature mechanics of the new level.
+
+When the player discovers an important object, the object may trigger a short cinematic memory.
+
+The memory should feel like a moment resurfacing rather than a conventional cutscene.
+
+### Example sequence
+
+1. The player picks up an old photograph.
+2. The camera smoothly focuses on the photograph.
+3. Background ambience becomes quieter.
+4. The edges of the screen soften subtly.
+5. The photograph catches a little more light.
+6. A soft audio cue plays.
+7. The environment begins transitioning.
+8. A memory appears through a cinematic dissolve.
+9. The player experiences a short visual fragment.
+10. The memory fades away.
+11. The player returns to the same position in the control room.
+
+### Memory presentation
+
+Use a combination of:
+
+- Cinematic camera movement.
+- Subtle depth of field.
+- Lighting changes.
+- Atmospheric particles.
+- Environmental audio.
+- Carefully timed transitions.
+- Short 3D visual sequences.
+- Moving photographs or visual fragments where appropriate.
+
+Memories should feel distinct from the present-day environment.
+
+However, they should remain visually connected to the game's overall art direction.
+
+Avoid repeatedly using the same transition effect.
+
+Some memories can be brief and almost abstract.
+
+Others can be more complete scenes.
+
+Not every interactable object should trigger a memory.
+
+Use these moments sparingly so that important discoveries retain their impact.
+
+### Technical memory architecture
+
+Build a reusable memory sequence manager.
+
+It should support:
+
+- Triggering a memory from an object.
+- Loading the appropriate memory content.
+- Camera control.
+- Audio transitions.
+- Lighting transitions.
+- Temporary control restrictions.
+- Returning control to the player.
+- Safe cancellation or recovery.
+- Preventing overlapping memory sequences.
+
+Use editable external content definitions wherever practical.
+
+Do not hardcode every memory into the main scene component.
+
+---
+
+# 12. AUDIO DESIGN
+
+Audio should be an important part of the storytelling.
+
+The base should have a recognisable ambient soundscape.
+
+### Ambient layers
+
+Include:
+
+- Low mechanical room hum.
+- Subtle ventilation.
+- Soft electrical sounds.
+- Occasional console beeps.
+- Distant structural creaks.
+- Small mechanical clicks.
+- Subtle sounds from the observation window environment.
+- Rocky's movement and character sounds.
+- Quiet room ambience.
+
+The environment should not sound like a loud industrial factory.
+
+It should sound peaceful, inhabited, and slightly mysterious.
+
+### Music
+
+Use atmospheric background music.
+
+The music should be subtle enough that it does not compete with the narrative.
+
+Allow certain moments to become almost silent.
+
+Music may change during important discoveries and memory sequences.
+
+### Physical object audio
+
+Create appropriate sounds for:
+
+- Opening drawers.
+- Placing objects on wood.
+- Turning diary pages.
+- Handling photographs.
+- Opening letters.
+- Moving small keepsakes.
+- Adjusting the desk lamp.
+- Interacting with storage compartments.
+
+Audio should respond to the player's actions.
+
+Avoid using the same generic click sound for every interaction.
+
+### Audio implementation
+
+Keep audio organised into reusable systems.
+
+Provide sensible volume controls and ensure the existing mute behaviour remains reliable.
+
+Prevent audio overlap, duplicate playback, and repeated trigger bugs.
+
+---
+
+# 13. UI AND HUD DESIGN
+
+The new experience should use a minimal interface.
+
+Do not make the screen look like a conventional game HUD.
+
+The player should spend most of the experience looking at the environment.
+
+### Visual style
+
+Use a refined interface inspired by the control room itself.
+
+The UI should feel integrated with the environment.
+
+Use:
+
+- Small typography.
+- Subtle borders.
+- Restrained colours.
+- Warm ivory text.
+- Muted teal and brass accents.
+- Soft transitions.
+- Small interaction prompts.
+
+Avoid:
+
+- Large quest trackers.
+- Mission objectives.
+- Health bars.
+- Inventory grids that dominate the screen.
+- Floating sci-fi hologram panels.
+- Excessive icons.
+- Large pop-ups.
+
+### Interaction hints
+
+When the player approaches an interactable object, display a small contextual prompt.
+
+Examples:
+
+- Inspect
+- Pick up
+- Open
+- Turn page
+- Examine
+- Put down
+
+The prompt should disappear when it is no longer relevant.
+
+### Diary and letter presentation
+
+Prefer the physical 3D object as the main presentation.
+
+If additional readable text is required, use a restrained overlay that visually complements the physical object.
+
+Do not replace the physical diary or letter with a generic floating rectangular UI.
+
+### UI consistency
+
+Reuse the established interaction and UI design language where appropriate.
+
+Keep the reusable interaction prompts and information components modular so they can be maintained independently.
+
+Do not modify Level 1's UI as part of this task.
+
+---
+
+# 14. ENVIRONMENTAL STORYTELLING
+
+Every part of the base should communicate that someone has lived here.
+
+Avoid making the environment look freshly generated or perfectly symmetrical.
+
+Introduce subtle signs of use:
+
+- Slightly worn furniture.
+- Handwritten labels.
+- Personal photographs.
+- Objects placed in unusual but believable positions.
+- A half-finished notebook.
+- A chair that is not perfectly aligned with the desk.
+- A folded blanket.
+- A mug left on a table.
+- A few loose papers.
+- A small object that has clearly been handled repeatedly.
+- Old markings on storage compartments.
+- Personal decorations.
+
+The goal is not to make the environment messy.
+
+The goal is to make it feel authentic.
+
+The player should be able to look at an object and imagine the person who used it.
+
+Do not make every object interactive.
+
+A believable environment needs decorative objects that simply exist.
+
+---
+
+# 15. EXTERIOR REDESIGN AND TRANSITION FROM LEVEL 1
+
+Retain the connection between Level 1 and Level 2.
+
+Do not break the existing celestial pathway or the progression system that unlocks Level 2 after completing Level 1.
+
+The existing asteroid should remain the destination.
+
+The new dome should be visible and recognisable from the exterior.
+
+The transition should feel seamless.
+
+### Arrival sequence
+
+After completing Level 1:
+
+1. The player reaches the celestial pathway.
+2. The player travels towards the second asteroid.
+3. The new dome becomes visible in the distance.
+4. The player approaches the asteroid.
+5. The dome entrance becomes accessible.
+6. The entrance opens with a restrained mechanical animation.
+7. The player walks inside.
+8. The interior gradually becomes visible.
+9. Ambient audio introduces the new environment.
+10. Rocky notices the player.
+
+Make this transition feel like entering a place, not loading a disconnected game scene.
+
+Retain the existing asteroid's geography wherever possible.
+
+You may redesign the exterior architecture around the dome, but do not relocate the entire base or create a new asteroid.
+
+---
+
+# 16. TECHNICAL IMPLEMENTATION AND CODEBASE REQUIREMENTS
+
+Before changing code, thoroughly inspect the entire existing repository and understand how Level 2 currently works.
+
+Do not begin by replacing files blindly.
+
+Read the current implementation and identify:
+
+- The Level 2 scene structure.
+- The existing world and asteroid geometry.
+- The dome and greenhouse environment.
+- The first-person movement system.
+- The gloved hands rig.
+- The interaction system.
+- Collision and navigation systems.
+- Camera control.
+- Audio management.
+- Memory sequence implementation.
+- Rocky's current model and behaviour.
+- Level transition logic.
+- HUD and UI architecture.
+- Asset loading.
+- Scene cleanup and resource disposal.
+- Shared systems used by Level 1.
+
+Inspect the latest repository state, not an outdated snapshot.
+
+### Existing code and systems
+
+Identify all relevant files before making changes.
+
+Previously known Level 2 files and systems include:
+
+- GameCanvas.tsx
+- App.tsx
+- HUD.tsx
+- VerdantHavenHUD.tsx
+- VerdantHavenManager.ts
+- GreenhouseInterior.ts
+- VerdantHavenExterior.ts
+- GreenhouseRobot.ts
+- BotanicalSpecies.ts
+- FirstPersonHandsRig.ts
+- CelestialPathway.ts
+- MemoryFlashbackManager.ts
+- VerdantHavenAudio.ts
+- level2/types.ts
+
+These are examples from the earlier implementation. They may have changed.
+
+Do not assume the list is complete or that every file should be retained.
+
+Search the repository for all relevant components, managers, scene definitions, assets, and references.
+
+### Refactor strategy
+
+Classify existing systems into three categories.
+
+**A. Reuse**
+
+Retain reliable systems that support the new experience, such as:
+
+- First-person movement.
+- Gloved hands.
+- Camera movement.
+- Level transition logic.
+- Audio infrastructure.
+- Object interaction utilities.
+- Memory sequence infrastructure, if reliable.
+- Shared UI components.
+- Existing asteroid geometry where appropriate.
+
+**B. Modify**
+
+Adapt systems that can support the new environment after meaningful changes.
+
+Examples:
+
+- Existing Level 2 scene manager.
+- Existing interior geometry.
+- Interaction prompts.
+- Object inspection mechanics.
+- Memory sequence triggers.
+- Audio transitions.
+- Collision and navigation.
+- Rocky's character implementation.
+
+**C. Remove or replace**
+
+Remove obsolete greenhouse-specific systems and content that are no longer needed.
+
+Examples:
+
+- Planting and watering gameplay.
+- Botanical progression.
+- Flower-growth mechanics.
+- Heaven's Garden systems.
+- Greenhouse-specific interactions.
+- Obsolete greenhouse UI.
+- Old environment assets that conflict with the new design.
+
+Do not leave obsolete gameplay running invisibly in the background.
+
+Remove dead references and unused imports where appropriate.
+
+Do not delete shared code simply because it was previously used by Level 2.
+
+### Architecture
+
+Organise the new Level 2 implementation into maintainable modules.
+
+A possible structure is:
+
+- Level2Scene / Level2Manager
+- AsteroidDomeExterior
+- MemoryDeckInterior
+- ControlRoom
+- MemoryWorkspace
+- PersonalArchive
+- RestingQuarters
+- EngineeringCorner
+- ObservationWindow
+- DeskInteractionSystem
+- PhysicalObjectInteraction
+- DiarySystem
+- ArchiveInteractionSystem
+- MemorySequenceManager
+- RockyCharacter
+- RockyBehaviourController
+- Level2AudioManager
+- Level2Content
+- Level2Types
+
+Treat these as architectural suggestions, not mandatory filenames.
+
+Follow the existing project's conventions when they are sensible.
+
+Avoid putting the entire new environment inside one enormous React component.
+
+Keep scene construction, interactions, narrative content, animation, and audio appropriately separated.
+
+### Performance
+
+The environment should be visually rich without becoming unnecessarily expensive to render.
+
+Pay attention to:
+
+- Geometry complexity.
+- Texture sizes.
+- Material reuse.
+- Draw calls.
+- Shadow quality.
+- Dynamic lighting.
+- Post-processing.
+- Animation update frequency.
+- Object instancing where appropriate.
+- Audio resource management.
+- Cleanup when changing scenes.
+
+Use efficient techniques suitable for a browser-based 3D game.
+
+Do not add expensive real-time effects simply because they look impressive in isolation.
+
+The player must be able to explore the complete interior smoothly.
+
+### Collision and navigation
+
+Rebuild the interior collision layout around the new architecture.
+
+The player must be able to move naturally between every zone.
+
+Pay particular attention to:
+
+- The entrance.
+- The main control console.
+- The central command table and chairs.
+- The desk.
+- The archive shelves.
+- The resting area.
+- The engineering corner.
+- The observation window.
+- Rocky's navigation paths.
+
+Do not allow the player to become trapped behind furniture.
+
+Do not allow Rocky to become trapped in navigation loops.
+
+Do not create invisible walls in areas that visually appear accessible.
+
+Ensure all doorways and walkways have sufficient clearance.
+
+### Scene stability
+
+Ensure:
+
+- No missing assets.
+- No broken imports.
+- No duplicate event listeners.
+- No repeated animation loops.
+- No uncontrolled memory-sequence triggers.
+- No audio continuing after scene cleanup.
+- No stale object references.
+- No broken collision states.
+- No errors when restarting Level 2.
+- No broken Level 1 to Level 2 transition.
+
+---
+
+# 17. STRICT LEVEL 1 PROTECTION
+
+This task concerns Level 2 only.
+
+Level 1, Asteroid of Echoes, is already an established experience.
+
+Do not rebuild it.
+
+Do not redesign it.
+
+Do not modify its song-specific environments.
+
+Do not remove its collectible albums.
+
+Do not change its player controls.
+
+Do not change its progression logic unless a specific integration bug makes it absolutely necessary.
+
+Do not alter its visual identity.
+
+Do not replace the celestial pathway with an unrelated transition.
+
+Preserve the existing Level 1 experience.
+
+The only intended connection is that completing Level 1 leads the player to the redesigned Level 2 asteroid.
+
+If shared code must be modified, verify that Level 1 continues to function exactly as before.
+
+---
+
+# 18. FEATURES THAT MUST NOT BE INTRODUCED
+
+Do not introduce the following:
+
+- Greenhouse gameplay.
+- Planting seeds.
+- Watering plants.
+- Flower-growing progression.
+- Heaven's Garden as the central environment.
+- Resource management.
+- Survival mechanics.
+- Oxygen management.
+- Hunger or energy systems.
+- Spacecraft piloting.
+- Spacecraft navigation missions.
+- Repair quests.
+- Technical control-room objectives.
+- Repetitive fetch quests.
+- Timed challenges.
+- Friendship meters.
+- Quest markers.
+- Mission checklists.
+- Mandatory collectible hunts.
+- Conventional win screens.
+- Excessive dialogue boxes.
+- Large intrusive HUD elements.
+
+The player is here to explore, discover, remember, and experience the narrative.
+
+Do not turn the environment into a task list.
+
+---
+
+# 19. QUALITY EXPECTATIONS
+
+The new Level 2 must feel like a complete, intentional, high-quality game environment.
+
+Prioritise the following:
+
+### Environment quality
+
+- Detailed architectural design.
+- Believable room proportions.
+- Cohesive materials.
+- Rich environmental storytelling.
+- Carefully placed props.
+- High-quality lighting.
+- A convincing panoramic window.
+- A warm and personal desk.
+- A recognisable control-room identity.
+- A command table inspired by Reference 2.
+- A built-in resting nook inspired by Reference 1.
+- A coherent combination of both visual references.
+
+### Character quality
+
+- Rocky should look like the supplied character model.
+- Natural animation.
+- Believable movement.
+- Autonomous behaviour.
+- Meaningful reactions.
+- Reliable collision and navigation.
+
+### Interaction quality
+
+- Physical object handling.
+- Smooth camera transitions.
+- Natural hand animations.
+- Detailed diary and photograph interactions.
+- Reliable memory triggers.
+- No interactions that feel like clicking arbitrary UI buttons.
+
+### Narrative quality
+
+- Gradual discovery.
+- Emotional continuity.
+- Meaningful object placement.
+- Cinematic memory moments.
+- Strong atmosphere.
+- A satisfying ending.
+
+### Technical quality
+
+- Stable rendering.
+- Smooth movement.
+- Reliable collision.
+- No scene-transition bugs.
+- No memory leaks.
+- No broken interactions.
+- No regression in Level 1.
+
+Do not settle for primitive placeholder geometry as the final result.
+
+Where an asset cannot be created directly, construct a detailed procedural equivalent or clearly identify the asset requirement.
+
+---
+
+# 20. IMPLEMENTATION WORKFLOW
+
+Follow this workflow carefully.
+
+## PHASE 1 — REPOSITORY AUDIT AND REFERENCE STUDY
+
+Read the latest repository state.
+
+Identify the complete Level 2 implementation and all dependencies.
+
+Understand the current asteroid, dome, greenhouse, movement, interaction, and memory systems.
+
+Identify what can be reused, modified, or removed.
+
+Inspect every attached visual reference.
+
+Extract the relevant architectural and visual characteristics.
+
+Do not make changes until you understand the existing architecture and have established the new interior design.
+
+## PHASE 2 — NEW ENVIRONMENT DESIGN
+
+Plan the complete dome interior.
+
+Establish:
+
+- Room dimensions.
+- Main entrance position.
+- Central command table position.
+- Control-room console arrangement.
+- Observation-window position.
+- Built-in resting nook position.
+- Study desk position.
+- Archive layout.
+- Engineering corner.
+- Rocky's preferred locations.
+- Player movement paths.
+- Collision layout.
+- Lighting placement.
+- Material distribution.
+
+Create a coherent layout that combines the visual references without copying them.
+
+Ensure the command table does not obstruct movement between the areas.
+
+## PHASE 3 — ENVIRONMENT CONSTRUCTION
+
+Build the new interior.
+
+Prioritise the architecture and large environmental forms first.
+
+Then add furniture, consoles, storage, props, materials, and decorative details.
+
+The environment should look cohesive even before all interactions are implemented.
+
+## PHASE 4 — CHARACTER INTEGRATION
+
+Import the supplied Rocky STL.
+
+Integrate the model, animation, movement, autonomous behaviour, collision, and audio.
+
+Verify that he can navigate the complete room.
+
+## PHASE 5 — PHYSICAL INTERACTIONS
+
+Implement the desk, diary, photographs, letters, archive, drawers, and other important objects.
+
+Ensure physical handling feels convincing.
+
+## PHASE 6 — NARRATIVE AND MEMORY SEQUENCES
+
+Implement the content-driven diary system and cinematic memory manager.
+
+Connect approved narrative content to specific discoveries.
+
+Ensure that memory sequences transition smoothly into and out of the present environment.
+
+## PHASE 7 — LIGHTING AND AUDIO
+
+Refine the complete atmosphere.
+
+Balance warm desk lighting against cool galaxy lighting.
+
+Add environmental audio and physical interaction sounds.
+
+## PHASE 8 — INTEGRATION
+
+Connect the redesigned Level 2 to the existing Level 1 progression.
+
+Preserve the existing celestial pathway.
+
+Verify that the same asteroid remains the destination.
+
+## PHASE 9 — TESTING AND REFINEMENT
+
+Test the entire experience.
+
+Do not consider the redesign complete simply because the scene renders.
+
+Verify movement, navigation, interactions, memory sequences, audio, Rocky's behaviour, transitions, and performance.
+
+---
+
+# 21. FINAL ACCEPTANCE CHECKLIST
+
+The redesign is only complete when all of the following are satisfied.
+
+### World and architecture
+
+- [ ] Level 2 remains on the original Heaven's Garden asteroid.
+- [ ] The dome is permanently integrated into the asteroid.
+- [ ] The base does not resemble a spaceship parked on the surface.
+- [ ] The base does not behave like a travelling spacecraft.
+- [ ] The dome contains a complete, interconnected interior.
+- [ ] The observation window is large, detailed, and architecturally integrated.
+- [ ] The architecture uses the attached references as visual guidance.
+- [ ] The command room combines the central-table concept with the darker habitat architecture.
+- [ ] The resting nook is integrated naturally into the environment.
+
+### Interior
+
+- [ ] The old greenhouse interior has been replaced.
+- [ ] The central control room is complete.
+- [ ] The central command table and surrounding chairs are complete.
+- [ ] The memory workspace and study desk are complete.
+- [ ] The personal archive is complete.
+- [ ] The resting quarters are complete.
+- [ ] The engineering corner is complete.
+- [ ] All areas have appropriate proportions and collision.
+
+### Narrative
+
+- [ ] The level feels like a narrative experience rather than a conventional mission.
+- [ ] The diary is physically interactable.
+- [ ] Photographs and letters can be examined.
+- [ ] Important discoveries can trigger cinematic memories.
+- [ ] Narrative content can be edited independently of the gameplay code.
+- [ ] The story unfolds gradually.
+- [ ] The ending is emotionally satisfying and does not use a conventional victory screen.
+
+### Rocky
+
+- [ ] The supplied STL is integrated.
+- [ ] Rocky has natural animations.
+- [ ] Rocky moves autonomously.
+- [ ] Rocky can navigate all relevant areas.
+- [ ] Rocky has favourite resting locations.
+- [ ] Rocky reacts naturally to the player.
+- [ ] Rocky participates in selected emotional moments without becoming intrusive.
+
+### Player
+
+- [ ] First-person perspective is preserved.
+- [ ] Gloved hands remain visible where appropriate.
+- [ ] Movement is smooth.
+- [ ] Vertical camera movement works.
+- [ ] Physical interactions feel natural.
+- [ ] No collision traps or inaccessible areas remain.
+
+### Technical
+
+- [ ] No obsolete greenhouse systems are accidentally running.
+- [ ] No broken imports or missing assets.
+- [ ] No major performance regressions.
+- [ ] Scene cleanup works.
+- [ ] Audio systems work correctly.
+- [ ] Memory sequences cannot overlap or soft-lock the player.
+- [ ] Level 1 remains fully functional.
+- [ ] The Level 1 to Level 2 transition remains intact.
+
+---
+
+# 22. FINAL CREATIVE DIRECTION
+
+Keep this central idea in mind throughout development:
+
+**The player has not arrived at another mission. They have arrived at a place that remembers.**
+
+The asteroid is the home.
+
+The dome is the shelter.
+
+The control room is the setting.
+
+The central command table gives the room its identity.
+
+The resting nook offers a quiet place to look out into space.
+
+The desk is the heart of the experience.
+
+The objects are fragments of the past.
+
+The observation window connects the intimate interior to the enormous universe outside.
+
+Rocky makes the place feel alive.
+
+And the memories are what give the entire experience meaning.
+
+The attached images should inform the architecture and atmosphere, but the final environment must feel like one original, believable place.
+
+Do not prioritise adding more gameplay mechanics over making this place believable and emotionally engaging.
+
+Do not sacrifice atmosphere for unnecessary interactivity.
+
+Do not sacrifice performance for decorative complexity.
+
+Do not replace meaningful physical interactions with generic UI.
+
+Build a place the player wants to spend time in, even when there is nothing they are required to do.
+
+**The final result should feel like an intimate, cinematic, beautifully realised memory hidden inside an inhabited asteroid — a quiet, spacecraft-inspired control room surrounded by the galaxy, where the smallest objects can bring an entire past back to life.**

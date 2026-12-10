@@ -28,8 +28,8 @@ import { ExperienceSceneController } from '../experiences/ExperienceSceneControl
 import { CelestialEnvironmentSystem } from '../experiences/CelestialEnvironmentSystem';
 import { ExperienceSceneHandles, SceneBaselineState } from '../experiences/types';
 import { createSoftGlowTexture, disposeObject3DTree } from '../experiences/utils/proceduralShapes';
-import { VerdantHavenManager } from '../level2/VerdantHavenManager';
-import { VerdantHavenUiSnapshot } from '../level2/types';
+import { MemoryDeckManager } from '../level2/MemoryDeckManager';
+import { MemoryDeckUiSnapshot } from '../level2/types';
 import { Level1CameraRig } from '../level1/CameraRig';
 import { AvatarLoadState, createPlayerAvatar } from '../level1/PlayerAvatar';
 import { createIslandTerrain } from '../level1/IslandTerrain';
@@ -48,18 +48,16 @@ export interface ExperienceCameraStatus {
   memoryTotal: number;
 }
 
-export interface VerdantCanvasActions {
+export interface MemoryCanvasActions {
   interact: () => void;
   secondaryInteract: () => void;
-  setPourHeld: (held: boolean) => void;
-  closeLetter: () => void;
-  turnLetterPage: (dir: -1 | 1) => void;
-  toggleJournal: () => void;
-  turnJournalPage: (dir: -1 | 1) => void;
+  closeInspection: () => void;
+  turnPage: (dir: -1 | 1) => void;
+  flipPhoto: () => void;
   guideToPathway: () => void;
   skipToLevel2: () => void;
   syncMuteState: () => void;
-  handleEscape: () => void;
+  handleEscape: () => boolean;
   triggerExperienceInteract: () => boolean;
   triggerExperienceSecondaryInteract: () => boolean;
   cycleExperienceCamera: () => boolean;
@@ -91,8 +89,8 @@ interface GameCanvasProps {
   onExperiencePromptChange?: (prompt: ContextualPromptInfo | null) => void;
   onExperienceCameraChange?: (status: ExperienceCameraStatus) => void;
   playerControls: PlayerControls;
-  onVerdantSnapshot?: (snapshot: VerdantHavenUiSnapshot) => void;
-  verdantActionsRef?: React.MutableRefObject<VerdantCanvasActions | null>;
+  onMemorySnapshot?: (snapshot: MemoryDeckUiSnapshot) => void;
+  memoryActionsRef?: React.MutableRefObject<MemoryCanvasActions | null>;
 }
 
 // Pre-allocated math helpers for zero-GC render loop
@@ -129,8 +127,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
   onExperiencePromptChange,
   onExperienceCameraChange,
   playerControls,
-  onVerdantSnapshot,
-  verdantActionsRef,
+  onMemorySnapshot,
+  memoryActionsRef,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const retryAvatarLoadRef = useRef<(() => void) | null>(null);
@@ -156,7 +154,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
   const onCollectingSongChangeRef = useRef(onCollectingSongChange);
   const onAllCollectedRef = useRef(onAllCollectedSequenceDone);
   const onPerfMetricsRef = useRef(onPerfMetrics);
-  const onVerdantSnapshotRef = useRef(onVerdantSnapshot);
+  const onMemorySnapshotRef = useRef(onMemorySnapshot);
   const onWardrobeYawDragRef = useRef(onWardrobeYawDrag);
   const onWardrobeZoomDeltaRef = useRef(onWardrobeZoomDelta);
   const onExperiencePromptChangeRef = useRef(onExperiencePromptChange);
@@ -166,7 +164,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
   onCollectingSongChangeRef.current = onCollectingSongChange;
   onAllCollectedRef.current = onAllCollectedSequenceDone;
   onPerfMetricsRef.current = onPerfMetrics;
-  onVerdantSnapshotRef.current = onVerdantSnapshot;
+  onMemorySnapshotRef.current = onMemorySnapshot;
   onWardrobeYawDragRef.current = onWardrobeYawDrag;
   onWardrobeZoomDeltaRef.current = onWardrobeZoomDelta;
   onExperiencePromptChangeRef.current = onExperiencePromptChange;
@@ -569,13 +567,13 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     dissolvePoints.visible = false;
     orbitRingGroup.add(dissolvePoints);
 
-    const verdantManager = new VerdantHavenManager(
+    const memoryManager = new MemoryDeckManager(
       scene,
       camera,
       isSoftwareGl,
       maxAniso,
       (snap) => {
-        onVerdantSnapshotRef.current?.(snap);
+        onMemorySnapshotRef.current?.(snap);
       }
     );
 
@@ -584,7 +582,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     let albumOrbitElapsed = 0;
     let albumDissolveInitialized = false;
     let albumDissolveDone = false;
-    let greenhouseVistaApplied = false;
+    let domeVistaApplied = false;
     let wasInL1Zone = true;
     let wasUsingCamOverride = false;
     let wasWardrobeOpen = false;
@@ -784,11 +782,11 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     let isSprintHeld = false;
 
     const computeIsInL1Zone = (): boolean => {
-      if (verdantManager.isFirstPersonMode() || verdantManager.isAirlockTransitioning()) {
+      if (memoryManager.isFirstPersonMode() || memoryManager.isAirlockTransitioning()) {
         return false;
       }
-      const mood = verdantManager.getRenderingMoodState(playerPosRef.current);
-      return playerPosRef.current.z > -17.4 && !mood.isOnHavenExterior && !mood.isInsideGreenhouse;
+      const mood = memoryManager.getRenderingMoodState(playerPosRef.current);
+      return playerPosRef.current.z > -17.4 && !mood.isOnHavenExterior && !mood.isInsideDome;
     };
 
     let isWardrobeDragging = false;
@@ -851,19 +849,17 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       return false;
     };
 
-    if (verdantActionsRef) {
-      verdantActionsRef.current = {
-        interact: () => verdantManager.handleInteract(playerPosRef.current),
-        secondaryInteract: () => verdantManager.handleSecondaryInteract(),
-        setPourHeld: (held: boolean) => verdantManager.setPourHeld(held),
-        closeLetter: () => verdantManager.closeLetter(),
-        turnLetterPage: (dir: -1 | 1) => verdantManager.turnLetterPage(dir),
-        toggleJournal: () => verdantManager.toggleJournal(),
-        turnJournalPage: (dir: -1 | 1) => verdantManager.turnJournalPage(dir),
+    if (memoryActionsRef) {
+      memoryActionsRef.current = {
+        interact: () => memoryManager.handleInteract(playerPosRef.current),
+        secondaryInteract: () => memoryManager.handleSecondaryInteract(),
+        closeInspection: () => memoryManager.closeInspection(),
+        turnPage: (dir: -1 | 1) => memoryManager.turnPage(dir),
+        flipPhoto: () => memoryManager.flipPhoto(),
         guideToPathway: () =>
-          verdantManager.guideToPathwayStart(playerPosRef.current, asteroid1Walkables),
-        syncMuteState: () => verdantManager.syncMuteState(),
-        handleEscape: () => verdantManager.handleEscape(),
+          memoryManager.guideToPathwayStart(playerPosRef.current, asteroid1Walkables),
+        syncMuteState: () => memoryManager.syncMuteState(),
+        handleEscape: () => memoryManager.handleEscape(),
         triggerExperienceInteract: () => {
           const handled = experienceController.handleInteract(handles);
           if (handled) avatar.triggerGesture('inspect', 0.85);
@@ -912,7 +908,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
           inspectPitch = 0;
           playerAngle = Math.PI;
           prevPlayerAngle = playerAngle;
-          verdantManager.skipToVerdantHaven(playerPosRef.current);
+          memoryManager.skipToLevel2(playerPosRef.current);
           playerGroup.visible = true;
           playerGroup.position.copy(playerPosRef.current);
           playerGroup.rotation.set(0, playerAngle, 0);
@@ -981,12 +977,11 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       if (
         e.button === 0 &&
         gameStageRef.current === 'LEVEL1_GAMEPLAY' &&
-        verdantManager.isFirstPersonMode()
+        memoryManager.isFirstPersonMode() &&
+        e.pointerType === 'mouse'
       ) {
-        if (verdantManager.canPourWaterNow() && verdantManager.hasPourTarget()) {
-          verdantManager.setPourHeld(true);
-        } else if (
-          !verdantManager.isReadingInputCaptured() &&
+        if (
+          !memoryManager.isReadingInputCaptured() &&
           document.pointerLockElement !== domEl &&
           typeof domEl.requestPointerLock === 'function'
         ) {
@@ -1016,8 +1011,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
 
       // Pointer Lock look (Level 2 first-person OR optional Level 1 lock)
       if (stage === 'LEVEL1_GAMEPLAY' && document.pointerLockElement === domEl) {
-        if (verdantManager.isFirstPersonMode()) {
-          verdantManager.addFirstPersonLook(e.movementX, e.movementY);
+        if (memoryManager.isFirstPersonMode()) {
+          memoryManager.addFirstPersonLook(e.movementX, e.movementY);
         } else if (computeIsInL1Zone()) {
           inputController.addLookDelta(e.movementX, e.movementY, 'mouse');
         }
@@ -1033,8 +1028,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       lastPointerY = e.clientY;
       dragAccumDist += Math.hypot(dx, dy);
 
-      if (stage === 'LEVEL1_GAMEPLAY' && verdantManager.isFirstPersonMode()) {
-        verdantManager.addFirstPersonLook(dx, dy);
+      if (stage === 'LEVEL1_GAMEPLAY' && memoryManager.isFirstPersonMode()) {
+        memoryManager.addFirstPersonLook(dx, dy);
         return;
       }
 
@@ -1050,7 +1045,6 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         } else if (computeIsInL1Zone()) {
           inputController.addLookDelta(dx, dy, e.pointerType === 'touch' ? 'touch' : 'mouse');
         } else {
-          // Legacy Level 2 exterior orbit camera unchanged
           exploreYaw -= dx * 0.0055;
           explorePitch = THREE.MathUtils.clamp(explorePitch + dy * 0.0045, -0.22, 0.55);
         }
@@ -1064,19 +1058,24 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       }
       isPointerDown = false;
       inputController.state.isDraggingLook = false;
-      verdantManager.setPourHeld(false);
     };
 
     const handlePointerLockChange = () => {
       const locked = document.pointerLockElement === domEl;
       inputController.state.pointerLocked = locked;
-      verdantManager.setPointerLocked(locked);
+      memoryManager.setPointerLocked(locked);
     };
 
     const handleTapAtClientXY = (clientX: number, clientY: number) => {
       if (isModalOpenRef.current || isPausedRef.current || isWardrobeOpenRef.current) return;
       if (gameStageRef.current !== 'LEVEL1_GAMEPLAY') return;
-      if (verdantManager.isFirstPersonMode() || verdantManager.isAirlockTransitioning()) {
+      if (memoryManager.isAirlockTransitioning()) {
+        return;
+      }
+      if (memoryManager.isFirstPersonMode()) {
+        if (document.pointerLockElement !== domEl) {
+          memoryManager.tapCanvasAt(clientX, clientY);
+        }
         return;
       }
 
@@ -1103,7 +1102,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       const walkTargets: THREE.Object3D[] = [
         islandMesh,
         pathMesh,
-        ...verdantManager.getWalkableMeshes(),
+        ...memoryManager.getWalkableMeshes(),
       ];
       const intersects = _raycaster.intersectObjects(walkTargets, false);
       if (intersects.length > 0) {
@@ -1134,24 +1133,16 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       const lower = e.key.toLowerCase();
       isSprintHeld = e.shiftKey;
 
-      // Letter / Botanical Journal page navigation intercepts A/D/Left/Right cleanly (Level 2)
-      if (!e.repeat && verdantManager.isReadingInputCaptured()) {
+      // Diary / Letter page navigation intercepts A/D/Left/Right cleanly (Level 2)
+      if (!e.repeat && memoryManager.isReadingInputCaptured()) {
         if (lower === 'a' || e.key === 'ArrowLeft') {
           e.preventDefault();
-          if (verdantManager.isLetterSequenceActive()) {
-            verdantManager.turnLetterPage(-1);
-          } else {
-            verdantManager.turnJournalPage(-1);
-          }
+          memoryManager.turnPage(-1);
           return;
         }
         if (lower === 'd' || e.key === 'ArrowRight') {
           e.preventDefault();
-          if (verdantManager.isLetterSequenceActive()) {
-            verdantManager.turnLetterPage(1);
-          } else {
-            verdantManager.turnJournalPage(1);
-          }
+          memoryManager.turnPage(1);
           return;
         }
       }
@@ -1192,12 +1183,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         return;
       }
 
-      if (lower === 'j' && !e.repeat) {
-        // Inside Level 1 zone, App.tsx handles J to toggle Album Collection
-        if (!computeIsInL1Zone()) {
-          verdantManager.toggleJournal();
-        }
-      } else if (lower === 'f' && !e.repeat) {
+      if (lower === 'f' && !e.repeat) {
         if (
           activeExperienceRef.current.status !== 'idle' &&
           experienceController.handleSecondaryInteract(handles)
@@ -1207,23 +1193,16 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
           }
           return;
         }
-        verdantManager.handleSecondaryInteract();
-      } else if (lower === 'e') {
-        if (!e.repeat && experienceController.handleInteract(handles)) {
+        memoryManager.handleSecondaryInteract();
+      } else if (lower === 'e' && !e.repeat) {
+        if (experienceController.handleInteract(handles)) {
           avatar.triggerGesture('inspect', 0.85);
           return;
         }
-        if (!e.repeat && computeIsInL1Zone() && tryCollectNearestAlbum(5.6)) {
+        if (computeIsInL1Zone() && tryCollectNearestAlbum(5.6)) {
           return;
         }
-        if (verdantManager.canPourWaterNow() || verdantManager.hasWallTendTarget()) {
-          verdantManager.setPourHeld(true);
-          if (!e.repeat) {
-            verdantManager.handleInteract(playerPosRef.current);
-          }
-        } else if (!e.repeat) {
-          verdantManager.handleInteract(playerPosRef.current);
-        }
+        memoryManager.handleInteract(playerPosRef.current);
       } else if (lower === 'c' && !e.repeat && activeExperienceRef.current.status !== 'idle') {
         if (experienceController.cycleCameraAngle(handles)) {
           publishCameraStatus();
@@ -1239,7 +1218,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       } else if (lower === 'r' && !e.repeat && computeIsInL1Zone()) {
         cameraRig.reset(playerPosRef.current);
       }
-      // Escape is coordinated centrally by App.tsx priority stack (calls verdantActionsRef.handleEscape when in Level 2)
+      // Escape is coordinated centrally by App.tsx priority stack (calls memoryActionsRef.handleEscape when in Level 2)
     };
 
     const handleWindowKeyUp = (e: KeyboardEvent) => {
@@ -1248,23 +1227,18 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       if (moveKey) {
         keysDownRef.current.delete(moveKey);
       }
-      if (e.key.toLowerCase() === 'e') {
-        verdantManager.setPourHeld(false);
-      }
     };
 
     const handleVisibilityChange = () => {
       if (document.hidden) {
         clearHeldMovementKeys();
         isPointerDown = false;
-        verdantManager.setPourHeld(false);
       }
     };
 
     const handleWindowBlur = () => {
       clearHeldMovementKeys();
       isPointerDown = false;
-      verdantManager.setPourHeld(false);
     };
 
     domEl.addEventListener('pointerdown', handlePointerDown);
@@ -1347,7 +1321,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       }
 
       syncLightingArc(0, false);
-      verdantManager.resetToLocked();
+      memoryManager.resetToLocked();
       playerGroup.visible = true;
       playerPosRef.current.set(0, sampleAsteroid1GroundY(0, 0), 0);
       playerVel.set(0, 0, 0);
@@ -1497,8 +1471,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         prevSelectedMemId = curSelectedMemId;
       }
 
-      // Update Level 2: The Verdant Haven (completely frozen when paused)
-      verdantManager.update(
+      // Update Level 2: The Memory Deck (completely frozen when paused)
+      memoryManager.update(
         simDelta,
         simElapsed,
         playerPosRef.current,
@@ -1506,14 +1480,14 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         keysDownRef.current,
         playerControlsRef.current
       );
-      const isVerdantFirstPerson =
-        verdantManager.isFirstPersonMode() || verdantManager.isAirlockTransitioning();
-      const mood = verdantManager.getRenderingMoodState(playerPosRef.current);
+      const isLevel2FirstPerson =
+        memoryManager.isFirstPersonMode() || memoryManager.isAirlockTransitioning();
+      const mood = memoryManager.getRenderingMoodState(playerPosRef.current);
       const isInL1Zone =
         playerPosRef.current.z > -17.4 &&
-        !isVerdantFirstPerson &&
+        !isLevel2FirstPerson &&
         !mood.isOnHavenExterior &&
-        !mood.isInsideGreenhouse;
+        !mood.isInsideDome;
 
       // Consume accumulated look & zoom deltas for Level 1 camera rig
       const look = inputController.consumeLook();
@@ -1636,8 +1610,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       wasInL1Zone = isInL1Zone;
       wasWardrobeOpen = wardrobe;
 
-      if (isVerdantFirstPerson) {
-        // VerdantHavenManager manages Level 2 first-person eye camera & airlock glide
+      if (isLevel2FirstPerson) {
+        // MemoryDeckManager manages Level 2 first-person eye camera & airlock glide
       } else if (wardrobe && isInL1Zone) {
         const focusKey = wardrobeFocusRef.current;
         const focusY = focusKey === 'head' ? 1.44 : focusKey === 'boots' ? 0.38 : 0.98;
@@ -1680,7 +1654,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       } else if (stage === 'LEVEL1_BRIEF' || stage === 'LEVEL1_GAMEPLAY') {
         const revealCam =
           keysDownRef.current.size === 0 && !inputController.state.isJoystickActive
-            ? verdantManager.getPathwayRevealCamera()
+            ? memoryManager.getPathwayRevealCamera()
             : null;
         if (camOverride) {
           _offsetVec.copy(camOverride.position).sub(camOverride.lookAt);
@@ -1750,7 +1724,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         !paused &&
         !wardrobe &&
         !isModalOpenRef.current &&
-        !isVerdantFirstPerson
+        !isLevel2FirstPerson
       ) {
         const held = keysDownRef.current;
         const ctrls = playerControlsRef.current;
@@ -1792,7 +1766,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
             );
           }
 
-          verdantManager.resolveThirdPersonPosition(
+          memoryManager.resolveThirdPersonPosition(
             playerPosRef.current,
             0,
             asteroid1Walkables
@@ -1919,12 +1893,12 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
             playerAngle += diff * Math.min(1, simDelta * 14);
           }
 
-          verdantManager.resolveThirdPersonPosition(
+          memoryManager.resolveThirdPersonPosition(
             playerPosRef.current,
             speed,
             asteroid1Walkables
           );
-          verdantManager.updateExteriorProximityPrompt(playerPosRef.current);
+          memoryManager.updateExteriorProximityPrompt(playerPosRef.current);
 
           playerGroup.position.copy(playerPosRef.current);
           playerGroup.rotation.y = playerAngle;
@@ -2016,7 +1990,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
           albumDissolveDone = false;
           avatar.triggerGesture('celebrate', 2.2);
           audioEngine.playBridgeRisingSound();
-          verdantManager.unlockFromAlbumCompletion();
+          memoryManager.unlockFromAlbumCompletion();
 
           const aniso = Math.min(qualitySettings.getPreset().anisotropy, maxAniso);
           SONGS_DATA.forEach((song) => {
@@ -2036,10 +2010,10 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
           });
         }
 
-        if (!isVerdantFirstPerson && !albumDissolveDone) {
+        if (!isLevel2FirstPerson && !albumDissolveDone) {
           albumOrbitElapsed += simDelta;
           const pPos = playerPosRef.current;
-          orbitRingGroup.visible = !verdantManager.isInsideGreenhouse();
+          orbitRingGroup.visible = !memoryManager.isInsideDomeActive();
           orbitRingGroup.position.set(pPos.x, pPos.y + 1.65, pPos.z);
 
           const dissolveStart = 5.0;
@@ -2149,21 +2123,21 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         }
       }
 
-      // Level 2 Greenhouse Vista Shift (shift parent earthGroup & gasGiantGroup cleanly)
-      if (mood.isInsideGreenhouse && !greenhouseVistaApplied) {
+      // Level 2 Dome Vista Shift (shift parent earthGroup & gasGiantGroup cleanly)
+      if (mood.isInsideDome && !domeVistaApplied) {
         planets.gasGiantGroup.position.set(54, 24, -205);
         planets.earthGroup.position.set(-24, 30, -235);
-        greenhouseVistaApplied = true;
-      } else if (!mood.isInsideGreenhouse && greenhouseVistaApplied) {
+        domeVistaApplied = true;
+      } else if (!mood.isInsideDome && domeVistaApplied) {
         planets.earthGroup.position.copy(planets.earthBasePos);
         planets.gasGiantGroup.position.copy(planets.gasGiantBasePos);
-        greenhouseVistaApplied = false;
+        domeVistaApplied = false;
       }
 
-      // Atmospheric Grading: Level 2 unchanged, Level 1 smoothly tracks LightingArc baseline
-      if (noActiveExp && (mood.isInsideGreenhouse || mood.isOnHavenExterior)) {
-        const targetExposure = mood.isInsideGreenhouse
-          ? THREE.MathUtils.lerp(0.89, 0.83, mood.spotlightAlpha)
+      // Atmospheric Grading: Level 2 Dome / Exterior vs Level 1 LightingArc baseline
+      if (noActiveExp && (mood.isInsideDome || mood.isOnHavenExterior)) {
+        const targetExposure = mood.isInsideDome
+          ? THREE.MathUtils.lerp(0.95, 0.88, mood.spotlightAlpha)
           : 0.94;
         renderer.toneMappingExposure = THREE.MathUtils.damp(
           renderer.toneMappingExposure,
@@ -2178,18 +2152,18 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
           delta
         );
         if (bloomPass) {
-          const targetStrength = mood.isInsideGreenhouse
-            ? THREE.MathUtils.lerp(0.11, 0.08, mood.spotlightAlpha)
+          const targetStrength = mood.isInsideDome
+            ? THREE.MathUtils.lerp(0.12, 0.09, mood.spotlightAlpha)
             : 0.16;
-          const targetThreshold = mood.isInsideGreenhouse
-            ? THREE.MathUtils.lerp(0.89, 0.93, mood.spotlightAlpha)
+          const targetThreshold = mood.isInsideDome
+            ? THREE.MathUtils.lerp(0.88, 0.92, mood.spotlightAlpha)
             : 0.85;
-          const targetRadius = mood.isInsideGreenhouse ? 0.34 : 0.4;
+          const targetRadius = mood.isInsideDome ? 0.34 : 0.4;
           bloomPass.strength = THREE.MathUtils.damp(bloomPass.strength, targetStrength, 5, delta);
           bloomPass.threshold = THREE.MathUtils.damp(bloomPass.threshold, targetThreshold, 5, delta);
           bloomPass.radius = THREE.MathUtils.damp(bloomPass.radius, targetRadius, 5, delta);
         }
-      } else if (noActiveExp && !mood.isInsideGreenhouse && !mood.isOnHavenExterior) {
+      } else if (noActiveExp && !mood.isInsideDome && !mood.isOnHavenExterior) {
         const isOrbitalDissolving =
           collected.length === TOTAL_SONGS_COUNT && albumDissolveInitialized && !albumDissolveDone;
         if (!isOrbitalDissolving) {
@@ -2344,8 +2318,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       window.clearTimeout(resizeDelayA);
       window.clearTimeout(resizeDelayB);
       resizeObserver?.disconnect();
-      if (verdantActionsRef) verdantActionsRef.current = null;
-      verdantManager.dispose();
+      if (memoryActionsRef) memoryActionsRef.current = null;
+      memoryManager.dispose();
       experienceController.dispose(handles);
       celestialSystem.dispose();
       albums.dispose();

@@ -97,7 +97,7 @@ export const HUD: React.FC<HUDProps> = ({
               onClick={onSkipToLevel2}
               id="skip-to-level2-button"
               className="vh-btn-secondary pointer-events-auto min-h-[44px] inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-medium text-[#e6d3a7] cursor-pointer"
-              title="Skip directly to Level 2: The Verdant Haven"
+              title="Skip directly to Level 2: The Memory Deck"
             >
               <Compass className="w-3.5 h-3.5 text-[#9cb5a3]" />
               <span>Skip to Level 2</span>
