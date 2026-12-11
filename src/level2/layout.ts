@@ -64,9 +64,12 @@ export const LOUNGE_COFFEE_TABLE_POS = new THREE.Vector3(1.85, INTERIOR_FLOOR_Y,
 export const WINDOW_CENTER_POS = new THREE.Vector3(0, INTERIOR_FLOOR_Y + 1.65, -107.6);
 export const WINDOW_STAND_POS = new THREE.Vector3(0.0, INTERIOR_FLOOR_Y, -105.05);
 
-// Area E — Engineering Corner (South-East)
+// Area E — Engineering Corner (South-East) & SW Telemetry Station (South-West)
 export const ENGINEERING_BENCH_POS = new THREE.Vector3(6.45, INTERIOR_FLOOR_Y, -86.5);
 export const ENGINEERING_BENCH_YAW = -0.78;
+export const ENERGY_CORE_POS = new THREE.Vector3(8.65, INTERIOR_FLOOR_Y, -89.4);
+export const SW_TELEMETRY_POS = new THREE.Vector3(-6.15, INTERIOR_FLOOR_Y, -86.25);
+export const SW_TELEMETRY_YAW = 2.373; // faces NE toward central control table
 
 // Solid Furniture Oriented Box Colliders (shared by Player WalkArea + Rocky Navigation)
 export const CENTRAL_TABLE_COLLIDER: OrientedBoxCollider2D = {
@@ -137,6 +140,16 @@ export const ENGINEERING_BENCH_COLLIDER: OrientedBoxCollider2D = {
   halfD: 0.52,
   yaw: ENGINEERING_BENCH_YAW,
   label: 'Engineering Workbench',
+};
+
+export const SW_TELEMETRY_COLLIDER: OrientedBoxCollider2D = {
+  id: 'sw_telemetry_terminal',
+  cx: SW_TELEMETRY_POS.x,
+  cz: SW_TELEMETRY_POS.z,
+  halfW: 0.88,
+  halfD: 0.44,
+  yaw: SW_TELEMETRY_YAW,
+  label: 'Telemetry Terminal',
 };
 
 export function pushOutOrientedBox(

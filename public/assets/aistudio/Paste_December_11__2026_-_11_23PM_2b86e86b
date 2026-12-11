@@ -1,0 +1,1098 @@
+# MASTER REBUILD PROMPT — ASTEROID OF ECHOES
+## LEVEL 2: THE MEMORY DECK — COMPLETE DOME ARCHITECTURE, SPATIAL REDESIGN & ENVIRONMENT REBUILD
+
+You are acting as a senior architectural designer, 3D environment artist, technical level designer, gameplay systems engineer, and Three.js optimization specialist.
+
+Your task is to conduct a complete architectural and environmental redesign of **Level 2 — The Memory Deck** in my existing game, **Asteroid of Echoes**.
+
+This is a substantial environment redesign. I do not want a few furniture adjustments, additional decorations, or superficial material changes. I want you to rethink how the entire dome is organized, how its spaces connect, how the architecture is constructed, how the furniture is arranged, and how the environment feels when explored in first person.
+
+The objective is to transform the existing environment into a coherent, believable, beautifully designed spacecraft habitat.
+
+You must work with the existing project and its architecture. Do not create a separate game, replace the existing game engine, or rebuild unrelated systems.
+
+---
+
+# PART 1 — UNDERSTAND THE PROJECT BEFORE MAKING CHANGES
+
+## 1.1 Inspect the latest source code
+
+Before changing anything, inspect the latest version of the repository and identify the actual implementation of Level 2.
+
+Do not rely on an old code audit, an earlier conversation, previous screenshots, or assumptions about the existing layout.
+
+Inspect the current source files, components, managers, procedural geometry, environment systems, assets, and styles.
+
+Pay particular attention to the following files if they still exist in the current repository:
+
+- GameCanvas.tsx
+- App.tsx
+- HUD.tsx
+- VerdantHavenHUD.tsx or its current replacement
+- Level 2 environment and manager files
+- Interior and exterior environment generators
+- First-person player and camera controllers
+- First-person hands rig
+- Collision and navigation systems
+- Door and portal systems
+- Audio management
+- Asset loading and procedural model utilities
+- Memory Deck-specific room and furniture components
+
+These are examples of previously identified files. Locate their current equivalents if the architecture has changed.
+
+Read the complete relevant implementations, not just file names or isolated snippets.
+
+## 1.2 Establish the current environment
+
+Document the actual current state of the dome.
+
+Identify:
+
+1. Overall dome shape and dimensions.
+2. Floor dimensions, elevation, and geometry.
+3. Ceiling height and curvature.
+4. Wall curvature and structural divisions.
+5. Current room and zone arrangement.
+6. Every entrance, exit, door, and connecting passage.
+7. Panoramic observation window position and dimensions.
+8. Existing furniture and its current coordinates.
+9. Every major decorative or architectural asset.
+10. Current lighting sources and their positions.
+11. Collision boundaries and walkable areas.
+12. Camera height, player scale, and movement constraints.
+13. Existing interactive objects.
+14. Existing navigation and progression systems.
+
+Create an inventory containing:
+
+- Object name
+- Source file
+- World position
+- Rotation
+- Scale
+- Approximate dimensions
+- Material
+- Intended function
+- Current zone
+- Whether it is interactive
+- Whether it has collision
+- Whether it should be retained, relocated, modified, or removed
+
+Do not invent dimensions or coordinates. Derive them from the actual source code and model geometry wherever possible.
+
+## 1.3 Identify everything that is wrong
+
+Conduct a systematic environment audit.
+
+Look for:
+
+- Furniture placed without a clear purpose.
+- Objects overlapping other objects.
+- Objects floating above floors.
+- Objects clipping through walls.
+- Incorrectly scaled furniture.
+- Furniture facing the wrong direction.
+- Furniture blocking doors.
+- Narrow or unusable walking paths.
+- Rooms that do not have distinct identities.
+- Large empty spaces without architectural purpose.
+- Decorative objects that compete for attention.
+- Inconsistent wall and ceiling heights.
+- Unconvincing room connections.
+- Repetitive or unfinished architectural surfaces.
+- Lighting that is too bright, flat, cold, or inconsistent.
+- Models that look unrelated to the surrounding environment.
+- Poorly framed panoramic windows.
+- Collision geometry that does not match visible architecture.
+- First-person navigation problems.
+
+Do not simply move objects until the scene looks acceptable from one camera angle.
+
+The environment must make sense from every direction a player can explore.
+
+---
+
+# PART 2 — THE NEW ARCHITECTURAL VISION
+
+## 2.1 Overall concept
+
+The Memory Deck is a warm, retro-futuristic spacecraft habitat situated on the same asteroid environment as Level 1.
+
+It should feel like a thoughtfully designed personal spacecraft interior: a combination of a private living space, an observation station, a memory archive, and a compact command centre.
+
+It should not resemble:
+
+- A generic cyberpunk laboratory.
+- A sterile hospital.
+- A military spaceship.
+- A combat-oriented space station.
+- A random collection of science-fiction rooms.
+- A giant industrial factory.
+- A greenhouse or botanical research facility.
+
+The design language should combine:
+
+- Retro-futuristic spacecraft architecture.
+- Mid-century modern furniture.
+- Warm residential interiors.
+- Subtle aerospace engineering.
+- Curved architectural forms.
+- Thoughtful ambient lighting.
+- Personal decorative objects.
+- Believable spacecraft infrastructure.
+
+The environment should feel lived in, calm, intimate, atmospheric, and emotionally meaningful.
+
+## 2.2 Colour palette
+
+Establish one consistent material and colour system throughout the dome.
+
+Primary colours:
+
+- Walnut brown: #604634
+- Warm brass: #B49A68
+- Warm ivory: #D8D0C0
+- Deep teal: #263D45
+- Muted teal: #5F96A0
+- Muted amber: #B77C43
+- Slate charcoal for structural components.
+
+Use walnut and warm ivory as major architectural finishes.
+
+Use brass for structural trims, handles, lighting details, and selected decorative elements.
+
+Use deep teal as an accent colour for control panels, selected walls, and upholstery.
+
+Use amber for subtle lighting and emissive details.
+
+Do not make every surface a different colour.
+
+Maintain visual consistency between the command area, lounge, archive, quarters, engineering corner, and airlock.
+
+---
+
+# PART 3 — REBUILD THE DOME'S SPATIAL ORGANIZATION
+
+The current arrangement must be reconsidered as one connected architectural environment.
+
+I want a clearly organized spacecraft habitat with distinct functional zones.
+
+The following is the intended functional structure. It is not permission to place rooms arbitrarily. Determine the best actual arrangement based on the existing dome geometry.
+
+## 3.1 Central command and circulation area
+
+This should be the spatial anchor of the habitat.
+
+It must provide an intuitive central location from which the player can understand the rest of the dome.
+
+Include:
+
+- Main workstation or navigation console.
+- Existing command chairs where appropriate.
+- Wall-mounted control displays.
+- Selected holographic or information interfaces.
+- Architectural lighting.
+- Clear circulation routes to all connected areas.
+
+The central space must not become overcrowded.
+
+Do not place large furniture in the middle simply to fill space.
+
+The player must be able to move naturally through the area and identify the entrances to adjacent spaces.
+
+The command area should look functional, not decorative.
+
+## 3.2 Memory archive
+
+This is one of the most important areas because it gives the spacecraft its identity.
+
+It should feel like a personal collection of memories rather than a laboratory or ordinary storage room.
+
+Potential elements:
+
+- Display cabinets.
+- Carefully arranged personal keepsakes.
+- Books and archival materials.
+- Photographs and framed memories.
+- Small display pedestals.
+- Personal objects.
+- Letter storage.
+- A dedicated focal display.
+- Subtle lighting that draws attention to important objects.
+
+Use different levels of display height to create visual depth.
+
+Avoid placing every object in a straight line.
+
+The archive should have a clear visual hierarchy: one main focal point, a few secondary displays, and smaller decorative objects.
+
+Do not overcrowd it with unnecessary models.
+
+## 3.3 Observation lounge
+
+This area should be designed around the panoramic observation window.
+
+The player should naturally want to spend time here.
+
+Include:
+
+- Existing curved sofa.
+- Existing hexagonal coffee table.
+- Suitable lounge seating.
+- Warm ambient lighting.
+- Reading lights.
+- Small decorative objects.
+- Carefully selected miniature spacecraft or planetary models.
+- Architectural framing around the observation area.
+
+Furniture should face the window or form a natural conversation arrangement.
+
+The panoramic window must remain unobstructed.
+
+Do not place tall cabinets, large machinery, walls, or furniture in front of the primary view.
+
+The exterior view must continue to show the actual celestial environment from Level 1.
+
+Do not replace the existing environment with a static background image.
+
+The lounge should be visually quieter than the command area.
+
+## 3.4 Private quarters and study
+
+This should be an intimate, residential section of the dome.
+
+Retain and reorganize the existing sleep pod and workstation.
+
+Potential elements:
+
+- Existing sleep pod.
+- Existing workstation desk.
+- Personal storage lockers.
+- Shelving.
+- Books.
+- Personal accessories.
+- Bedside or reading lights.
+- Small tabletop objects.
+- Subtle wall detailing.
+- Acoustic wall panels where appropriate.
+
+The quarters must feel like a believable place someone actually lives in.
+
+Do not make this area look like another command station.
+
+Keep the desk functional and ensure the sleep pod has adequate clearance.
+
+## 3.5 Engineering and maintenance corner
+
+This should be a compact technical section.
+
+It must visually communicate that the spacecraft has functional infrastructure without turning the entire dome into a laboratory.
+
+Potential elements:
+
+- Wall pipes.
+- Floor grates.
+- Compact analyzer.
+- Energy-core installation.
+- Equipment cabinets.
+- Maintenance surfaces.
+- Valve details.
+- Subtle illuminated indicators.
+
+Keep the machinery concentrated in this area.
+
+Do not spread pipes, grates, laboratory cabinets, or industrial details across the residential sections.
+
+The engineering area should feel like a believable maintenance alcove.
+
+## 3.6 Airlock and entrance foyer
+
+This is the transition between the exterior pathway and the interior habitat.
+
+It should have a clear architectural identity.
+
+Include:
+
+- A proper entrance foyer.
+- Blast-door assembly where appropriate.
+- Clear doorway dimensions.
+- Structural framing.
+- Lighting that visually guides the player.
+- Floor transitions.
+- Wall detailing.
+- Adequate space to enter and turn.
+
+The airlock must not block access to the main dome.
+
+The doors must have believable geometry and functional collision.
+
+The player must not be able to walk through closed doors or become trapped in the foyer.
+
+---
+
+# PART 4 — CREATE A PROPER ARCHITECTURAL FLOOR PLAN
+
+This is one of the most important requirements.
+
+Do not start placing furniture before establishing the floor plan.
+
+Create an accurate top-down representation of the actual dome.
+
+The floor plan must show:
+
+- Dome boundary.
+- Main entrance.
+- Airlock.
+- Central circulation area.
+- Command zone.
+- Memory archive.
+- Observation lounge.
+- Private quarters.
+- Engineering corner.
+- Panoramic window.
+- All connecting doors and passages.
+- Major furniture footprints.
+- Main walking routes.
+- Collision boundaries.
+
+Every zone must have a clear purpose and a logical relationship with adjacent zones.
+
+### Architectural design requirements
+
+1. Preserve a clear circulation network.
+2. Avoid narrow passages that make first-person movement uncomfortable.
+3. Do not block doorways with furniture.
+4. Keep furniture appropriately scaled to the player.
+5. Maintain adequate space around chairs, desks, and tables.
+6. Avoid unnecessary dead ends.
+7. Ensure the player can reach every intended interactive object.
+8. Keep the observation window visually accessible.
+9. Make each zone identifiable through architecture and furniture arrangement.
+10. Ensure the entire environment feels like one coherent spacecraft.
+
+Do not use a simplistic rectangular room arrangement unless the existing geometry makes it necessary.
+
+Use the dome's curved architecture to create a more interesting spatial composition.
+
+### Required design deliverables before implementation
+
+Produce:
+
+**A. Top-down architectural floor plan**
+
+A labelled map of the entire dome with room boundaries, entrances, circulation, and furniture footprints.
+
+**B. 3D architectural concept**
+
+Show how the floor, walls, ceiling, curved structures, structural ribs, lighting and room transitions fit together.
+
+**C. Room-by-room placement plan**
+
+For each room, list the intended objects, their approximate dimensions, orientation, and placement.
+
+**D. Circulation and clearance plan**
+
+Show the main player walking route, secondary routes, door clearances, and inaccessible areas that must be corrected.
+
+**E. Material and lighting plan**
+
+Identify which surfaces use walnut, ivory, brass, teal, charcoal, and amber, as well as the type and placement of each light source.
+
+The plan must be based on the real game geometry, not an unrelated imaginary spacecraft.
+
+---
+
+# PART 5 — REDESIGN THE ARCHITECTURE ITSELF
+
+Do not focus exclusively on furniture.
+
+The dome's walls, ceiling, floor and structural transitions need to work together.
+
+## 5.1 Walls
+
+Improve the architectural depth of the walls.
+
+Consider:
+
+- Curved wall segments.
+- Structural ribs.
+- Recessed panels.
+- Warm wooden inserts.
+- Brass trim.
+- Selected padded wall sections.
+- Integrated display niches.
+- Built-in cabinets.
+- Subtle technical details.
+
+Avoid making all walls completely flat.
+
+However, do not add so many structural details that the dome becomes visually noisy.
+
+## 5.2 Ceiling
+
+The ceiling needs to feel like an intentional spacecraft structure.
+
+Consider:
+
+- Curved ceiling sections.
+- Structural support ribs.
+- Recessed lighting.
+- Flush-mounted ceiling fixtures.
+- Subtle panel divisions.
+- Integrated ventilation details.
+- Selected exposed mechanical elements.
+
+Use the ceiling to reinforce the dome's shape.
+
+Avoid a flat, empty ceiling or excessive industrial pipes everywhere.
+
+## 5.3 Floor
+
+The floor must provide a consistent visual foundation.
+
+Consider:
+
+- Modular floor panels.
+- Subtle material transitions between zones.
+- Selected grates in the engineering area.
+- Brass or dark-metal edging.
+- Recessed lighting where appropriate.
+- Properly aligned floor geometry.
+
+Do not change floor elevation randomly.
+
+All floor transitions must be physically walkable.
+
+## 5.4 Architectural transitions
+
+Room connections must look deliberately designed.
+
+Use:
+
+- Framed doorways.
+- Curved passage openings.
+- Structural archways.
+- Recessed thresholds.
+- Consistent door frames.
+- Integrated lighting.
+
+Avoid simply cutting holes into walls without adding architectural framing.
+
+The transition from one zone to another should feel natural.
+
+---
+
+# PART 6 — REORGANIZE AND INTEGRATE THE EXISTING ASSETS
+
+I previously prepared a Drive asset audit containing GLB models and material packs.
+
+Use the audit as a reference, but verify the actual files and current licences before integrating anything.
+
+Do not assume every available asset belongs in the dome.
+
+## 6.1 Existing furniture
+
+Preserve and intelligently reorganize the existing furniture models:
+
+- Command chairs.
+- Curved sofa.
+- Hexagonal coffee table.
+- Honeycomb shelves.
+- Sleep pod.
+- Workstation desk.
+- Bar stools.
+
+Do not replace these models without a clear reason.
+
+First determine where they belong, whether they are correctly scaled, and whether their current positions are appropriate.
+
+## 6.2 Preferred additional assets
+
+Consider integrating these models where appropriate:
+
+- flush-mount-ceiling-light.glb
+- wall-pipes.glb
+- sample-analyzer.glb
+- floor-grate.glb
+- blast-door.glb
+- lab-terminal.glb
+- wall-console.glb
+- energy-core.glb
+- light-panel.glb
+
+Use them selectively.
+
+Potential placements:
+
+- Flush-mounted lights: throughout the habitat.
+- Wall pipes: engineering corner.
+- Sample analyzer: engineering corner.
+- Floor grates: engineering floor sections.
+- Blast door: entrance foyer.
+- Lab terminal: engineering or archive workstation, if visually appropriate.
+- Wall console: command area.
+- Energy core: compact technical installation.
+- Light panels: selected architectural areas.
+
+## 6.3 Conditional assets
+
+Only use the following after checking their licensing, dimensions, visual suitability and optimization requirements:
+
+- sci-fi-computer-terminal.glb
+- cyber-hologram-projector-kit.glb
+- low-poly-earth-planet.glb
+- low-poly-lunar-lander.glb
+- low-poly-ringed-planet.glb
+- low-poly-satellite.glb
+- ceiling-panel.glb
+- floor-panel.glb
+- rubber anti-fatigue material.
+- stealth aircraft skin material.
+
+Unknown licensing is a reason to withhold an asset, not to assume it is free to use.
+
+Do not integrate assets with unverified usage rights into the distributable game.
+
+## 6.4 Assets to avoid for this rebuild
+
+Avoid:
+
+- Containment cell.
+- Starfighter.
+- High-gloss latex material.
+- Unnecessary laboratory equipment.
+- Gene sequencer unless a specific, approved purpose is established.
+
+Do not add objects merely because they exist in the asset library.
+
+## 6.5 Model preparation
+
+If an asset does not fit the architecture:
+
+- Correct its origin and pivot.
+- Reposition its geometry around an appropriate origin.
+- Correct its scale.
+- Optimize excessive geometry.
+- Reduce unnecessarily large textures.
+- Separate meshes where independent animation is required.
+- Adjust materials to the established palette.
+- Verify its collision requirements.
+
+Use Blender for complex mesh editing when necessary.
+
+Use runtime material changes and procedural animation for tasks that do not require editing the source model.
+
+Keep original assets untouched.
+
+Save modified copies separately.
+
+---
+
+# PART 7 — FURNITURE PLACEMENT AND SPATIAL RULES
+
+Furniture placement must follow an actual layout system.
+
+Do not scatter furniture randomly.
+
+For every furniture model, consider:
+
+1. What is its purpose?
+2. Which zone does it belong to?
+3. What should it face?
+4. Does it fit the available space?
+5. Can the player walk around it?
+6. Does it obstruct any interaction?
+7. Does it conflict with another model?
+8. Does it match the room's visual identity?
+
+### Specific placement rules
+
+- Sofas should form deliberate seating arrangements.
+- Coffee tables should have adequate clearance.
+- Chairs must face the relevant desk, console, or table.
+- Workstations must have space for the player to approach.
+- Shelves should sit against suitable walls or architectural recesses.
+- Display cabinets should not obstruct walkways.
+- Lighting should illuminate the intended furniture or display.
+- Tall models should not block the observation window.
+- Technical equipment should remain within the engineering area.
+- Small decorative objects should be grouped intentionally.
+
+Do not scale models independently without considering their relationship to other furniture.
+
+Use a consistent human/player scale reference throughout the environment.
+
+---
+
+# PART 8 — LIGHTING AND ATMOSPHERE REBUILD
+
+Lighting is a major part of the redesign.
+
+The dome should have layered lighting rather than one uniform brightness setting.
+
+Use three main lighting layers:
+
+## 8.1 Ambient lighting
+
+Provides general visibility.
+
+Use warm, subtle illumination throughout the habitat.
+
+Avoid making the entire interior uniformly bright.
+
+## 8.2 Task lighting
+
+Use focused lighting around:
+
+- Command consoles.
+- Workstations.
+- Archive displays.
+- Reading areas.
+- Engineering equipment.
+- Interactive objects.
+
+## 8.3 Accent lighting
+
+Use subtle amber or muted teal illumination to highlight:
+
+- Architectural ribs.
+- Recessed panels.
+- Door frames.
+- Selected display objects.
+- Technical installations.
+
+Avoid excessive emissive materials.
+
+Not every screen or object should glow.
+
+The lighting should create a calm, immersive atmosphere.
+
+### Observation window lighting
+
+The observation window should provide an important visual connection to the external asteroid environment.
+
+Interior lighting must not overpower the outside view.
+
+The exterior must remain visible and retain its relationship with Level 1.
+
+---
+
+# PART 9 — FIRST-PERSON EXPERIENCE AND NAVIGATION
+
+The Memory Deck uses first-person exploration.
+
+Only the player's gloved hands should be visible.
+
+Do not introduce a third-person avatar into Level 2.
+
+Preserve the existing first-person controller and camera architecture.
+
+The redesigned environment must support:
+
+- Natural WASD movement.
+- Mouse or touch-based camera look, according to the existing platform implementation.
+- Comfortable movement around furniture.
+- Proper doorway clearances.
+- Correct collision against walls and structural models.
+- No clipping through doors or large furniture.
+- No unintended falling through the floor.
+- No collision traps.
+- Smooth transitions between areas.
+- Access to all intended interactive objects.
+
+Check the environment from the player's actual camera height.
+
+A room that looks good in a top-down editor view may feel cramped or incorrectly proportioned in first person.
+
+Test every room from the player's perspective.
+
+Do not break the existing first-person hands, movement, camera, or input systems.
+
+---
+
+# PART 10 — INTERACTIVITY AND ENVIRONMENTAL DETAILS
+
+The architectural redesign should support the existing experience rather than introduce unrelated gameplay.
+
+Retain existing interactive features.
+
+Potential environmental interactions may include:
+
+- Interacting with the workstation.
+- Viewing archive objects.
+- Examining personal keepsakes.
+- Inspecting the navigation console.
+- Observing the external environment.
+- Interacting with selected engineering displays.
+- Opening existing accessible doors.
+
+Do not invent unnecessary quests, repair missions, survival mechanics, combat systems, or resource management.
+
+The environment itself should tell the story.
+
+Use small details to make the habitat feel occupied:
+
+- Books on shelves.
+- A few mugs or personal items.
+- Carefully placed tablets.
+- Storage cases.
+- Framed photographs.
+- Personal accessories.
+- Subtle labels and signage.
+- Warm reading lamps.
+
+These details must be intentional and not randomly distributed.
+
+---
+
+# PART 11 — TECHNICAL IMPLEMENTATION REQUIREMENTS
+
+This is an existing React and Three.js-based game.
+
+Maintain the existing framework and architecture.
+
+Do not replace the rendering engine or rewrite unrelated systems.
+
+## 11.1 Modular architecture
+
+Organize the environment into logical components where appropriate.
+
+Examples:
+
+- MemoryDeckEnvironment
+- MemoryDeckArchitecture
+- MemoryDeckFloor
+- MemoryDeckWalls
+- MemoryDeckCeiling
+- MemoryDeckLighting
+- MemoryDeckFurniture
+- MemoryDeckCommandArea
+- MemoryDeckArchive
+- MemoryDeckObservationLounge
+- MemoryDeckQuarters
+- MemoryDeckEngineering
+- MemoryDeckAirlock
+
+These are suggested responsibilities, not mandatory new files. Reuse existing modules where appropriate.
+
+Avoid creating unnecessary abstractions or duplicating existing systems.
+
+## 11.2 Coordinate consistency
+
+Establish a clear coordinate convention.
+
+Document:
+
+- Dome centre.
+- Primary orientation.
+- Floor elevation.
+- Main entrance direction.
+- Panoramic window direction.
+- Room boundaries.
+- Furniture placement reference points.
+
+Use consistent units and transformations.
+
+Avoid scattering unexplained hardcoded coordinates throughout the code.
+
+Where practical, centralize layout configuration so furniture and architecture can be adjusted without editing unrelated gameplay logic.
+
+## 11.3 Collision
+
+Collision must match the redesigned environment.
+
+Check:
+
+- Wall boundaries.
+- Door frames.
+- Furniture.
+- Large equipment.
+- Floor transitions.
+- Entrance and exit areas.
+- Any structural protrusions.
+
+Do not rely on invisible collision shapes that do not correspond to visible architecture.
+
+Do not make large furniture non-collidable simply to hide bad placement.
+
+## 11.4 Performance
+
+The redesign must remain performant in a browser.
+
+Consider:
+
+- Instancing repeated architectural elements.
+- Reusing geometries and materials.
+- Reducing unnecessary draw calls.
+- Optimizing high-poly models.
+- Reducing oversized textures.
+- Avoiding unnecessary real-time shadows.
+- Reusing lights where practical.
+- Lazy-loading assets where appropriate.
+- Disposing of unused geometries and materials correctly.
+
+Do not sacrifice visual quality unnecessarily.
+
+Maintain a good balance between visual detail and performance.
+
+---
+
+# PART 12 — PROTECT EVERYTHING THAT MUST REMAIN UNCHANGED
+
+This is extremely important.
+
+The scope of this rebuild is **Level 2 — The Memory Deck**.
+
+Do not modify Level 1.
+
+Preserve:
+
+- Level 1 environment.
+- Level 1 album collection.
+- Level 1 song-specific effects.
+- Level 1 progression.
+- Level 1 camera and movement.
+- Level 1 UI and controls.
+- Level 1 unlock conditions.
+- Level 1 to Level 2 transition.
+- Existing shared audio systems.
+- Existing player identity and customization.
+- Existing Rocky companion functionality.
+- Existing first-person hand system in Level 2.
+- Existing letter and memory systems.
+- Existing audio and interaction systems.
+
+The Memory Deck is an extension of the same game world.
+
+The external view must continue to show the real existing celestial environment.
+
+Do not replace Level 1 with a new scene or static skybox just to make the observation window easier to implement.
+
+Do not remove working features to simplify the rebuild.
+
+---
+
+# PART 13 — IMPLEMENTATION WORKFLOW
+
+Follow this workflow in order.
+
+## PHASE 1 — COMPLETE SOURCE AND ENVIRONMENT AUDIT
+
+Read the latest relevant source files.
+
+Inspect the actual existing models and coordinates.
+
+Produce:
+
+- File inventory.
+- Current environment diagram.
+- Existing furniture inventory.
+- Existing room inventory.
+- Collision and navigation audit.
+- Lighting audit.
+- List of visual and structural problems.
+- List of reusable components.
+- List of assets that require preparation.
+
+Do not make modifications yet.
+
+## PHASE 2 — ARCHITECTURAL REDESIGN PROPOSAL
+
+Develop the complete revised dome layout.
+
+Produce:
+
+1. Top-down floor plan.
+2. Three-dimensional architectural concept.
+3. Room-by-room arrangement.
+4. Furniture placement plan.
+5. Door and corridor plan.
+6. Circulation and clearance plan.
+7. Material plan.
+8. Lighting plan.
+9. Asset integration plan.
+10. Collision and navigation plan.
+
+Explain why each zone is positioned where it is.
+
+Explain how the redesigned space improves navigation and visual organization.
+
+Use the actual existing dome geometry.
+
+If there are multiple viable layouts, compare them and recommend the strongest one.
+
+**STOP HERE AND PRESENT THE DESIGN FOR APPROVAL.**
+
+Do not start modifying the code before the proposed floor plan and architecture have been approved.
+
+## PHASE 3 — ARCHITECTURAL REBUILD
+
+After approval:
+
+- Rebuild the floor arrangement.
+- Correct wall and ceiling geometry.
+- Add architectural ribs and panels where appropriate.
+- Improve doorway transitions.
+- Correct room boundaries.
+- Rebuild the airlock.
+- Improve structural detailing.
+- Ensure the observation window remains intact.
+
+Implement architecture before furniture.
+
+## PHASE 4 — FURNITURE REORGANIZATION
+
+- Relocate existing furniture.
+- Correct scales and rotations.
+- Establish clear room identities.
+- Integrate approved additional assets.
+- Remove genuinely unnecessary or conflicting objects.
+- Add selected personal details.
+
+Every model must have a deliberate position and purpose.
+
+## PHASE 5 — LIGHTING AND MATERIAL REFINEMENT
+
+- Establish ambient lighting.
+- Add task lighting.
+- Add architectural accent lighting.
+- Rework material colours.
+- Correct emissive intensities.
+- Improve shadows and visual depth.
+- Verify the outside view remains visible.
+
+## PHASE 6 — COLLISION AND GAMEPLAY VALIDATION
+
+Test:
+
+- Entering the dome.
+- Exiting the dome.
+- Walking between every zone.
+- Entering and leaving the airlock.
+- Approaching every interactive object.
+- Moving around large furniture.
+- Walking beside curved walls.
+- Moving around the engineering equipment.
+- Approaching the observation window.
+- Opening and closing existing doors.
+- Any existing memory interactions.
+
+Verify that no collision traps or inaccessible spaces remain.
+
+## PHASE 7 — VISUAL AND PERFORMANCE POLISH
+
+Inspect the environment from:
+
+- The entrance.
+- The central command area.
+- The archive.
+- The observation lounge.
+- The private quarters.
+- The engineering corner.
+- The airlock.
+- The panoramic window.
+
+Correct any visual problems discovered.
+
+Verify that the scene remains performant.
+
+---
+
+# PART 14 — REQUIRED FINAL DELIVERABLES
+
+When the rebuild is complete, provide:
+
+### Architecture
+- Final top-down floor plan.
+- Final room arrangement.
+- Final architectural structure.
+- Final furniture placement map.
+- Final material and lighting plan.
+
+### Technical
+- List of modified files.
+- List of new files.
+- List of removed or replaced assets.
+- Explanation of the coordinate system.
+- Explanation of collision changes.
+- Explanation of performance improvements.
+
+### Validation
+- Areas successfully tested.
+- Navigation and collision test results.
+- Interactive object test results.
+- Performance observations.
+- Known remaining issues.
+
+### Visual documentation
+Provide screenshots or renders of:
+
+1. Complete dome from above.
+2. Central command area.
+3. Memory archive.
+4. Observation lounge.
+5. Private quarters.
+6. Engineering corner.
+7. Airlock.
+8. Panoramic window from inside the lounge.
+
+Where possible, include a clean architectural view without furniture and a fully furnished version.
+
+---
+
+# PART 15 — DESIGN QUALITY STANDARD
+
+I want this environment to feel like a professionally designed 3D game level.
+
+Do not settle for:
+
+- Furniture arranged in empty rooms.
+- Randomly placed assets.
+- Flat walls and ceilings.
+- Repetitive materials.
+- Excessive glowing panels.
+- Oversized equipment.
+- Unusable corridors.
+- Inconsistent scale.
+- Generic sci-fi decorations.
+- A visually attractive screenshot that does not work during actual gameplay.
+
+The environment must work both architecturally and interactively.
+
+Every room must have a reason to exist.
+
+Every major object must have a reason to be placed where it is.
+
+Every corridor must connect spaces logically.
+
+Every architectural detail must contribute to the overall visual language.
+
+The dome should feel like a cohesive spacecraft that was designed, constructed, and inhabited rather than assembled from unrelated 3D models.
+
+## FINAL INSTRUCTION
+
+Think like an architect first, a level designer second, and a 3D decorator last.
+
+The priority is:
+
+1. Correct overall architecture.
+2. Logical room organization.
+3. Natural circulation and accessibility.
+4. Proper furniture placement.
+5. Consistent visual identity.
+6. Atmospheric lighting.
+7. Detailed decoration.
+8. Technical optimization.
+
+Do not rush into implementation.
+
+Do not invent dimensions.
+
+Do not overwrite working game systems.
+
+Do not change Level 1.
+
+First understand the existing dome, then propose a genuinely better architectural design, obtain approval, and only then execute the rebuild.
+
+The final result should be a coherent, immersive, warm retro-futuristic spacecraft habitat worthy of **Asteroid of Echoes**.

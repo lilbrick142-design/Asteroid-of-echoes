@@ -4,6 +4,11 @@ import { mountFurnitureModel } from './FurnitureLoader';
 import { GalaxyWindowView } from './GalaxyWindowView';
 import { InteractiveDeskProps, InteractiveTargetInfo } from './InteractiveDeskProps';
 import {
+  CeilingLightPlacement,
+  mountInstancedCeilingLights,
+  mountLevel2Asset,
+} from './Level2AssetLoader';
+import {
   ARCHIVE_CALENDAR_WORLD_POS,
   ARCHIVE_CASSETTE_WORLD_POS,
   ARCHIVE_KEEPSAKE_WORLD_POS,
@@ -18,6 +23,7 @@ import {
   DOME_CENTER_X,
   DOME_CENTER_Z,
   DOME_MAIN_RADIUS,
+  ENERGY_CORE_POS,
   ENGINEERING_BENCH_COLLIDER,
   ENGINEERING_BENCH_POS,
   ENGINEERING_BENCH_YAW,
@@ -43,6 +49,9 @@ import {
   STUDY_LAMP_WORLD_POS,
   STUDY_LETTER_WORLD_POS,
   STUDY_PHOTO_WORLD_POS,
+  SW_TELEMETRY_COLLIDER,
+  SW_TELEMETRY_POS,
+  SW_TELEMETRY_YAW,
   WINDOW_STAND_POS,
 } from './layout';
 import {
@@ -251,6 +260,19 @@ export class MemoryDeckInterior {
   private readonly archiveLight: THREE.PointLight;
   private readonly engineeringLight: THREE.PointLight;
 
+  // Animated nodes inside integrated Level 2 GLB models
+  private blastDoorLeft: THREE.Object3D | null = null;
+  private blastDoorRight: THREE.Object3D | null = null;
+  private blastDoorLeftRestX = 0;
+  private blastDoorRightRestX = 0;
+  private blastDoorSlide = 0;
+  private readonly valveNodes: THREE.Object3D[] = [];
+  private analyzerCarousel: THREE.Object3D | null = null;
+  private energyCrystal: THREE.Object3D | null = null;
+  private energyCrystalBaseY = 1.7;
+  private energyRing1: THREE.Object3D | null = null;
+  private energyRing2: THREE.Object3D | null = null;
+
   private disposed = false;
 
   constructor(private readonly content: MemoryDeckContentData) {
@@ -430,6 +452,46 @@ export class MemoryDeckInterior {
     ceilingHubGroup.add(hexCanopy, hexGlowRing, outerCeilingRing);
     this.rootGroup.add(ceilingHubGroup);
 
+    // Instanced flush-mount-ceiling-light.glb fixtures across Hex Hub, Dome Canopy & Obs Hood (3 draw calls total)
+    const ceilingLightPlacements: CeilingLightPlacement[] = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+      ceilingLightPlacements.push({
+        x: CONTROL_CENTER_POS.x + Math.cos(a) * 1.95,
+        yCeil: INTERIOR_FLOOR_Y + 6.58,
+        z: CONTROL_CENTER_POS.z + Math.sin(a) * 1.95,
+        scale: 1.0,
+      });
+    }
+    [
+      [-4.1, -4.1, -0.26, 0.26],
+      [4.1, -4.1, -0.26, -0.26],
+      [-4.1, 4.1, 0.26, 0.26],
+      [4.1, 4.1, 0.26, -0.26],
+    ].forEach(([dx, dz, rx, rz]) => {
+      ceilingLightPlacements.push({
+        x: DOME_CENTER_X + dx,
+        yCeil: INTERIOR_FLOOR_Y + 7.36,
+        z: DOME_CENTER_Z + dz,
+        scale: 1.15,
+        rotX: rx,
+        rotZ: rz,
+      });
+    });
+    [
+      [-2.2, 0.2],
+      [2.2, -0.2],
+    ].forEach(([ox, rz]) => {
+      ceilingLightPlacements.push({
+        x: OBS_BAY_CENTER_X + ox,
+        yCeil: INTERIOR_FLOOR_Y + 7.12,
+        z: OBS_BAY_CENTER_Z + 0.35,
+        scale: 1.05,
+        rotZ: rz,
+      });
+    });
+    mountInstancedCeilingLights(this.rootGroup, ceilingLightPlacements, isDisposed);
+
     // Sculpted Overlapping Perimeter Wall Bays, Structural Ribs, Recessed Lockers & Floor Cove Lights
     for (let s = 0; s < 26; s++) {
       const theta = (s / 26) * Math.PI * 2;
@@ -471,6 +533,47 @@ export class MemoryDeckInterior {
         panelGroup.add(locker, handle);
       }
 
+      // Flush-mounted wall-pipes.glb (SE Engineering s=4) & wall-console.glb (NE s=9, NW s=17, SW s=22)
+      if (s === 4 || s === 9 || s === 17 || s === 22) {
+        const bayMount = new THREE.Group();
+        bayMount.position.set(0, 0, -0.18);
+        bayMount.rotation.y = Math.PI;
+        const assetKey = s === 4 ? 'wall-pipes' : 'wall-console';
+        mountLevel2Asset(
+          assetKey,
+          bayMount,
+          {
+            scale: [0.61, 0.92, 0.72],
+            anchorBackZ: true,
+            castShadow: false,
+            receiveShadow: true,
+            onMounted: (_root, named) => {
+              if (s === 4) {
+                const v1 = named.get('Valve_1');
+                const v2 = named.get('Valve_2');
+                if (v1) this.valveNodes.push(v1);
+                if (v2) this.valveNodes.push(v2);
+              }
+            },
+          },
+          isDisposed
+        );
+        panelGroup.add(bayMount);
+
+        if (s === 4) {
+          // Overhead bulkhead light-panel.glb above SE wall-pipes bay
+          const wallLightMount = new THREE.Group();
+          wallLightMount.position.set(0, 3.05, -0.2);
+          mountLevel2Asset(
+            'light-panel',
+            wallLightMount,
+            { scale: [0.85, 0.7, 0.65], castShadow: false, receiveShadow: false },
+            isDisposed
+          );
+          panelGroup.add(wallLightMount);
+        }
+      }
+
       this.rootGroup.add(panelGroup);
     }
 
@@ -498,28 +601,84 @@ export class MemoryDeckInterior {
     foyerRoof.position.set(0, INTERIOR_FLOOR_Y + 3.3, -82.6);
     foyerGroup.add(foyerRoof);
 
-    const innerDoorFrame = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.05, 0.36), ribMat);
-    innerDoorFrame.position.set(0, INTERIOR_FLOOR_Y + 1.52, -80.95);
+    const foyerFloorPanel = new THREE.Group();
+    foyerFloorPanel.position.set(0, INTERIOR_FLOOR_Y - 0.037, -82.75);
+    mountLevel2Asset(
+      'floor-panel',
+      foyerFloorPanel,
+      { scale: [0.62, 0.25, 0.86], castShadow: false, receiveShadow: true },
+      isDisposed
+    );
+    foyerGroup.add(foyerFloorPanel);
 
+    const foyerCeilingPanel = new THREE.Group();
+    foyerCeilingPanel.position.set(0, INTERIOR_FLOOR_Y + 3.075, -82.75);
+    mountLevel2Asset(
+      'ceiling-panel',
+      foyerCeilingPanel,
+      { scale: [0.62, 0.72, 0.86], anchorTopY: true, castShadow: false, receiveShadow: true },
+      isDisposed
+    );
+    foyerGroup.add(foyerCeilingPanel);
+
+    [-1, 1].forEach((side) => {
+      const lpMount = new THREE.Group();
+      lpMount.position.set(side * 1.24, INTERIOR_FLOOR_Y + 2.08, -82.75);
+      lpMount.rotation.y = side * (Math.PI / 2);
+      mountLevel2Asset(
+        'light-panel',
+        lpMount,
+        { scale: [0.85, 0.7, 0.65], castShadow: false, receiveShadow: false },
+        isDisposed
+      );
+      foyerGroup.add(lpMount);
+    });
+
+    const fallbackDoorGroup = new THREE.Group();
+    const innerDoorFrame = new THREE.Mesh(new THREE.BoxGeometry(3.0, 3.0, 0.36), ribMat);
+    innerDoorFrame.position.y = 1.5;
     const innerLeftLeaf = new THREE.Mesh(new THREE.BoxGeometry(1.14, 2.6, 0.16), darkSlateMat);
-    innerLeftLeaf.position.set(-0.58, INTERIOR_FLOOR_Y + 1.32, -80.9);
+    innerLeftLeaf.position.set(-0.58, 1.32, 0.02);
     const innerRightLeaf = new THREE.Mesh(new THREE.BoxGeometry(1.14, 2.6, 0.16), darkSlateMat);
-    innerRightLeaf.position.set(0.58, INTERIOR_FLOOR_Y + 1.32, -80.9);
+    innerRightLeaf.position.set(0.58, 1.32, 0.02);
     const centerSeal = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.62, 0.19), brassMat);
-    centerSeal.position.set(0, INTERIOR_FLOOR_Y + 1.32, -80.9);
+    centerSeal.position.set(0, 1.32, 0.02);
+    fallbackDoorGroup.add(innerDoorFrame, innerLeftLeaf, innerRightLeaf, centerSeal);
+
+    const blastDoorMount = new THREE.Group();
+    blastDoorMount.position.set(0, INTERIOR_FLOOR_Y, -80.95);
+    mountLevel2Asset(
+      'blast-door',
+      blastDoorMount,
+      {
+        scale: [0.68, 0.73, 0.44],
+        castShadow: true,
+        receiveShadow: true,
+        onMounted: (_root, named) => {
+          const left = named.get('Blast_Door_Left') ?? null;
+          const right = named.get('Blast_Door_Right') ?? null;
+          this.blastDoorLeft = left;
+          this.blastDoorRight = right;
+          if (left) this.blastDoorLeftRestX = left.position.x;
+          if (right) this.blastDoorRightRestX = right.position.x;
+        },
+      },
+      isDisposed,
+      fallbackDoorGroup
+    );
 
     const exitSign = new THREE.Mesh(
       new THREE.PlaneGeometry(1.65, 0.42),
       new THREE.MeshBasicMaterial({ map: this.exitSignTex })
     );
-    exitSign.position.set(0, INTERIOR_FLOOR_Y + 2.86, -81.14);
+    exitSign.position.set(0, INTERIOR_FLOOR_Y + 2.86, -81.2);
     exitSign.rotation.y = Math.PI;
-    foyerGroup.add(innerDoorFrame, innerLeftLeaf, innerRightLeaf, centerSeal, exitSign);
+    foyerGroup.add(blastDoorMount, exitSign);
     this.rootGroup.add(foyerGroup);
 
     this.interactiveTargets.push({
       id: 'airlock_exit',
-      object: innerLeftLeaf,
+      object: blastDoorMount,
       worldPos: INTERIOR_AIRLOCK_EXIT_POS.clone().add(new THREE.Vector3(0, 1.2, 0)),
       radius: 2.35,
       label: 'Exit Airlock to Asteroid Surface',
@@ -735,6 +894,27 @@ export class MemoryDeckInterior {
     const hutchCap = new THREE.Mesh(new THREE.BoxGeometry(2.34, 0.06, 0.32), walnutMat);
     hutchCap.position.set(0, 2.04, -0.39);
     studyGroup.add(hutchBack, hutchSideL, hutchSideR, hutchCap);
+
+    // Space display miniatures on Study Hutch top cap (y = 2.07)
+    const earthMiniMount = new THREE.Group();
+    earthMiniMount.position.set(-0.82, 2.07, -0.36);
+    earthMiniMount.rotation.y = 0.32;
+    mountLevel2Asset(
+      'low-poly-earth-planet',
+      earthMiniMount,
+      { scale: 0.072, castShadow: true, receiveShadow: true },
+      isDisposed
+    );
+    const satMiniMount = new THREE.Group();
+    satMiniMount.position.set(0.82, 2.07, -0.36);
+    satMiniMount.rotation.y = -0.35;
+    mountLevel2Asset(
+      'low-poly-satellite',
+      satMiniMount,
+      { scale: 0.034, castShadow: true, receiveShadow: true },
+      isDisposed
+    );
+    studyGroup.add(earthMiniMount, satMiniMount);
 
     // Desk leather blotter pad
     const blotter = new THREE.Mesh(
@@ -994,6 +1174,27 @@ export class MemoryDeckInterior {
     );
     archiveGroup.add(archiveHoneycombMount);
 
+    // Space display miniatures on Archive Credenza top shelf (y = 2.35)
+    const landerMiniMount = new THREE.Group();
+    landerMiniMount.position.set(-0.78, 2.35, -0.15);
+    landerMiniMount.rotation.y = 0.25;
+    mountLevel2Asset(
+      'low-poly-lunar-lander',
+      landerMiniMount,
+      { scale: 0.048, castShadow: true, receiveShadow: true },
+      isDisposed
+    );
+    const ringedMiniMount = new THREE.Group();
+    ringedMiniMount.position.set(0.76, 2.35, -0.15);
+    ringedMiniMount.rotation.set(0.08, -0.28, 0);
+    mountLevel2Asset(
+      'low-poly-ringed-planet',
+      ringedMiniMount,
+      { scale: 0.056, castShadow: true, receiveShadow: true },
+      isDisposed
+    );
+    archiveGroup.add(landerMiniMount, ringedMiniMount);
+
     this.rootGroup.add(archiveGroup);
     this.boxColliders.push(ARCHIVE_SHELF_COLLIDER);
 
@@ -1234,9 +1435,22 @@ export class MemoryDeckInterior {
     scopeScreen.position.set(-0.58, 1.05, 0.032);
     const toolRack = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.38, 0.06), walnutMat);
     toolRack.position.set(0.35, 1.28, -0.4);
-    const sparePlate = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.04, 0.55), ribMat);
-    sparePlate.position.set(0.45, 0.92, 0.08);
-    sparePlate.rotation.y = 0.18;
+    const sampleAnalyzerMount = new THREE.Group();
+    sampleAnalyzerMount.position.set(0.26, 0.9, 0.08);
+    sampleAnalyzerMount.rotation.y = -0.14;
+    mountLevel2Asset(
+      'sample-analyzer',
+      sampleAnalyzerMount,
+      {
+        scale: 0.72,
+        castShadow: true,
+        receiveShadow: true,
+        onMounted: (_root, named) => {
+          this.analyzerCarousel = named.get('Carousel') ?? null;
+        },
+      },
+      isDisposed
+    );
     const conduitCoil = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.035, 8, 20), brassMat);
     conduitCoil.rotation.x = Math.PI / 2;
     conduitCoil.position.set(0.82, 0.92, -0.12);
@@ -1256,12 +1470,80 @@ export class MemoryDeckInterior {
       scopeBox,
       scopeScreen,
       toolRack,
-      sparePlate,
+      sampleAnalyzerMount,
       conduitCoil,
       engStoolMount
     );
     this.rootGroup.add(engGroup);
     this.boxColliders.push(ENGINEERING_BENCH_COLLIDER);
+
+    // Recessed deck floor-grate.glb beneath Engineering Workbench
+    const engGrateMount = new THREE.Group();
+    engGrateMount.position.set(ENGINEERING_BENCH_POS.x, INTERIOR_FLOOR_Y, ENGINEERING_BENCH_POS.z);
+    engGrateMount.rotation.y = ENGINEERING_BENCH_YAW;
+    mountLevel2Asset(
+      'floor-grate',
+      engGrateMount,
+      { scale: [0.68, 0.24, 0.68], castShadow: false, receiveShadow: true },
+      isDisposed
+    );
+    this.rootGroup.add(engGrateMount);
+
+    // Auxiliary Energy Core (East-Southeast Engineering Alcove)
+    const energyCoreMount = new THREE.Group();
+    energyCoreMount.position.copy(ENERGY_CORE_POS);
+    mountLevel2Asset(
+      'energy-core',
+      energyCoreMount,
+      {
+        scale: 0.68,
+        castShadow: true,
+        receiveShadow: true,
+        onMounted: (_root, named) => {
+          const crystal = named.get('Crystal') ?? null;
+          this.energyCrystal = crystal;
+          if (crystal) this.energyCrystalBaseY = crystal.position.y;
+          this.energyRing1 = named.get('Ring_1') ?? null;
+          this.energyRing2 = named.get('Ring_2') ?? null;
+        },
+      },
+      isDisposed
+    );
+    const coreGlowLight = new THREE.PointLight(0x7ac4e6, 0.85, 4.5, 1.8);
+    coreGlowLight.position.set(0, 1.15, 0);
+    energyCoreMount.add(coreGlowLight);
+    this.rootGroup.add(energyCoreMount);
+    this.circleColliders.push({
+      id: 'energy_core',
+      x: ENERGY_CORE_POS.x,
+      z: ENERGY_CORE_POS.z,
+      radius: 0.56,
+      label: 'Auxiliary Energy Core',
+    });
+
+    // =========================================================================
+    // AREA F — SOUTH-WEST TELEMETRY STATION (lab-terminal.glb + bar stool)
+    // =========================================================================
+    const swTelemetryGroup = new THREE.Group();
+    swTelemetryGroup.position.copy(SW_TELEMETRY_POS);
+    swTelemetryGroup.rotation.y = SW_TELEMETRY_YAW;
+    mountLevel2Asset(
+      'lab-terminal',
+      swTelemetryGroup,
+      { scale: 0.95, castShadow: true, receiveShadow: true },
+      isDisposed
+    );
+    const swStoolMount = new THREE.Group();
+    swStoolMount.position.set(0, 0, 0.72);
+    mountFurnitureModel(
+      'sci-fi-bar-stool',
+      swStoolMount,
+      { scale: 1.0, castShadow: false, receiveShadow: true },
+      isDisposed
+    );
+    swTelemetryGroup.add(swStoolMount);
+    this.rootGroup.add(swTelemetryGroup);
+    this.boxColliders.push(SW_TELEMETRY_COLLIDER);
 
     // =========================================================================
     // CURATED INTERIOR LIGHTING (Warm Amber Study/Control vs Cool Window Starlight)
@@ -1372,10 +1654,46 @@ export class MemoryDeckInterior {
     this.windowCoolLight.intensity = 2.8 + starBoost;
   }
 
-  public update(delta: number, elapsed: number, tapePlaying: boolean, memoryAlpha = 0) {
+  public update(
+    delta: number,
+    elapsed: number,
+    tapePlaying: boolean,
+    memoryAlpha = 0,
+    airlockOpen = false
+  ) {
     if (!this.rootGroup.visible) return;
     this.galaxyView.update(elapsed, memoryAlpha);
     this.props.update(delta, elapsed, tapePlaying);
+
+    // Subtle procedural animations on integrated Level 2 assets
+    const targetSlide = airlockOpen ? 0.62 : 0;
+    this.blastDoorSlide = THREE.MathUtils.damp(this.blastDoorSlide, targetSlide, 6.5, delta);
+    if (this.blastDoorLeft) {
+      this.blastDoorLeft.position.x = this.blastDoorLeftRestX - this.blastDoorSlide;
+    }
+    if (this.blastDoorRight) {
+      this.blastDoorRight.position.x = this.blastDoorRightRestX + this.blastDoorSlide;
+    }
+
+    if (this.analyzerCarousel) {
+      this.analyzerCarousel.rotation.y += delta * 0.35;
+    }
+
+    for (let i = 0; i < this.valveNodes.length; i++) {
+      this.valveNodes[i].rotation.y = Math.sin(elapsed * 0.45 + i * 1.4) * 0.28;
+    }
+
+    if (this.energyCrystal) {
+      this.energyCrystal.position.y = this.energyCrystalBaseY + Math.sin(elapsed * 1.35) * 0.04;
+      this.energyCrystal.rotation.y += delta * 0.42;
+    }
+    if (this.energyRing1) {
+      this.energyRing1.rotation.z += delta * 0.48;
+      this.energyRing1.rotation.x += delta * 0.22;
+    }
+    if (this.energyRing2) {
+      this.energyRing2.rotation.y -= delta * 0.64;
+    }
   }
 
   public dispose() {

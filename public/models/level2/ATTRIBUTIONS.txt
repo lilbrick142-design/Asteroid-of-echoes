@@ -1,0 +1,22 @@
+Asteroid of Echoes — Level 2 Model Credits (CC BY 4.0)
+
+All 15 GLB assets in /models/level2/processed/ are created by vinish.dev
+Source: https://vinish.dev/free-3d-models/
+License: Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/)
+
+Included Works:
+- "Blast Door" (blast-door.glb) — modified: split door leaves
+- "Ceiling Panel" (ceiling-panel.glb)
+- "Energy Core" (energy-core.glb) — modified: grounded origin
+- "Floor Grate" (floor-grate.glb)
+- "Floor Panel" (floor-panel.glb)
+- "Flush Mount Ceiling Light" (flush-mount-ceiling-light.glb) — modified: grounded origin
+- "Lab Terminal" (lab-terminal.glb) — modified: grounded origin
+- "Light Panel" (light-panel.glb) — modified: grounded origin
+- "Low Poly Earth Planet" (low-poly-earth-planet.glb) — modified: grounded origin
+- "Low Poly Lunar Lander" (low-poly-lunar-lander.glb) — modified: grounded origin
+- "Low Poly Ringed Planet" (low-poly-ringed-planet.glb) — modified: grounded origin
+- "Low Poly Satellite" (low-poly-satellite.glb) — modified: grounded origin
+- "Sample Analyzer" (sample-analyzer.glb) — modified: grounded origin
+- "Wall Console" (wall-console.glb) — modified: backing core block removed, Z-aligned
+- "Wall Pipes" (wall-pipes.glb) — modified: backing core block removed, Z-aligned

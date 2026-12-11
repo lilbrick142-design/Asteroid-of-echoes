@@ -21,6 +21,7 @@ import {
   FIRST_PERSON_EYE_HEIGHT,
   HAVEN_BASE_Y,
   HAVEN_CENTER_Z,
+  INTERIOR_AIRLOCK_EXIT_POS,
   INTERIOR_FLOOR_Y,
   MAGNETIC_BOARD_WORLD_POS,
   STUDY_DESK_POS,
@@ -953,7 +954,8 @@ export class MemoryDeckManager {
     const memAlpha = this.memoryManager.getAlpha();
     this.audio.setMemoryDuck(memAlpha);
     this.interior.setLightingMood(memAlpha, this.memoryManager.getMood());
-    this.interior.update(delta, elapsed, this.activeAudioLog !== null, memAlpha);
+    const nearInnerAirlock = this.fpPos.distanceTo(INTERIOR_AIRLOCK_EXIT_POS) < 2.85;
+    this.interior.update(delta, elapsed, this.activeAudioLog !== null, memAlpha, nearInnerAirlock);
 
     this.rocky.update(
       delta,
