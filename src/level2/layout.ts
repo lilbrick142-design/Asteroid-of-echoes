@@ -29,40 +29,43 @@ export const FIRST_PERSON_EYE_HEIGHT = 1.62;
 
 // Entry triggers
 export const AIRLOCK_TRIGGER_POS = new THREE.Vector3(0, HAVEN_BASE_Y, -75.8);
-export const INTERIOR_AIRLOCK_EXIT_POS = new THREE.Vector3(0, INTERIOR_FLOOR_Y, -82.0);
-export const INTERIOR_ENTRY_STAND_POS = new THREE.Vector3(0, INTERIOR_FLOOR_Y, -84.0);
+export const INTERIOR_AIRLOCK_EXIT_POS = new THREE.Vector3(0, INTERIOR_FLOOR_Y, -81.75);
+export const INTERIOR_ENTRY_STAND_POS = new THREE.Vector3(0, INTERIOR_FLOOR_Y, -83.8);
 
 // Area A — Central Control Room
 export const CONTROL_CENTER_POS = new THREE.Vector3(0, INTERIOR_FLOOR_Y, -92.6);
-export const CONTROL_CONSOLE_SE_POS = new THREE.Vector3(4.3, INTERIOR_FLOOR_Y, -98.2);
-export const CONTROL_CONSOLE_SW_POS = new THREE.Vector3(-4.3, INTERIOR_FLOOR_Y, -98.2);
+export const CONTROL_CONSOLE_SE_POS = new THREE.Vector3(4.5, INTERIOR_FLOOR_Y, -98.2);
+export const CONTROL_CONSOLE_SW_POS = new THREE.Vector3(-4.5, INTERIOR_FLOOR_Y, -98.2);
 
 // Area B — Memory Workspace / Study Desk (West)
-export const STUDY_DESK_POS = new THREE.Vector3(-7.35, INTERIOR_FLOOR_Y, -93.6);
-export const STUDY_DESK_YAW = 1.38; // angled cleanly toward center-north
-export const STUDY_DIARY_WORLD_POS = new THREE.Vector3(-7.22, INTERIOR_FLOOR_Y + 0.81, -93.35);
-export const STUDY_LAMP_WORLD_POS = new THREE.Vector3(-7.48, INTERIOR_FLOOR_Y + 0.86, -94.35);
-export const STUDY_LETTER_WORLD_POS = new THREE.Vector3(-7.15, INTERIOR_FLOOR_Y + 0.8, -94.05);
-export const STUDY_PHOTO_WORLD_POS = new THREE.Vector3(-7.08, INTERIOR_FLOOR_Y + 0.8, -92.85);
-export const STUDY_CASSETTE_WORLD_POS = new THREE.Vector3(-7.52, INTERIOR_FLOOR_Y + 0.82, -92.75);
-export const MAGNETIC_BOARD_WORLD_POS = new THREE.Vector3(-9.75, INTERIOR_FLOOR_Y + 1.55, -94.0);
+export const STUDY_DESK_POS = new THREE.Vector3(-7.45, INTERIOR_FLOOR_Y, -93.6);
+export const STUDY_DESK_YAW = 1.42; // faces east-northeast toward central command deck
+export const STUDY_DIARY_WORLD_POS = new THREE.Vector3(-7.26, INTERIOR_FLOOR_Y + 0.805, -93.36);
+export const STUDY_LAMP_WORLD_POS = new THREE.Vector3(-7.56, INTERIOR_FLOOR_Y + 0.86, -94.34);
+export const STUDY_LETTER_WORLD_POS = new THREE.Vector3(-7.2, INTERIOR_FLOOR_Y + 0.802, -94.02);
+export const STUDY_PHOTO_WORLD_POS = new THREE.Vector3(-7.14, INTERIOR_FLOOR_Y + 0.802, -92.84);
+export const STUDY_CASSETTE_WORLD_POS = new THREE.Vector3(-7.58, INTERIOR_FLOOR_Y + 0.81, -92.76);
+export const MAGNETIC_BOARD_WORLD_POS = new THREE.Vector3(-7.98, INTERIOR_FLOOR_Y + 1.42, -93.66);
 
 // Area C — Personal Archive (East)
-export const ARCHIVE_SHELF_POS = new THREE.Vector3(7.45, INTERIOR_FLOOR_Y, -93.5);
+export const ARCHIVE_SHELF_POS = new THREE.Vector3(7.65, INTERIOR_FLOOR_Y, -93.5);
 export const ARCHIVE_SHELF_YAW = -1.42;
-export const ARCHIVE_KEEPSAKE_WORLD_POS = new THREE.Vector3(7.15, INTERIOR_FLOOR_Y + 0.94, -93.5);
-export const ARCHIVE_PHOTO_WORLD_POS = new THREE.Vector3(7.15, INTERIOR_FLOOR_Y + 0.94, -92.65);
-export const ARCHIVE_CASSETTE_WORLD_POS = new THREE.Vector3(7.18, INTERIOR_FLOOR_Y + 0.94, -94.35);
-export const ARCHIVE_CALENDAR_WORLD_POS = new THREE.Vector3(9.45, INTERIOR_FLOOR_Y + 1.62, -93.6);
+export const ARCHIVE_KEEPSAKE_WORLD_POS = new THREE.Vector3(7.32, INTERIOR_FLOOR_Y + 0.94, -93.5);
+export const ARCHIVE_PHOTO_WORLD_POS = new THREE.Vector3(7.34, INTERIOR_FLOOR_Y + 0.94, -92.65);
+export const ARCHIVE_CASSETTE_WORLD_POS = new THREE.Vector3(7.36, INTERIOR_FLOOR_Y + 0.94, -94.35);
+export const ARCHIVE_CALENDAR_WORLD_POS = new THREE.Vector3(7.85, INTERIOR_FLOOR_Y + 1.62, -94.72);
 
 // Area D — Resting Quarters & Panoramic Observation Window (North Bay)
-export const RESTING_BUNK_POS = new THREE.Vector3(-3.05, INTERIOR_FLOOR_Y, -104.55);
-export const RESTING_BUNK_YAW = 0.28;
+export const RESTING_BUNK_POS = new THREE.Vector3(-3.15, INTERIOR_FLOOR_Y, -103.65);
+export const RESTING_BUNK_YAW = 0.42;
+export const LOUNGE_SOFA_POS = new THREE.Vector3(2.85, INTERIOR_FLOOR_Y, -103.45);
+export const LOUNGE_SOFA_YAW = -0.58;
+export const LOUNGE_COFFEE_TABLE_POS = new THREE.Vector3(1.85, INTERIOR_FLOOR_Y, -104.35);
 export const WINDOW_CENTER_POS = new THREE.Vector3(0, INTERIOR_FLOOR_Y + 1.65, -107.6);
-export const WINDOW_STAND_POS = new THREE.Vector3(0.4, INTERIOR_FLOOR_Y, -105.0);
+export const WINDOW_STAND_POS = new THREE.Vector3(0.0, INTERIOR_FLOOR_Y, -105.05);
 
 // Area E — Engineering Corner (South-East)
-export const ENGINEERING_BENCH_POS = new THREE.Vector3(6.2, INTERIOR_FLOOR_Y, -86.6);
+export const ENGINEERING_BENCH_POS = new THREE.Vector3(6.45, INTERIOR_FLOOR_Y, -86.5);
 export const ENGINEERING_BENCH_YAW = -0.78;
 
 // Solid Furniture Oriented Box Colliders (shared by Player WalkArea + Rocky Navigation)
@@ -100,10 +103,30 @@ export const RESTING_BUNK_COLLIDER: OrientedBoxCollider2D = {
   id: 'resting_bunk',
   cx: RESTING_BUNK_POS.x,
   cz: RESTING_BUNK_POS.z,
-  halfW: 1.32,
-  halfD: 0.68,
+  halfW: 1.16,
+  halfD: 0.64,
   yaw: RESTING_BUNK_YAW,
-  label: 'Resting Bunk',
+  label: 'Resting Sleep Pod',
+};
+
+export const LOUNGE_SOFA_COLLIDER: OrientedBoxCollider2D = {
+  id: 'lounge_sofa',
+  cx: LOUNGE_SOFA_POS.x,
+  cz: LOUNGE_SOFA_POS.z,
+  halfW: 1.35,
+  halfD: 0.58,
+  yaw: LOUNGE_SOFA_YAW,
+  label: 'Curved Observation Sofa',
+};
+
+export const LOUNGE_TABLE_COLLIDER: OrientedBoxCollider2D = {
+  id: 'lounge_coffee_table',
+  cx: LOUNGE_COFFEE_TABLE_POS.x,
+  cz: LOUNGE_COFFEE_TABLE_POS.z,
+  halfW: 0.5,
+  halfD: 0.44,
+  yaw: LOUNGE_SOFA_YAW,
+  label: 'Observation Coffee Table',
 };
 
 export const ENGINEERING_BENCH_COLLIDER: OrientedBoxCollider2D = {

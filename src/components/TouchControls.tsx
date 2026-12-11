@@ -340,7 +340,13 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
           {prompt.secondaryLabel && (
             <button
               type="button"
-              onClick={() => onPromptAction?.('experience_secondary')}
+              onClick={() =>
+                onPromptAction?.(
+                  prompt.actionId === 'memory_primary'
+                    ? 'memory_secondary'
+                    : 'experience_secondary'
+                )
+              }
               aria-label={prompt.secondaryLabel}
               className="w-[52px] h-[52px] sm:w-[54px] sm:h-[54px] rounded-full l1-btn-secondary flex flex-col items-center justify-center gap-0.5 text-[9px] leading-tight px-1 shadow-lg touch-manipulation"
             >

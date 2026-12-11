@@ -52,12 +52,10 @@ export const MemoryDeckHUD: React.FC<MemoryDeckHUDProps> = React.memo(
     if (!snapshot.unlocked) return null;
 
     const isInspecting = snapshot.inspectMode !== 'none';
-    const isReadingCard =
-      snapshot.inspectMode === 'diary' ||
-      snapshot.inspectMode === 'letter' ||
+    const showTopCaption =
       snapshot.inspectMode === 'keepsake' ||
       snapshot.inspectMode === 'note_board' ||
-      snapshot.inspectMode === 'photo';
+      snapshot.inspectMode === 'resting_view';
 
     const memoryTint = snapshot.activeMemory
       ? getMemoryVignetteRgba(snapshot.activeMemory.mood)
@@ -113,7 +111,7 @@ export const MemoryDeckHUD: React.FC<MemoryDeckHUDProps> = React.memo(
 
         {/* Static Architectural Reticle inside Dome */}
         {snapshot.isFirstPerson && !isInspecting && !snapshot.airlockBusy && (
-          <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none">
+          <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none flex flex-col items-center">
             <div
               className={`w-2 h-2 rotate-45 transition-transform duration-150 ${
                 snapshot.promptPrimary
@@ -121,6 +119,11 @@ export const MemoryDeckHUD: React.FC<MemoryDeckHUDProps> = React.memo(
                   : 'bg-[#efe7d8]/45 border border-[#9aa6ba]/50 scale-90'
               }`}
             />
+            {isTouchFirst && snapshot.promptPrimary && (
+              <span className="mt-3 md-panel px-2.5 py-0.5 rounded-md text-[11px] font-medium text-[#efe7d8] whitespace-nowrap shadow">
+                {snapshot.promptPrimary}
+              </span>
+            )}
           </div>
         )}
 
@@ -148,7 +151,7 @@ export const MemoryDeckHUD: React.FC<MemoryDeckHUDProps> = React.memo(
         {snapshot.activeMemory && snapshot.activeMemory.alpha > 0.02 && (
           <div
             className={`fixed left-1/2 -translate-x-1/2 z-20 pointer-events-none max-w-xl w-[90vw] ${
-              isInspecting ? 'top-20' : 'bottom-32'
+              isInspecting ? 'top-16 sm:top-20' : 'bottom-32'
             }`}
             style={{ opacity: snapshot.activeMemory.alpha }}
           >
@@ -178,53 +181,40 @@ export const MemoryDeckHUD: React.FC<MemoryDeckHUDProps> = React.memo(
           </div>
         )}
 
-        {/* Clean Tactile Artifact Inspection Reader */}
-        {isInspecting && isReadingCard && (
-          <div className="fixed inset-x-0 bottom-20 sm:bottom-24 z-20 flex justify-center px-3 sm:px-6 pointer-events-none md-panel-in">
-            <div className="md-panel-strong pointer-events-auto rounded-2xl px-5 sm:px-7 py-4 sm:py-5 max-w-lg w-full max-h-[48dvh] overflow-y-auto l1-scroll-y">
-              <div className="flex items-start justify-between gap-3 mb-2">
-                <div className="min-w-0">
-                  <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#c49b66] truncate">
-                    {snapshot.inspectSubtitle}
-                  </div>
-                  <h3 className="font-display text-xl sm:text-2xl text-[#efe7d8] leading-tight mt-0.5">
-                    {snapshot.inspectTitle}
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={onCloseInspection}
-                  aria-label="Close inspection"
-                  className="min-w-[38px] min-h-[38px] inline-flex items-center justify-center rounded-lg text-[#9aa6ba] hover:text-[#efe7d8] cursor-pointer shrink-0"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+        {/* Unobtrusive Top Caption ONLY for Wall Board / Keepsake Inscription / Resting Window (Diary, Letter & Photos read directly in 3D hands!) */}
+        {isInspecting && showTopCaption && !(snapshot.activeMemory && snapshot.activeMemory.alpha > 0.02) && (
+          <div className="fixed top-16 sm:top-20 left-1/2 -translate-x-1/2 z-20 pointer-events-none max-w-md w-[90vw] md-panel-in">
+            <div className="md-panel rounded-2xl px-5 py-3 text-center">
+              <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#c49b66] mb-0.5">
+                {snapshot.inspectSubtitle}
               </div>
-              <div className="md-hairline my-2.5" />
-              <p className="text-xs sm:text-sm text-[#e4dccb]/92 leading-relaxed whitespace-pre-line">
+              {snapshot.inspectMode !== 'resting_view' && (
+                <h3 className="font-display text-lg text-[#efe7d8] leading-tight mb-1">
+                  {snapshot.inspectTitle}
+                </h3>
+              )}
+              <p className="font-display italic text-sm sm:text-base text-[#efe7d8]/92 leading-snug whitespace-pre-line">
                 {snapshot.inspectBody}
               </p>
             </div>
           </div>
         )}
 
-        {/* Resting Window Quiet Gaze Card */}
-        {snapshot.inspectMode === 'resting_view' && (
-          <div className="fixed top-20 left-1/2 -translate-x-1/2 z-20 pointer-events-none max-w-md w-[90vw] md-panel-in">
-            <div className="md-panel rounded-2xl px-5 py-3.5 text-center">
-              <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#c49b66] mb-1">
-                {snapshot.inspectSubtitle}
-              </div>
-              <p className="font-display italic text-base sm:text-lg text-[#efe7d8] leading-snug">
-                {snapshot.inspectBody}
-              </p>
-            </div>
-          </div>
+        {/* Minimal Floating Close Chip in Top-Right for Quick Inspection Dismissal */}
+        {isInspecting && (
+          <button
+            type="button"
+            onClick={onCloseInspection}
+            aria-label="Close inspection"
+            className="fixed top-16 right-4 z-20 pointer-events-auto md-panel min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl text-[#efe7d8]/80 hover:text-[#efe7d8] cursor-pointer l1-safe-top l1-safe-right"
+          >
+            <X className="w-4 h-4" />
+          </button>
         )}
 
         {/* Inspection Action Controls Bar */}
         {isInspecting && (
-          <div className="fixed bottom-6 sm:bottom-10 left-1/2 -translate-x-1/2 z-20 pointer-events-auto md-panel-in max-w-[94vw] l1-safe-bottom">
+          <div className="fixed bottom-4 sm:bottom-8 left-1/2 -translate-x-1/2 z-20 pointer-events-auto md-panel-in max-w-[94vw] l1-safe-bottom">
             <div className="md-panel-strong flex flex-wrap items-center justify-center gap-2 rounded-2xl px-3.5 py-2.5">
               {snapshot.inspectMode === 'diary' && (
                 <>
@@ -320,15 +310,12 @@ export const MemoryDeckHUD: React.FC<MemoryDeckHUDProps> = React.memo(
           </div>
         )}
 
-        {/* Contextual Action Prompts (Airlock, Desk Items, Archive, Rocky, Window) */}
-        {(snapshot.promptPrimary || snapshot.promptSecondary) &&
+        {/* Contextual Action Prompts (Desktop buttons; Mobile uses unified TouchControls action cluster) */}
+        {!isTouchFirst &&
+          (snapshot.promptPrimary || snapshot.promptSecondary) &&
           !isInspecting &&
           !snapshot.airlockBusy && (
-            <div
-              className={`fixed left-1/2 -translate-x-1/2 z-20 pointer-events-auto md-panel-in flex flex-wrap items-center justify-center gap-2.5 max-w-[94vw] l1-safe-bottom ${
-                isTouchFirst ? 'bottom-40 sm:bottom-16' : 'bottom-12 sm:bottom-16'
-              }`}
-            >
+            <div className="fixed bottom-12 sm:bottom-16 left-1/2 -translate-x-1/2 z-20 pointer-events-auto md-panel-in flex flex-wrap items-center justify-center gap-2.5 max-w-[94vw] l1-safe-bottom">
               {snapshot.promptPrimary && (
                 <button
                   type="button"
@@ -339,9 +326,7 @@ export const MemoryDeckHUD: React.FC<MemoryDeckHUDProps> = React.memo(
                   <span className="text-xs font-semibold text-[#efe7d8] leading-tight">
                     {snapshot.promptPrimary}
                   </span>
-                  {!isTouchFirst && snapshot.promptKey && (
-                    <span className="md-kbd">{snapshot.promptKey}</span>
-                  )}
+                  {snapshot.promptKey && <span className="md-kbd">{snapshot.promptKey}</span>}
                 </button>
               )}
 
@@ -355,7 +340,7 @@ export const MemoryDeckHUD: React.FC<MemoryDeckHUDProps> = React.memo(
                   <span className="text-xs font-medium text-[#efe7d8]">
                     {snapshot.promptSecondary}
                   </span>
-                  {!isTouchFirst && <span className="md-kbd">F</span>}
+                  <span className="md-kbd">F</span>
                 </button>
               )}
             </div>
@@ -369,7 +354,7 @@ export const MemoryDeckHUD: React.FC<MemoryDeckHUDProps> = React.memo(
             <div className="fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-10 pointer-events-none max-w-[94vw] l1-safe-bottom">
               <div className="md-panel px-4 py-1.5 rounded-lg text-[11px] text-[#e4dccb]/78 text-center truncate">
                 {isTouchFirst
-                  ? 'Pad to walk · Drag to look · Tap any object or Rocky'
+                  ? 'Joystick to walk · Drag to look · Tap any object or Rocky'
                   : snapshot.pointerLocked
                     ? 'Mouse Look · WASD Walk · E Interact · F Wave to Rocky · Esc Cursor'
                     : 'Click / Drag Look · WASD Walk · E Interact · F Wave to Rocky'}

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { AppearanceConfig } from '../types';
 
 export type MemoryHandAction =
   | 'idle'
@@ -29,10 +30,10 @@ function createEvaFabricTexture(): THREE.CanvasTexture {
   canvas.width = 256;
   canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#e8ebf0';
+  ctx.fillStyle = '#f2f3f6';
   ctx.fillRect(0, 0, 256, 256);
 
-  ctx.strokeStyle = 'rgba(130, 142, 160, 0.16)';
+  ctx.strokeStyle = 'rgba(120, 132, 150, 0.16)';
   ctx.lineWidth = 1;
   for (let i = 0; i < 256; i += 8) {
     ctx.beginPath();
@@ -44,7 +45,7 @@ function createEvaFabricTexture(): THREE.CanvasTexture {
     ctx.lineTo(256, i);
     ctx.stroke();
   }
-  ctx.strokeStyle = 'rgba(90, 102, 120, 0.42)';
+  ctx.strokeStyle = 'rgba(90, 102, 120, 0.35)';
   ctx.lineWidth = 2;
   ctx.strokeRect(18, 18, 220, 220);
 
@@ -55,11 +56,14 @@ function createEvaFabricTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+const _tmpColor = new THREE.Color();
+const _darkColor = new THREE.Color(0x1b212b);
+
 /**
  * Articulated first-person EVA gloved arms & hands for The Memory Deck.
- * Participates physically in reaching for drawers/switches, holding and turning
- * diary pages, examining & flipping photographs, unfolding letters, opening keepsakes,
- * and waving to Rocky.
+ * Synced live to the player's Level 1 Avatar wardrobe colours & finishes, and
+ * participates physically in holding & turning diary pages, unfolding letters,
+ * examining & flipping photographs, opening the keepsake box, and waving to Rocky.
  */
 export class FirstPersonHandsRig {
   public readonly rootGroup = new THREE.Group();
@@ -67,7 +71,8 @@ export class FirstPersonHandsRig {
   private readonly leftArm: ArmHandRig;
   private readonly rightArm: ArmHandRig;
   private readonly evaTexture: THREE.CanvasTexture;
-  private readonly whiteFabricMat: THREE.MeshStandardMaterial;
+  private readonly sleeveFabricMat: THREE.MeshStandardMaterial;
+  private readonly gloveFabricMat: THREE.MeshStandardMaterial;
   private readonly flexBellowsMat: THREE.MeshStandardMaterial;
   private readonly jointMetalMat: THREE.MeshStandardMaterial;
   private readonly gripPadMat: THREE.MeshStandardMaterial;
@@ -86,16 +91,22 @@ export class FirstPersonHandsRig {
     this.rootGroup.visible = false;
 
     this.evaTexture = createEvaFabricTexture();
-    this.whiteFabricMat = new THREE.MeshStandardMaterial({
-      color: 0xeef0f5,
+    this.sleeveFabricMat = new THREE.MeshStandardMaterial({
+      color: 0xeef0f6,
       map: this.evaTexture,
-      roughness: 0.62,
-      metalness: 0.06,
+      roughness: 0.56,
+      metalness: 0.08,
+    });
+    this.gloveFabricMat = new THREE.MeshStandardMaterial({
+      color: 0xe9edf5,
+      map: this.evaTexture,
+      roughness: 0.54,
+      metalness: 0.08,
     });
     this.flexBellowsMat = new THREE.MeshStandardMaterial({
-      color: 0xbec5d1,
-      roughness: 0.74,
-      metalness: 0.12,
+      color: 0xd7e2ec,
+      roughness: 0.7,
+      metalness: 0.14,
     });
     this.jointMetalMat = new THREE.MeshStandardMaterial({
       color: 0x5c6675,
@@ -108,20 +119,59 @@ export class FirstPersonHandsRig {
       metalness: 0.08,
     });
     this.accentStripeMat = new THREE.MeshStandardMaterial({
-      color: 0xb78f54,
-      roughness: 0.42,
-      metalness: 0.48,
+      color: 0x6cc5ea,
+      roughness: 0.4,
+      metalness: 0.45,
     });
     this.cuffLedMat = new THREE.MeshStandardMaterial({
-      color: 0xf0ad66,
-      emissive: 0xe69848,
-      emissiveIntensity: 0.75,
+      color: 0x9ae4ff,
+      emissive: 0x9ae4ff,
+      emissiveIntensity: 0.85,
       roughness: 0.2,
     });
 
     this.leftArm = this.buildArmHand('left');
     this.rightArm = this.buildArmHand('right');
     this.rootGroup.add(this.leftArm.root, this.rightArm.root);
+  }
+
+  /**
+   * Synchronize first-person suit sleeves, cuffs, bellows, gloves, grip pads,
+   * and wrist core LED directly with the player's customized Level 1 Avatar.
+   */
+  public applyAppearance(cfg: AppearanceConfig): void {
+    const suitTint = cfg.materials?.suit;
+    const gloveTint = cfg.materials?.gloves;
+    const trimTint = cfg.materials?.trim;
+
+    this.sleeveFabricMat.color.set(cfg.suitColor);
+    this.sleeveFabricMat.roughness = THREE.MathUtils.clamp(suitTint?.roughness ?? 0.54, 0.18, 0.92);
+    this.sleeveFabricMat.metalness = THREE.MathUtils.clamp(suitTint?.metalness ?? 0.08, 0.0, 0.68);
+
+    this.flexBellowsMat.color.set(cfg.secondaryColor || cfg.suitColor);
+
+    this.gloveFabricMat.color.set(cfg.gloveColor || cfg.suitColor);
+    this.gloveFabricMat.roughness = THREE.MathUtils.clamp(gloveTint?.roughness ?? 0.52, 0.18, 0.92);
+    this.gloveFabricMat.metalness = THREE.MathUtils.clamp(gloveTint?.metalness ?? 0.08, 0.0, 0.65);
+
+    // Derive tactile dark grip pad harmonized with glove tone
+    _tmpColor.set(cfg.gloveColor || cfg.suitColor).lerp(_darkColor, 0.78);
+    this.gripPadMat.color.copy(_tmpColor);
+
+    // Wrist collar metal blends trim accent with anodized gunmetal
+    _tmpColor.set(cfg.trimAccent || cfg.cuffColor).lerp(_darkColor, 0.58);
+    this.jointMetalMat.color.copy(_tmpColor);
+    this.jointMetalMat.metalness = THREE.MathUtils.clamp(
+      Math.max(0.45, trimTint?.metalness ?? 0.58),
+      0.3,
+      0.88
+    );
+
+    this.accentStripeMat.color.set(cfg.cuffColor || cfg.trimAccent);
+    this.cuffLedMat.color.set(cfg.coreGlow);
+    this.cuffLedMat.emissive.set(cfg.coreGlow);
+    this.cuffLedMat.emissiveIntensity =
+      0.65 * THREE.MathUtils.clamp(cfg.sliders?.coreGlowIntensity ?? 1.0, 0.3, 1.8);
   }
 
   private buildArmHand(side: 'left' | 'right'): ArmHandRig {
@@ -132,13 +182,13 @@ export class FirstPersonHandsRig {
     const forearm = new THREE.Group();
     root.add(forearm);
 
-    const sleeveGeo = new THREE.CylinderGeometry(0.056, 0.072, 0.42, 16);
+    const sleeveGeo = new THREE.CylinderGeometry(0.054, 0.07, 0.42, 16);
     sleeveGeo.rotateX(Math.PI / 2);
-    const sleeveMesh = new THREE.Mesh(sleeveGeo, this.whiteFabricMat);
+    const sleeveMesh = new THREE.Mesh(sleeveGeo, this.sleeveFabricMat);
     sleeveMesh.position.set(0, 0, 0.22);
     forearm.add(sleeveMesh);
 
-    const stripeGeo = new THREE.CylinderGeometry(0.058, 0.06, 0.022, 16);
+    const stripeGeo = new THREE.CylinderGeometry(0.0565, 0.0585, 0.022, 16);
     stripeGeo.rotateX(Math.PI / 2);
     const stripeMesh = new THREE.Mesh(stripeGeo, this.accentStripeMat);
     stripeMesh.position.set(0, 0, 0.095);
@@ -146,15 +196,15 @@ export class FirstPersonHandsRig {
 
     for (let r = 0; r < 4; r++) {
       const rib = new THREE.Mesh(
-        new THREE.TorusGeometry(0.052 + r * 0.0014, 0.007, 8, 16),
+        new THREE.TorusGeometry(0.05 + r * 0.0014, 0.0068, 8, 16),
         this.flexBellowsMat
       );
-      rib.position.set(0, 0, 0.032 + r * 0.018);
+      rib.position.set(0, 0, 0.032 + r * 0.017);
       forearm.add(rib);
     }
 
     const wristRing = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.048, 0.052, 0.028, 16),
+      new THREE.CylinderGeometry(0.047, 0.051, 0.028, 16),
       this.jointMetalMat
     );
     wristRing.rotation.x = Math.PI / 2;
@@ -162,10 +212,10 @@ export class FirstPersonHandsRig {
     forearm.add(wristRing);
 
     const cuffLed = new THREE.Mesh(
-      new THREE.BoxGeometry(0.012, 0.004, 0.01),
+      new THREE.BoxGeometry(0.014, 0.004, 0.012),
       this.cuffLedMat
     );
-    cuffLed.position.set(sign * 0.01, 0.058, 0.058);
+    cuffLed.position.set(sign * 0.01, 0.056, 0.058);
     forearm.add(cuffLed);
 
     const wristJoint = new THREE.Group();
@@ -173,30 +223,38 @@ export class FirstPersonHandsRig {
     forearm.add(wristJoint);
 
     const wristSphere = new THREE.Mesh(
-      new THREE.SphereGeometry(0.041, 12, 10),
+      new THREE.SphereGeometry(0.039, 12, 10),
       this.flexBellowsMat
     );
-    wristSphere.scale.set(1.06, 0.68, 0.9);
+    wristSphere.scale.set(1.06, 0.66, 0.88);
     wristJoint.add(wristSphere);
 
     const palm = new THREE.Group();
-    palm.position.set(0, 0, -0.02);
+    palm.position.set(0, 0, -0.018);
     wristJoint.add(palm);
 
     const palmCore = new THREE.Mesh(
-      new THREE.SphereGeometry(0.048, 14, 10),
-      this.whiteFabricMat
+      new THREE.SphereGeometry(0.046, 14, 10),
+      this.gloveFabricMat
     );
     palmCore.scale.set(0.92, 0.34, 1.02);
-    palmCore.position.set(0, 0, -0.044);
+    palmCore.position.set(0, 0, -0.042);
     palm.add(palmCore);
 
+    // Armored dorsal knuckle plate matching EVA suit glove
+    const dorsalPlate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.068, 0.012, 0.042),
+      this.accentStripeMat
+    );
+    dorsalPlate.position.set(0, 0.013, -0.044);
+    palm.add(dorsalPlate);
+
     const palmPad = new THREE.Mesh(
-      new THREE.SphereGeometry(0.036, 12, 8),
+      new THREE.SphereGeometry(0.035, 12, 8),
       this.gripPadMat
     );
     palmPad.scale.set(0.95, 0.24, 0.96);
-    palmPad.position.set(0, -0.011, -0.048);
+    palmPad.position.set(0, -0.011, -0.046);
     palm.add(palmPad);
 
     const makeFinger = (
@@ -211,10 +269,10 @@ export class FirstPersonHandsRig {
       proximal.rotation.y = splayAngle;
       palm.add(proximal);
 
-      const seg1Len = 0.036 * lengthScale;
+      const seg1Len = 0.034 * lengthScale;
       const seg1 = new THREE.Mesh(
         new THREE.CapsuleGeometry(radius, seg1Len * 0.62, 5, 8),
-        this.whiteFabricMat
+        this.gloveFabricMat
       );
       seg1.rotation.x = Math.PI / 2;
       seg1.position.set(0, 0, -seg1Len * 0.5);
@@ -224,10 +282,10 @@ export class FirstPersonHandsRig {
       middle.position.set(0, 0, -seg1Len);
       proximal.add(middle);
 
-      const seg2Len = 0.026 * lengthScale;
+      const seg2Len = 0.025 * lengthScale;
       const seg2 = new THREE.Mesh(
         new THREE.CapsuleGeometry(radius * 0.9, seg2Len * 0.6, 5, 8),
-        this.whiteFabricMat
+        this.gloveFabricMat
       );
       seg2.rotation.x = Math.PI / 2;
       seg2.position.set(0, 0, -seg2Len * 0.5);
@@ -237,7 +295,7 @@ export class FirstPersonHandsRig {
       distal.position.set(0, 0, -seg2Len);
       middle.add(distal);
 
-      const seg3Len = 0.022 * lengthScale;
+      const seg3Len = 0.021 * lengthScale;
       const tipCap = new THREE.Mesh(
         new THREE.CapsuleGeometry(radius * 0.82, seg3Len * 0.55, 5, 8),
         this.gripPadMat
@@ -250,27 +308,27 @@ export class FirstPersonHandsRig {
     };
 
     const fingers = [
-      { x: -sign * 0.03, len: 0.96, rad: 0.0092, splay: sign * 0.04 },
-      { x: -sign * 0.01, len: 1.06, rad: 0.0095, splay: 0 },
-      { x: sign * 0.011, len: 0.98, rad: 0.009, splay: -sign * 0.03 },
-      { x: sign * 0.031, len: 0.78, rad: 0.008, splay: -sign * 0.07 },
-    ].map((f) => makeFinger(f.x, -0.088, f.len, f.rad, f.splay));
+      { x: -sign * 0.029, len: 0.96, rad: 0.0088, splay: sign * 0.04 },
+      { x: -sign * 0.009, len: 1.06, rad: 0.0092, splay: 0 },
+      { x: sign * 0.011, len: 0.98, rad: 0.0088, splay: -sign * 0.03 },
+      { x: sign * 0.03, len: 0.78, rad: 0.0078, splay: -sign * 0.07 },
+    ].map((f) => makeFinger(f.x, -0.086, f.len, f.rad, f.splay));
 
     const thumbProx = new THREE.Group();
-    thumbProx.position.set(-sign * 0.043, -0.006, -0.036);
+    thumbProx.position.set(-sign * 0.042, -0.004, -0.034);
     thumbProx.rotation.set(0.25, sign * 0.62, -sign * 0.48);
     palm.add(thumbProx);
 
     const thumbSeg1 = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.0105, 0.024, 5, 8),
-      this.whiteFabricMat
+      new THREE.CapsuleGeometry(0.01, 0.023, 5, 8),
+      this.gloveFabricMat
     );
     thumbSeg1.rotation.x = Math.PI / 2;
-    thumbSeg1.position.set(0, 0, -0.018);
+    thumbSeg1.position.set(0, 0, -0.017);
     thumbProx.add(thumbSeg1);
 
     const thumbMid = new THREE.Group();
-    thumbMid.position.set(0, 0, -0.034);
+    thumbMid.position.set(0, 0, -0.032);
     thumbProx.add(thumbMid);
 
     const thumbDist = new THREE.Group();
@@ -278,7 +336,7 @@ export class FirstPersonHandsRig {
     thumbMid.add(thumbDist);
 
     const thumbTip = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.0095, 0.016, 5, 8),
+      new THREE.CapsuleGeometry(0.009, 0.015, 5, 8),
       this.gripPadMat
     );
     thumbTip.rotation.x = Math.PI / 2;
@@ -340,26 +398,34 @@ export class FirstPersonHandsRig {
         rCurl = 0.22;
         break;
       }
-      case 'hold_diary':
+      case 'hold_diary': {
+        // Two-handed cradle gripping left and right outer spine/covers while page stays completely visible
+        lPosX = -0.19; lPosY = -0.21; lPosZ = -0.36;
+        lRotX = -0.18; lRotY = 0.3; lRotZ = -0.34; lCurl = 0.45;
+        rPosX = 0.19 - flipSwing * 0.075; rPosY = -0.21 + flipSwing * 0.045; rPosZ = -0.36;
+        rRotX = -0.18 - flipSwing * 0.22; rRotY = -0.3; rRotZ = 0.34; rCurl = 0.45;
+        break;
+      }
       case 'hold_letter': {
-        lPosX = -0.16; lPosY = -0.21; lPosZ = -0.43;
-        lRotX = -0.12; lRotY = 0.26; lRotZ = -0.24; lCurl = 0.48;
-        rPosX = 0.16 - flipSwing * 0.06; rPosY = -0.21 + flipSwing * 0.04; rPosZ = -0.43;
-        rRotX = -0.12 - flipSwing * 0.18; rRotY = -0.26; rRotZ = 0.24; rCurl = 0.48;
+        // Thumbs gently pinch lower-left and lower-right corners of unfolded sheet
+        lPosX = -0.175; lPosY = -0.21; lPosZ = -0.37;
+        lRotX = -0.16; lRotY = 0.28; lRotZ = -0.32; lCurl = 0.46;
+        rPosX = 0.175 - flipSwing * 0.06; rPosY = -0.21 + flipSwing * 0.04; rPosZ = -0.37;
+        rRotX = -0.16 - flipSwing * 0.2; rRotY = -0.28; rRotZ = 0.32; rCurl = 0.46;
         break;
       }
       case 'hold_photo': {
-        lPosX = -0.13; lPosY = -0.19; lPosZ = -0.42;
-        lRotX = -0.14; lRotY = 0.22; lRotZ = -0.22; lCurl = 0.56;
-        rPosX = 0.13; rPosY = -0.19 + flipSwing * 0.05; rPosZ = -0.42;
-        rRotX = -0.14 - flipSwing * 0.4; rRotY = -0.22; rRotZ = 0.22 + flipSwing * 0.3; rCurl = 0.56;
+        lPosX = -0.14; lPosY = -0.19; lPosZ = -0.35;
+        lRotX = -0.14; lRotY = 0.24; lRotZ = -0.26; lCurl = 0.56;
+        rPosX = 0.14; rPosY = -0.19 + flipSwing * 0.05; rPosZ = -0.35;
+        rRotX = -0.14 - flipSwing * 0.42; rRotY = -0.24; rRotZ = 0.26 + flipSwing * 0.32; rCurl = 0.56;
         break;
       }
       case 'hold_keepsake': {
-        lPosX = -0.15; lPosY = -0.22; lPosZ = -0.42;
-        lRotX = -0.1; lRotY = 0.22; lRotZ = -0.2; lCurl = 0.5;
-        rPosX = 0.14; rPosY = -0.16; rPosZ = -0.44;
-        rRotX = -0.24; rRotY = -0.18; rRotZ = 0.18; rCurl = 0.35;
+        lPosX = -0.15; lPosY = -0.22; lPosZ = -0.37;
+        lRotX = -0.12; lRotY = 0.24; lRotZ = -0.24; lCurl = 0.5;
+        rPosX = 0.16; rPosY = -0.15; rPosZ = -0.39;
+        rRotX = -0.26; rRotY = -0.22; rRotZ = 0.22; rCurl = 0.36;
         break;
       }
       case 'wave_rocky': {
@@ -411,7 +477,8 @@ export class FirstPersonHandsRig {
 
   public dispose() {
     this.evaTexture.dispose();
-    this.whiteFabricMat.dispose();
+    this.sleeveFabricMat.dispose();
+    this.gloveFabricMat.dispose();
     this.flexBellowsMat.dispose();
     this.jointMetalMat.dispose();
     this.gripPadMat.dispose();

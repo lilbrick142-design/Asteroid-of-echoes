@@ -1,0 +1,1791 @@
+# MASTER DEVELOPMENT PROMPT — THE MEMORY DECK: COMPLETE LEVEL 2 QUALITY OVERHAUL
+
+## ASTEROID OF ECHOES
+### Repository: `lilbrick142-design/Asteroid-of-echoes`
+### Target branch: `main`
+### Scope: Level 2 — The Memory Deck, plus strictly necessary shared-control and settings integration.
+
+---
+
+# 1. YOUR ROLE
+
+Act as a senior technical director, Three.js engineer, React/TypeScript developer, 3D environment artist, character animator, gameplay engineer, lighting artist, UI/UX designer, sound designer, and narrative experience designer.
+
+Your task is to take the existing Level 2 implementation, **The Memory Deck**, and transform it into a polished, detailed, believable, immersive, cinematic experience.
+
+This is not a request to rename the level, make minor visual adjustments, or simply add more decorative objects.
+
+The current implementation is a foundation. It is not yet at the quality level I want.
+
+The current experience has several visible shortcomings:
+
+- The dome and its airlock do not feel like a completely enclosed, properly engineered architectural structure.
+- The interior geometry and mesh creation look too basic.
+- Tables, chairs, desks, and furniture lack detail, complexity, and realistic construction.
+- The control room looks like an ordinary room with a few science-fiction decorations.
+- Rocky's behaviour is extremely limited and mostly amounts to waving at the player.
+- Rocky's current appearance is brown, which is not the intended character appearance.
+- Reading a letter does not provide the intended physical reading experience on the actual paper. It instead presents information through a panel/message.
+- The outside galaxy does not match the celestial environment established in Level 1.
+- Level 2 has a different movement and control experience from Level 1.
+- The Level 2 mobile controls do not provide the same joystick experience as Level 1.
+- The first-person hands and player presentation do not feel consistent with the established Level 1 player model and visual identity.
+- The Settings menu needs a reliable way to skip directly to Level 2 for testing.
+
+I want you to improve these areas and identify additional weaknesses by examining the actual implementation.
+
+**Do not limit your work to the issues explicitly listed here. Inspect the code, identify what is unfinished or visually weak, and improve the complete experience.**
+
+The final result must feel like a premium, carefully designed 3D narrative environment, not a collection of primitive procedural shapes.
+
+---
+
+# 2. FIRST: INSPECT THE LATEST REPOSITORY
+
+Before editing anything, inspect the latest state of the repository on `main`.
+
+Do not rely on an old local snapshot, an earlier commit, an earlier conversation, or an outdated understanding of the code.
+
+The latest known commit when this prompt was prepared is:
+
+`b4c84d0160583b98d925b9b6ce6c5cbdc7743f26`
+
+Verify that `main` has not moved forward before beginning.
+
+The latest commit includes the transition from Verdant Haven to The Memory Deck. Read the actual implementation, not just the commit message.
+
+### Files and systems that must be examined
+
+At minimum, inspect:
+
+**Core integration**
+- `src/App.tsx`
+- `src/components/GameCanvas.tsx`
+- `src/components/HUD.tsx`
+- `src/components/SettingsPanel.tsx`
+- `src/components/ExperienceHUD.tsx`
+- `src/services/inputController.ts`
+- `src/services/settingsStore.ts`
+- `src/types.ts`
+
+**Level 1 player, world and controls**
+- `src/level1/PlayerAvatar.ts`
+- `src/level1/CameraRig.ts`
+- `src/level1/PlanetShaders.ts`
+- `src/level1/IslandTerrain.ts`
+- `src/level1/RockField.ts`
+- `src/level1/LightingArc.ts`
+- `src/level1/AlbumPresentation.ts`
+- Relevant Level 1 joystick, touch-input, camera and avatar components.
+
+**Level 2**
+- `src/level2/MemoryDeckManager.ts`
+- `src/level2/AsteroidDomeExterior.ts`
+- `src/level2/MemoryDeckInterior.ts`
+- `src/level2/GalaxyWindowView.ts`
+- `src/level2/InteractiveDeskProps.ts`
+- `src/level2/FirstPersonHandsRig.ts`
+- `src/level2/RockyCharacter.ts`
+- `src/level2/RockyBehaviourController.ts`
+- `src/level2/MemorySequenceManager.ts`
+- `src/level2/Level2AudioManager.ts`
+- `src/level2/InteriorWalkArea.ts`
+- `src/level2/layout.ts`
+- `src/level2/level2Content.ts`
+- `src/level2/types.ts`
+- `src/level2/CelestialPathway.ts`
+
+Also inspect every additional file, asset, material, model, texture, shader, helper, and manager referenced by these systems.
+
+Search for:
+- Duplicate implementations.
+- Placeholder geometry.
+- Hardcoded materials.
+- Inconsistent scales.
+- Unused assets.
+- Incomplete animations.
+- Missing object disposal.
+- Incorrect collision boundaries.
+- Unused or disconnected interaction code.
+- UI elements that substitute for physical interactions.
+- Separate input systems that cause Level 1 and Level 2 to behave differently.
+
+### Required audit output before implementation
+
+Create a concise technical audit containing:
+
+1. Current implementation and working features.
+2. Current visual shortcomings.
+3. Current interaction shortcomings.
+4. Current Rocky model and animation status.
+5. Current Level 1 and Level 2 control differences.
+6. Current dome and airlock geometry problems.
+7. Current relationship between Level 1's celestial environment and Level 2's window.
+8. Files that should be reused.
+9. Files that need substantial modification.
+10. Files or systems that are obsolete.
+11. Additional improvements you recommend.
+
+Do not stop after producing the audit. Proceed with implementation.
+
+Do not replace working systems merely because a new implementation would be easier to write.
+
+---
+
+# 3. DESIGN REFERENCES — USE THE GOOGLE DRIVE MATERIALS
+
+I am providing a Google Drive folder containing numerous visual references and Rocky's model.
+
+**Reference folder:**
+
+https://drive.google.com/drive/folders/1QS0kiwODjFUuO0FBh3OPG7p9feWmtPPa?usp=sharing
+
+I am also attaching initial reference images.
+
+You must inspect the available materials before finalising the visual design.
+
+The folder contains more than one image. Do not inspect only the first image and ignore the rest.
+
+If access to the folder is restricted, explain that clearly and ask me to provide the files directly. Do not pretend to have inspected files you could not access.
+
+### How to study the references
+
+For every image:
+
+1. Identify what it depicts.
+2. Examine its architecture and proportions.
+3. Study its furniture, tables, chairs, wall construction and ceiling.
+4. Examine its materials and surface details.
+5. Study its lighting and colour palette.
+6. Identify the features that would work in The Memory Deck.
+7. Determine which area of the dome could use that inspiration.
+
+The references should influence the final design, not simply be acknowledged in a comment.
+
+### Reference direction A — Dark spacecraft-inspired habitat
+
+Take inspiration from:
+
+- Dark metallic wall panels.
+- Strong structural framing.
+- Layered ceiling construction.
+- Integrated wall storage and lockers.
+- Large panoramic observation windows.
+- Thick reinforced window framing.
+- Built-in resting or sleeping alcoves.
+- Compact furniture integrated into the architecture.
+- Geometric flooring.
+- Restrained blue lighting.
+- Warm task lighting.
+- The contrast between an enclosed dark interior and the bright galaxy outside.
+
+### Reference direction B — Central command room
+
+Take inspiration from:
+
+- Large oval or softly curved central table.
+- Multiple swivel-style chairs.
+- A defined central floor platform.
+- Recessed wall consoles.
+- Practical storage compartments.
+- Warm amber architectural lighting.
+- Cream, ivory and muted neutral surfaces.
+- Dark flooring.
+- Furniture that feels integrated into the room.
+- A central gathering space that feels inhabited.
+
+### Combine the references
+
+Do not reproduce either image literally.
+
+Combine the strongest characteristics into one coherent design:
+
+- Dark structural spacecraft architecture.
+- A large reinforced observation window.
+- Integrated seating and resting areas.
+- A substantial oval central command table.
+- Well-designed surrounding chairs.
+- Recessed wall consoles.
+- Warm amber architectural lighting.
+- A combination of dark industrial surfaces and warmer residential materials.
+
+The final result should look like an original, permanent asteroid habitat that has been designed, modified and inhabited over a long period.
+
+If additional images show other useful furniture, equipment, ceiling structures, lighting or materials, incorporate those ideas where they fit.
+
+Do not force every reference into the environment. Use design judgement.
+
+---
+
+# 4. WORLD DESIGN — PRESERVE THE SAME ASTEROID
+
+This requirement is non-negotiable.
+
+The entire Memory Deck is built on the **same Level 2 asteroid that previously contained Heaven's Garden**.
+
+Do not create a new asteroid.
+
+Do not move the base to a different location.
+
+Do not turn the base into a spaceship.
+
+The asteroid is the permanent physical home of this environment.
+
+The celestial pathway from Level 1 remains the connection to the existing asteroid.
+
+The architectural dome is built into the asteroid's surface and contains the Memory Deck.
+
+Preserve the established exterior geography, pathway connection, and progression system unless a specific defect requires a carefully controlled correction.
+
+The exterior should clearly communicate that the dome is a permanent inhabited structure integrated into the rock.
+
+---
+
+# 5. COMPLETE DOME AND AIRLOCK RECONSTRUCTION
+
+**This is one of the highest-priority improvements.**
+
+The current dome and airlock do not look sufficiently enclosed or architecturally complete.
+
+The airlock appears open or improperly sealed, and the dome does not convincingly read as a complete enclosed structure.
+
+Fix the actual geometry, not just the appearance from the player's starting camera angle.
+
+## 5.1 Build a genuinely enclosed dome
+
+Rework the dome as a continuous architectural system.
+
+It should have:
+
+- A complete exterior shell.
+- A complete interior ceiling and wall structure.
+- Properly joined structural sections.
+- Reinforced ribs.
+- Exterior support rings.
+- Mechanical seams.
+- Layered wall construction.
+- Structural foundations connected to the asteroid.
+- Sealed transitions around windows and doors.
+- Interior-facing architectural details.
+- Exterior-facing architectural details.
+
+The dome should not look like an open canopy or a few disconnected curved wall segments.
+
+Do not leave invisible openings in the shell.
+
+Do not leave the player able to see outside through gaps that should be sealed.
+
+Inspect the structure from every direction, including above, below, behind and from inside.
+
+### Geometry quality
+
+Use properly constructed meshes and consistent geometry.
+
+Where curved geometry is needed, use suitable segmented or parametric geometry with sufficient resolution.
+
+Ensure:
+- Correct normals.
+- No accidental inverted surfaces.
+- No visible gaps between adjoining sections.
+- No z-fighting.
+- No intersecting structural parts.
+- No paper-thin walls.
+- No floating architectural elements.
+- No visibly unfinished geometry.
+
+Use intentional panel segmentation rather than arbitrary primitive objects.
+
+## 5.2 Redesign the airlock
+
+The airlock should look like a real sealed entrance.
+
+Create:
+
+- A substantial outer door frame.
+- Thick mechanical door panels.
+- A clear closed-door state.
+- Proper door tracks or hinges.
+- Mechanical locking details.
+- Reinforced frame geometry.
+- Seals around the perimeter.
+- Interior and exterior door surfaces.
+- Small status indicators.
+- Appropriate lighting.
+- A believable transition between the exterior and interior.
+
+When closed, the door must visibly seal the opening.
+
+When opened, the door must move through a convincing mechanical animation.
+
+The animation should not reveal an unfinished or empty hole behind the door.
+
+If an airlock vestibule is used, it must have a coherent interior and exterior door arrangement.
+
+The door must not clip through the frame or disappear into the wall.
+
+### Airlock behaviour
+
+- The entrance should open when the player reaches it.
+- The door should close or transition appropriately after entry.
+- The player must not be able to walk through the closed door.
+- The opening and closing animation must be smooth.
+- The player must not become trapped during transitions.
+- Resetting or restarting Level 2 must restore a valid door state.
+- The exterior and interior must not display contradictory door states.
+
+## 5.3 Dome and airlock collision
+
+Visual geometry and collision geometry must agree.
+
+Test:
+- Walking into the closed door.
+- Walking through the open door.
+- Standing at the threshold.
+- Entering from the exterior.
+- Exiting from the interior.
+- Walking beside the dome.
+- Approaching every wall.
+- Looking through every window.
+- Moving around the observation bay.
+
+No invisible openings, collision gaps or unexpected teleportation.
+
+---
+
+# 6. MAJOR ENVIRONMENT MESH AND MODEL QUALITY OVERHAUL
+
+The current room looks too simple.
+
+The tables, furniture and surrounding architecture need a major upgrade.
+
+Do not build the environment out of obvious default boxes, cylinders and flat planes and consider it finished.
+
+Procedural modelling is acceptable, but the result must look deliberately designed.
+
+Use detailed custom geometry, layered meshes, bevels, surface variation, realistic materials and well-constructed assets.
+
+## 6.1 Central oval command table
+
+The central command table should be a significant centrepiece.
+
+It should be inspired by the central table in the reference images.
+
+Create:
+
+- A large oval or softly curved tabletop.
+- A carefully modelled edge profile.
+- A layered supporting base.
+- Recessed sections.
+- Metal trim.
+- Subtle control modules.
+- Small inset displays.
+- Physical switches or control elements as decorative details.
+- Carefully placed equipment.
+- Realistic surface wear.
+- Appropriate reflections and roughness.
+- A detailed underside.
+- Properly constructed support legs or pedestal.
+
+The table should look heavy, stable and expensive to manufacture.
+
+It should not look like a simple rectangular box with a flat top.
+
+## 6.2 Chairs
+
+Create multiple carefully designed swivel-style chairs around the command table.
+
+Each chair should have:
+
+- A realistic seat shape.
+- Back support.
+- Armrests.
+- A structural base.
+- A swivel mechanism.
+- Metal supports.
+- Upholstery.
+- Material variation.
+- Subtle wear.
+- Appropriate scale.
+
+The chairs must look like functional furniture rather than primitive placeholders.
+
+Position them naturally around the table.
+
+## 6.3 Study desk
+
+The study desk must feel handcrafted and personal.
+
+Improve its geometry and materials substantially.
+
+Include:
+
+- Detailed walnut tabletop.
+- Rounded or bevelled edges.
+- Layered construction.
+- Drawers with visible handles.
+- Metal corner fittings.
+- Support structure.
+- Realistic wood grain.
+- Small scratches and wear.
+- Carefully designed legs or pedestal.
+- A believable desk lamp.
+- Properly placed objects.
+
+The desk must feel like a place someone has used for years.
+
+## 6.4 Additional furniture
+
+Improve all furniture, not only the main table.
+
+This includes:
+
+- Archive shelving.
+- Storage cabinets.
+- Lockers.
+- Resting bench.
+- Cushioned seating.
+- Side tables.
+- Engineering workbench.
+- Wall-mounted storage.
+- Integrated cupboards.
+- Small shelves.
+- Personal display areas.
+
+Every piece should have deliberate proportions and construction.
+
+## 6.5 Architectural details
+
+Add detail to the room itself:
+
+- Structural ceiling ribs.
+- Layered ceiling panels.
+- Recessed lighting.
+- Mechanical support beams.
+- Ventilation sections.
+- Wall-mounted storage.
+- Cable channels.
+- Maintenance panels.
+- Reinforced corners.
+- Metal brackets.
+- Panel seams.
+- Bolts and rivets.
+- Access hatches.
+- Floor transitions.
+- Integrated wall consoles.
+- Carefully designed trim.
+
+Use these details to create visual complexity without making the room cluttered.
+
+## 6.6 Material quality
+
+Create a convincing hierarchy of materials:
+
+- Brushed metal.
+- Painted steel.
+- Dark composite panels.
+- Warm walnut.
+- Reinforced glass.
+- Worn plastic.
+- Fabric.
+- Upholstery.
+- Leather-like materials.
+- Rubber seals.
+- Paper.
+- Brass.
+- Ceramic.
+- Rubberised grip surfaces.
+
+Do not use one generic metallic material across the entire room.
+
+Use roughness, metalness, colour variation and normal detail appropriately.
+
+---
+
+# 7. MAKE THE CONTROL ROOM FEEL LIKE A REAL PLACE
+
+The current environment resembles an ordinary room with some futuristic decorations.
+
+This must change.
+
+The player should immediately understand that they have entered a sophisticated spacecraft-inspired control and living environment built into an asteroid.
+
+The environment should have a distinctive silhouette and strong architectural identity.
+
+### Central control area
+
+Create a carefully designed spatial composition:
+
+- Central oval command table.
+- Swivel chairs.
+- Curved consoles.
+- Recessed equipment panels.
+- Wall-integrated displays.
+- Storage compartments.
+- Overhead structural framing.
+- Layered ceiling.
+- Carefully positioned lighting.
+- Visible but organised cables and mechanical elements.
+
+### Wall design
+
+Do not leave walls as large, flat, empty surfaces.
+
+Use layered wall construction with:
+- Structural beams.
+- Recessed panels.
+- Storage.
+- Equipment bays.
+- Small displays.
+- Maintenance hatches.
+- Labels.
+- Physical switches.
+- Integrated shelves.
+- Carefully placed lights.
+
+### Ceiling design
+
+The ceiling needs to be treated as an important architectural surface.
+
+Add:
+- Structural ribs.
+- Layered panel sections.
+- Recessed light fixtures.
+- Ventilation.
+- Cable channels.
+- Mechanical housings.
+- Central architectural elements.
+
+The ceiling should not be a simple curved surface with nothing on it.
+
+### Floor design
+
+Create a more sophisticated floor system:
+
+- Large structural plates.
+- Geometric panel arrangements.
+- Metal seams.
+- Subtle wear.
+- Different surface materials in different zones.
+- Recessed strips.
+- Proper transitions between floor areas.
+
+Avoid excessive glowing lines.
+
+### Lived-in details
+
+Add carefully placed personal details:
+- Chairs not perfectly aligned.
+- A small object left on the command table.
+- A notebook.
+- A cup.
+- A folded blanket.
+- Labels.
+- Small decorations.
+- A few objects showing repeated use.
+
+The result should feel inhabited rather than freshly generated.
+
+---
+
+# 8. PANORAMIC WINDOW — USE THE SAME CELESTIAL WORLD AS LEVEL 1
+
+**This is another critical correction.**
+
+The current `GalaxyWindowView.ts` creates its own galaxy backdrop, nebula, stars, planets and meteors.
+
+The resulting view does not match the actual celestial environment established in Level 1.
+
+I do not want Level 2 to look as though it is observing a completely different universe.
+
+The player should recognise the same Earth, asteroids, planets, stars and surrounding celestial world that they experienced in Level 1.
+
+## 8.1 Reuse the established Level 1 celestial environment
+
+Inspect:
+- `src/level1/PlanetShaders.ts`
+- `src/level1/RockField.ts`
+- `src/level1/IslandTerrain.ts`
+- The Level 1 scene construction.
+- The placement and scale of planets.
+- The starfield.
+- The asteroid environment.
+- The lighting and celestial background.
+- Any shared sky, nebula or environment systems.
+
+Determine how the Level 1 world is constructed and how its celestial objects are positioned.
+
+Use the same underlying celestial world and visual identity for the Level 2 observation window.
+
+Do not create unrelated substitute planets.
+
+Do not invent a second Earth.
+
+Do not use a generic space texture as a replacement for the existing world.
+
+## 8.2 Consistent spatial relationship
+
+The view from the observation window should make geographical and visual sense.
+
+The player should be looking out from the Level 2 asteroid into the same universe.
+
+Reuse the existing world objects or shared environment systems wherever practical.
+
+If the Level 1 environment is built around a camera-relative or dynamically positioned system, adapt that system carefully for the observation window.
+
+Do not simply copy a screenshot or flatten the Level 1 world into a static image.
+
+The window should preserve the depth and scale of the existing world.
+
+## 8.3 Window presentation
+
+The panoramic window should have:
+
+- Thick reinforced framing.
+- Multiple structural layers.
+- Realistic glass.
+- Subtle reflections.
+- Mechanical locking details.
+- Properly integrated supports.
+- A clear view of the exterior.
+- No visual gaps around the frame.
+
+The view should include recognisable celestial landmarks from Level 1.
+
+Use subtle parallax and restrained motion where appropriate.
+
+The outside environment should remain visually consistent with the actual game world.
+
+## 8.4 Lighting
+
+Use the same celestial environment to influence the interior lighting.
+
+The window should create cool light across the room.
+
+Combine:
+- Blue and violet ambient light.
+- Occasional pink or golden reflections.
+- Warm amber desk lighting.
+- Restrained architectural lighting.
+
+Avoid excessive bloom and saturated neon.
+
+---
+
+# 9. ROCKY — COMPLETE CHARACTER AND BEHAVIOUR OVERHAUL
+
+Rocky is one of the most important parts of this experience.
+
+He should feel like a living resident of the base, not a character that exists only to greet the player.
+
+The current behaviour is far too limited.
+
+At present, Rocky's visible behaviour is dominated by waving back at the player. This is not enough.
+
+I want a substantial character and animation overhaul.
+
+## 9.1 Model and colour correction
+
+Inspect the actual Rocky asset in:
+
+- `public/models/rocky.glb`
+- The source model and original files in the provided Google Drive folder.
+- `src/level2/RockyCharacter.ts`
+
+The current character appears brown.
+
+Correct the model's appearance to match the supplied reference material.
+
+Do not simply apply an arbitrary flat colour to the entire model.
+
+Inspect the model's material assignments, mesh structure, textures, vertex colours and material overrides.
+
+Preserve the distinctive appearance of the supplied model.
+
+Use the reference images and supplied model as the visual authority.
+
+Do not replace Rocky with a generic robot or an unrelated creature.
+
+If the existing GLB is a converted version of the supplied STL, verify that the intended model is being loaded and that no incorrect material override is causing the brown appearance.
+
+## 9.2 Expand the animation library
+
+Create a significantly richer animation library.
+
+At minimum, include:
+
+**Idle**
+- Natural resting posture.
+- Subtle body movement.
+- Breathing or body motion where appropriate.
+- Small limb adjustments.
+- Looking around.
+- Head or body tilts.
+- Natural pauses.
+
+**Movement**
+- Walking in different directions.
+- Turning.
+- Starting and stopping.
+- Small corrective steps.
+- Approaching the player.
+- Moving away.
+- Walking around furniture.
+- Returning to a resting position.
+
+**Curiosity**
+- Inspecting an object.
+- Looking at a photograph.
+- Examining the desk.
+- Looking towards the window.
+- Watching the player.
+- Tilting his body.
+- Reacting to a sound.
+
+**Social behaviour**
+- Greeting the player.
+- Approaching the player.
+- Pausing beside the player.
+- Briefly following the player.
+- Settling near the player.
+- Reacting to the player returning.
+- Showing gentle playful behaviour.
+
+**Resting**
+- Settling beside the window.
+- Resting near the desk.
+- Sitting or adopting an appropriate resting pose.
+- Quietly observing the surroundings.
+
+**Emotional reactions**
+- Becoming still during important memories.
+- Turning towards the player during a meaningful moment.
+- Approaching when the player reads an emotional diary entry.
+- Remaining beside the player for a short period.
+
+Do not rely on one waving animation to represent all interactions.
+
+## 9.3 Autonomous behaviour
+
+Expand `RockyBehaviourController.ts`.
+
+The current waypoint system should become a richer autonomous behaviour system.
+
+Rocky should:
+- Have preferred locations.
+- Have varied resting durations.
+- Wander independently.
+- Occasionally inspect objects.
+- Move between different zones.
+- Approach the window.
+- Visit the desk.
+- Explore the archive.
+- Inspect the control room.
+- Approach the player naturally.
+- Follow briefly when appropriate.
+- Return to favourite locations.
+- React to environmental events.
+- Respond to selected narrative moments.
+
+He should not repeat the same predictable sequence continuously.
+
+Use a lightweight state machine or behaviour system with appropriate transitions.
+
+Avoid sudden teleportation.
+
+Avoid robotic turns.
+
+Avoid walking through furniture.
+
+Avoid getting trapped in navigation loops.
+
+## 9.4 Contextual behaviour
+
+Rocky's behaviour should respond to what the player is doing.
+
+Examples:
+
+- If the player is reading the diary, Rocky may quietly approach.
+- If the player is looking out of the window, Rocky may settle nearby.
+- If the player enters the archive, Rocky may inspect the shelves.
+- If the player returns after exploring, Rocky may approach.
+- During a significant memory sequence, Rocky may become still and look towards the player.
+- If the player remains idle, Rocky should continue his own activities.
+
+These behaviours should be subtle and not intrusive.
+
+## 9.5 Navigation and collision
+
+Ensure Rocky can navigate the entire interior.
+
+Improve:
+- Path selection.
+- Obstacle avoidance.
+- Turning radius.
+- Collision handling.
+- Waypoint selection.
+- Recovery from blocked paths.
+- Player avoidance.
+- Furniture clearance.
+
+Rocky should never become trapped behind the central table, desk, archive or resting furniture.
+
+He must not obstruct the player's movement.
+
+## 9.6 Rocky audio
+
+Give him a richer sound identity.
+
+Use subtle:
+- Movement sounds.
+- Footstep or contact sounds.
+- Vocalisations or characteristic chimes.
+- Curiosity reactions.
+- Resting sounds.
+- Greeting sounds.
+
+Avoid repetitive sound loops.
+
+Do not make him speak constantly or become a tutorial guide.
+
+---
+
+# 10. FIRST-PERSON PLAYER MODEL AND HANDS — MATCH LEVEL 1
+
+The first-person player presentation currently feels disconnected from Level 1.
+
+I want the same player identity and consistent visual design throughout the game.
+
+Inspect the Level 1 player model and avatar systems, especially:
+
+- `src/level1/PlayerAvatar.ts`
+- `src/level1/CameraRig.ts`
+- Existing avatar materials.
+- Existing wardrobe and accessories.
+- Existing animation conventions.
+- `src/level2/FirstPersonHandsRig.ts`
+
+## 10.1 Shared player identity
+
+The player should feel like the same character in both levels.
+
+Do not create a completely different-looking character for Level 2.
+
+Use the same established suit design, colour palette, glove design, material identity and relevant accessories.
+
+Adapt the model for first-person presentation.
+
+Where possible, reuse shared avatar assets, materials and configuration rather than creating a disconnected second character.
+
+## 10.2 First-person hands
+
+Improve the existing hands rig.
+
+The current first-person hands should be visually consistent with the Level 1 player model.
+
+Improve:
+- Glove shape.
+- Fabric details.
+- Material quality.
+- Wrist cuffs.
+- Suit connections.
+- Seams.
+- Stitching.
+- Small mechanical details.
+- Surface roughness.
+- Proportions.
+- Animation transitions.
+
+The hands must look like part of the same player character.
+
+Do not leave the player with generic white hands that look unrelated to the established avatar.
+
+## 10.3 Physical interaction animations
+
+Create appropriate hand animations for:
+- Reaching.
+- Picking up objects.
+- Holding a photograph.
+- Turning a photograph over.
+- Holding a letter.
+- Unfolding a letter.
+- Holding the diary.
+- Turning diary pages.
+- Opening drawers.
+- Handling small keepsakes.
+- Putting objects down.
+
+Use both hands when the action requires it.
+
+The hands must not float independently of the object.
+
+Ensure the object and hand positions remain aligned.
+
+Avoid clipping through the camera or the object being inspected.
+
+## 10.4 Camera consistency
+
+Keep the Level 2 first-person perspective.
+
+However, the camera response should feel like the same game as Level 1.
+
+Use the same established sensitivity settings and appropriate camera conventions.
+
+Avoid abrupt camera movement, excessive head bobbing, or inconsistent rotation speeds.
+
+---
+
+# 11. CONTROLS — LEVEL 1 AND LEVEL 2 MUST BE CONSISTENT
+
+**Do not make the player learn a new control scheme when entering Level 2.**
+
+The controls should remain consistent throughout Asteroid of Echoes.
+
+At present, Level 2 has a different control implementation from Level 1, including an inadequate mobile movement interface.
+
+Correct this.
+
+## 11.1 Reuse the Level 1 input system
+
+Inspect:
+- `src/services/inputController.ts`
+- Level 1 movement handling.
+- Level 1 joystick implementation.
+- Touch camera-look implementation.
+- Keyboard input.
+- Mouse look.
+- Sensitivity settings.
+- Left-handed settings.
+- Pause and modal input handling.
+
+Use the same underlying input architecture for both levels.
+
+Do not maintain two competing movement-control systems.
+
+The Level 2 manager should consume the same player input state as Level 1.
+
+Adapt the input to the first-person camera without changing the user's control scheme.
+
+## 11.2 Mobile joystick
+
+Level 2 currently lacks the same proper joystick experience as Level 1.
+
+Implement the **same joystick used in Level 1**.
+
+Do not create a new arrow-button layout.
+
+The player should have:
+- The same floating movement joystick.
+- The same joystick appearance.
+- The same joystick behaviour.
+- The same positioning.
+- The same responsiveness.
+- The same size settings.
+- The same opacity settings.
+- The same left-handed layout option.
+
+The joystick must work naturally in Level 2.
+
+It should control first-person movement while preserving the existing touch-look system.
+
+## 11.3 Desktop controls
+
+Preserve consistent desktop controls.
+
+Use the same established:
+- WASD movement.
+- Mouse look.
+- Interaction key conventions.
+- Sensitivity settings.
+- Pause behaviour.
+- Pointer-lock handling.
+
+Level 2 should not introduce unexpected movement keys or a different camera sensitivity.
+
+## 11.4 Control-state handling
+
+Ensure:
+- Joystick input stops when a modal opens.
+- Movement stops during physical object inspection when appropriate.
+- Movement stops during memory sequences when appropriate.
+- Camera look does not interfere with diary page navigation.
+- Closing an inspection restores normal controls.
+- Exiting Level 2 restores the correct Level 1 input state.
+- Pointer lock is released correctly.
+- Touch controls remain usable in landscape mode.
+
+Test desktop and mobile separately.
+
+---
+
+# 12. LETTER AND DIARY — PHYSICAL READING EXPERIENCE
+
+This is a major interaction issue.
+
+At present, attempting to open the letter does not provide the intended experience. The player receives information through a panel/message instead of being able to read the letter naturally on the physical paper.
+
+**Fix the actual interaction and presentation architecture.**
+
+The letter must be readable on the physical object.
+
+## 12.1 Physical letter
+
+The letter must be a real 3D object in the environment.
+
+It should have:
+- Visible thickness.
+- Realistic paper geometry.
+- A folded or unfolded state.
+- Paper texture.
+- Slight wear.
+- Natural bends or creases.
+- Handwritten text.
+- Proper front and back surfaces.
+- A believable physical size.
+
+When the player approaches it:
+1. The gloved hand reaches towards it.
+2. The letter is picked up.
+3. The letter unfolds physically.
+4. The camera smoothly frames the paper.
+5. The player can read the text directly on the paper.
+6. The player can turn or inspect it if appropriate.
+7. The player can close or fold it.
+8. The player returns it to the desk or its original location.
+
+The text must remain attached to the physical paper surface.
+
+Do not show the entire letter as a generic modal panel.
+
+Do not make the letter disappear when opened.
+
+Do not replace the physical object with a floating rectangle.
+
+## 12.2 Text readability
+
+The physical paper must be readable at the intended viewing distance.
+
+Improve:
+- Texture resolution.
+- Font size.
+- Contrast.
+- Line spacing.
+- Paragraph spacing.
+- Paper orientation.
+- Camera distance.
+- Lighting.
+- Text layout.
+- Page dimensions.
+
+Avoid text that is too small or blurred.
+
+The paper should be illuminated well enough to read.
+
+Use a suitable texture resolution and text layout so the complete content fits naturally.
+
+If the letter spans multiple pages, implement actual physical page handling.
+
+## 12.3 Remove the incorrect panel behaviour
+
+Inspect the current letter inspection code in:
+- `InteractiveDeskProps.ts`
+- `MemoryDeckManager.ts`
+- `MemoryDeckHUD.tsx`
+- `level2Content.ts`
+- `public/content/level2-letter.txt`
+
+Find exactly where the letter body is being sent to an inspection panel or HUD message.
+
+Remove or redesign that presentation.
+
+The UI may provide a tiny contextual instruction, but it must not become the main reading surface.
+
+## 12.4 Diary
+
+Apply the same standard to the diary.
+
+The diary should be a real physical object with:
+- A detailed cover.
+- Visible pages.
+- A spine.
+- Page thickness.
+- Realistic paper.
+- Handwritten-style text.
+- Sketches.
+- Photographs tucked between pages.
+- A bookmark.
+- Page-turning animation.
+
+The player should physically open it and turn pages.
+
+The text must be readable on the pages.
+
+The content should remain editable through the existing data-driven content system.
+
+---
+
+# 13. PHYSICAL OBJECT INTERACTIONS
+
+Improve the entire interaction system.
+
+Inspect `InteractiveDeskProps.ts` and `MemoryDeckManager.ts`.
+
+The player should be able to interact with important objects without everything opening the same inspection panel.
+
+Implement consistent physical interactions for:
+
+- Diary.
+- Letter.
+- Photographs.
+- Drawers.
+- Cassette players.
+- Keepsake box.
+- Calendar.
+- Magnetic board.
+- Desk lamp.
+- Selected archive objects.
+
+Each object should have its own appropriate interaction.
+
+Examples:
+
+**Photograph**
+- Pick up.
+- Inspect the front.
+- Turn over.
+- Read the handwritten note.
+- Return it.
+
+**Drawer**
+- Open with a physical sliding animation.
+- Reveal stored objects.
+- Pick up selected objects.
+- Close it.
+
+**Cassette**
+- Pick up or interact.
+- Insert or activate the recording where appropriate.
+- Play audio.
+- Stop playback.
+- Return to its position.
+
+**Desk lamp**
+- Switch on and off.
+- Adjust its position where practical.
+- Change the local light naturally.
+
+**Keepsake**
+- Pick up.
+- Rotate.
+- Inspect the inscription.
+- Reveal hidden details if appropriate.
+
+Interactions should feel deliberate and tactile.
+
+Use restrained interaction prompts, not large floating menus.
+
+---
+
+# 14. MEMORY WORKSPACE AND ENVIRONMENTAL STORYTELLING
+
+Preserve the desk as the emotional centre of The Memory Deck.
+
+However, improve the surrounding composition and detail.
+
+The desk should look like someone genuinely lived and worked there.
+
+Include:
+- Open diary.
+- Letters.
+- Photographs.
+- Notes.
+- Pen and holder.
+- Mug.
+- Small keepsakes.
+- Desk lamp.
+- Music player.
+- Books.
+- Magnetic board.
+- Drawers.
+- Personal belongings.
+
+Improve the placement and physical quality of every object.
+
+Do not scatter primitive objects randomly.
+
+The desk should have a clear visual hierarchy.
+
+Use lighting to guide attention naturally.
+
+The player should notice the desk through its composition, not through a quest marker.
+
+---
+
+# 15. PERSONAL ARCHIVE, RESTING QUARTERS AND ENGINEERING CORNER
+
+These areas must receive the same modelling quality as the central control room.
+
+## Personal archive
+
+Improve:
+- Shelving geometry.
+- Cabinet construction.
+- Storage compartments.
+- Labels.
+- Books.
+- Recordings.
+- Keepsake boxes.
+- Photographs.
+- Calendar.
+- Small objects.
+- Lighting.
+
+Create a visually rich archive wall rather than a few simple shelves.
+
+## Resting quarters
+
+Improve:
+- Built-in seating.
+- Upholstery.
+- Cushions.
+- Blanket geometry.
+- Side table.
+- Reading lamp.
+- Storage.
+- Integrated architectural framing.
+
+Use the observation window to create a peaceful resting area.
+
+Rocky should have a preferred location here.
+
+## Engineering corner
+
+Improve:
+- Workbench.
+- Tool storage.
+- Mechanical parts.
+- Spare components.
+- Cabinets.
+- Work lighting.
+- Wall-mounted tools.
+- Surface detail.
+
+This area is primarily environmental storytelling, not a repair mission.
+
+---
+
+# 16. LIGHTING AND VISUAL QUALITY
+
+The overall environment must become more cinematic and visually sophisticated.
+
+Use layered lighting rather than uniformly bright illumination.
+
+### Lighting elements
+
+- Warm ivory architectural lights.
+- Amber task lighting.
+- Subtle teal control indicators.
+- Restrained muted-red indicators.
+- Cool blue-violet window light.
+- Small integrated floor lights.
+- Focused engineering work light.
+- Warm archive lighting.
+- Soft resting-area lighting.
+
+### Colour direction
+
+Use:
+- Deep teal.
+- Desaturated blue-green.
+- Warm brass.
+- Warm ivory.
+- Muted orange.
+- Dark walnut.
+- Restrained blue and violet from the galaxy.
+
+### Material and lighting interaction
+
+The light should behave differently across materials.
+
+Examples:
+- Warm light on wood.
+- Soft reflections on brushed metal.
+- Subtle highlights on glass.
+- Natural shading on fabric.
+- Readable paper under task lighting.
+- Cool cosmic reflections on the floor.
+
+Avoid:
+- Excessive bloom.
+- Overly bright surfaces.
+- Completely black shadows.
+- Neon everywhere.
+- Flat ambient lighting.
+- Uniform blue lighting.
+- Excessive fog.
+- Unnecessary post-processing.
+
+Maintain detail in both dark and bright areas.
+
+---
+
+# 17. CINEMATIC MEMORY SYSTEM
+
+Preserve and improve the existing `MemorySequenceManager`.
+
+The memories should be tied to important physical discoveries.
+
+When the player discovers something meaningful:
+- The camera can focus on the object.
+- Ambient sound can soften.
+- Lighting can change subtly.
+- A memory can emerge through a dissolve.
+- The player experiences a brief visual fragment.
+- The scene returns smoothly to the same physical location.
+
+The memory should feel like a recollection, not a generic notification.
+
+Improve:
+- Camera transitions.
+- Audio transitions.
+- Lighting transitions.
+- Vignette effects.
+- Timing.
+- Visual fragments.
+- Return-to-control logic.
+
+Prevent:
+- Overlapping sequences.
+- Repeated unwanted triggers.
+- Camera lockups.
+- Player softlocks.
+- Audio continuing after a memory.
+- Incorrect restoration of controls.
+
+Do not trigger memories for every object.
+
+Keep the most important discoveries emotionally meaningful.
+
+Keep content editable separately from the interaction code.
+
+Do not invent a new personal backstory without approved narrative content.
+
+---
+
+# 18. AUDIO AND SOUND DESIGN
+
+Improve the existing `Level2AudioManager`.
+
+The base should sound like a quiet, inhabited spacecraft-inspired habitat.
+
+Include:
+- Low mechanical hum.
+- Ventilation.
+- Subtle electrical sounds.
+- Occasional console beeps.
+- Structural creaks.
+- Airlock sounds.
+- Door movement.
+- Footsteps.
+- Drawer sounds.
+- Paper handling.
+- Diary page turning.
+- Cassette playback.
+- Rocky's movement and characteristic sounds.
+- Memory ambience.
+
+The environment should not sound like an industrial factory.
+
+Audio should respond to physical interactions.
+
+Maintain reliable mute behaviour.
+
+Avoid:
+- Duplicate audio playback.
+- Repeated sound loops.
+- Audio continuing after exiting Level 2.
+- Multiple ambient systems fighting each other.
+- Abrupt audio cuts.
+
+---
+
+# 19. SETTINGS — ADD A SKIP-TO-LEVEL-2 OPTION
+
+I need a reliable way to test Level 2 without replaying the entire first level every time.
+
+Add a dedicated option in the existing Level 1 Settings menu.
+
+Inspect:
+- `src/components/SettingsPanel.tsx`
+- `src/components/HUD.tsx`
+- `src/components/GameCanvas.tsx`
+- `src/App.tsx`
+- `MemoryDeckManager.ts`
+
+### New setting
+
+Add an option labelled:
+
+**Skip to Level 2 — The Memory Deck**
+
+Place it in a sensible section of Settings.
+
+The option should:
+1. Be clearly visible.
+2. Use the existing Level 1 Settings design language.
+3. Require a deliberate click.
+4. Trigger the existing `skipToLevel2` flow.
+5. Initialise the Level 2 environment correctly.
+6. Place the player at the correct exterior arrival location or intended entry position.
+7. Ensure the dome entrance can be accessed.
+8. Preserve the normal Level 1 completion progression logic.
+
+This is primarily a development/testing convenience.
+
+Do not make the normal Level 1 progression depend on this setting.
+
+Do not remove the existing HUD skip integration if it is still useful.
+
+Ensure that the skip action does not leave the player in an invalid camera, movement, audio or scene state.
+
+The setting must work repeatedly after restarting or returning to Level 1.
+
+---
+
+# 20. PRESERVE THE LEVEL 1 EXPERIENCE
+
+This project is one continuous experience.
+
+Level 1 must remain intact.
+
+Do not:
+- Rebuild Level 1.
+- Change its song-specific environments.
+- Remove albums.
+- Change its progression.
+- Replace its player avatar.
+- Redesign its UI.
+- Change its established joystick.
+- Change its camera system unnecessarily.
+- Replace its celestial world.
+
+The only shared changes should be those necessary to make Level 2 consistent with the existing game.
+
+If you modify shared input, avatar, camera, or settings systems, verify that Level 1 continues to work.
+
+The Level 1 celestial environment should be the source of truth for the view from Level 2's observation window.
+
+The player should feel that both levels belong to the same universe.
+
+---
+
+# 21. MOBILE AND RESPONSIVE EXPERIENCE
+
+The game must work on mobile devices as well as desktop.
+
+Retain the existing landscape and fullscreen support.
+
+Test:
+- Landscape orientation.
+- Short landscape screens.
+- Touch controls.
+- Joystick placement.
+- Camera look.
+- Interaction prompts.
+- Diary reading.
+- Letter reading.
+- Settings.
+- Pause.
+- Fullscreen.
+- Safe areas.
+
+Do not let the interface obscure the physical objects.
+
+The joystick should not overlap interaction prompts or important scene content.
+
+The physical letter and diary must remain readable on smaller screens.
+
+Use the existing responsive conventions rather than introducing a completely separate mobile UI.
+
+---
+
+# 22. PERFORMANCE AND TECHNICAL QUALITY
+
+The visual overhaul must not make the game unnecessarily slow.
+
+The environment should be detailed but optimised.
+
+Pay attention to:
+- Geometry complexity.
+- Draw calls.
+- Texture sizes.
+- Material reuse.
+- Shadow quality.
+- Dynamic lights.
+- Shader complexity.
+- Animation updates.
+- Rocky navigation updates.
+- Particle counts.
+- Object instancing.
+- Texture disposal.
+- Geometry disposal.
+- Audio resource cleanup.
+- Event listener cleanup.
+
+Use efficient browser-based rendering techniques.
+
+Do not add expensive effects just because they look impressive in isolation.
+
+Maintain smooth performance on realistic desktop and mobile hardware.
+
+---
+
+# 23. COLLISION, NAVIGATION AND SCENE STABILITY
+
+Rebuild and validate collision around the improved architecture.
+
+The player must be able to move naturally between:
+- Airlock.
+- Main control area.
+- Command table.
+- Study desk.
+- Archive.
+- Resting area.
+- Engineering corner.
+- Observation window.
+
+There must be no invisible walls where the player should be able to walk.
+
+There must be no gaps where the player should be blocked.
+
+Rocky must navigate the same space reliably.
+
+Test all door and furniture collision boundaries after the geometry changes.
+
+Also verify:
+- Scene restart.
+- Level reset.
+- Re-entry.
+- Door state restoration.
+- Memory sequence cleanup.
+- Audio cleanup.
+- Rocky animation cleanup.
+- Model loading failure handling.
+- Texture and geometry disposal.
+- No duplicate listeners.
+- No broken imports.
+- No runtime exceptions.
+
+---
+
+# 24. IMPLEMENTATION WORKFLOW
+
+Follow this sequence.
+
+## Phase 1 — Audit
+
+Inspect the latest repository and report the existing implementation, problems and proposed changes.
+
+## Phase 2 — Architecture and design
+
+Plan the new dome structure, interior proportions, airlock, command table, furniture, observation window and movement paths.
+
+Use the reference images to establish the visual language.
+
+## Phase 3 — Dome and exterior
+
+Fix the dome shell, structural connections, airlock and exterior architecture.
+
+Verify the enclosure from every angle.
+
+## Phase 4 — Interior modelling
+
+Improve the complete interior, including the central table, chairs, desk, archive, resting area, engineering area, ceiling, walls and flooring.
+
+Do not leave primitive placeholders as the final result.
+
+## Phase 5 — Celestial environment
+
+Connect the observation window to the same celestial environment used in Level 1.
+
+Verify that the planets and other objects are visually consistent.
+
+## Phase 6 — Player and controls
+
+Unify the Level 1 and Level 2 control systems.
+
+Use the same mobile joystick.
+
+Improve the first-person hands and player model consistency.
+
+## Phase 7 — Rocky
+
+Correct his appearance, improve his animation library and expand autonomous behaviour.
+
+Test his navigation throughout the complete interior.
+
+## Phase 8 — Physical interactions
+
+Fix the physical letter and diary experience.
+
+Improve all important object interactions.
+
+Remove incorrect panel-based reading behaviour.
+
+## Phase 9 — Narrative, memory and audio
+
+Refine the cinematic memory system, content loading and audio.
+
+## Phase 10 — Settings integration
+
+Add the Settings option for skipping directly to Level 2.
+
+Verify that it uses the existing transition logic correctly.
+
+## Phase 11 — Testing
+
+Test the complete experience on desktop and mobile.
+
+Fix visual, movement, collision, interaction, audio and performance issues.
+
+Do not stop after the scene merely renders.
+
+---
+
+# 25. FINAL ACCEPTANCE CHECKLIST
+
+The work is not complete until the following requirements have been tested.
+
+## World and architecture
+- [ ] The same Level 2 asteroid is preserved.
+- [ ] The dome is properly integrated into the asteroid.
+- [ ] The dome is completely enclosed.
+- [ ] No unintended openings or visible shell gaps remain.
+- [ ] The airlock closes and seals correctly.
+- [ ] The airlock animation is convincing.
+- [ ] The observation window is structurally integrated.
+
+## Environment quality
+- [ ] The control room has a distinctive spacecraft-inspired identity.
+- [ ] The central oval table is detailed and well modelled.
+- [ ] The chairs are properly constructed.
+- [ ] The study desk has detailed geometry and materials.
+- [ ] The archive is visually rich.
+- [ ] The resting area is properly designed.
+- [ ] The engineering area is detailed.
+- [ ] The ceiling, walls and flooring have architectural complexity.
+- [ ] The room no longer looks like an ordinary room with basic props.
+
+## Celestial environment
+- [ ] The window uses the same celestial world as Level 1.
+- [ ] Earth and other established celestial objects are recognisable.
+- [ ] The outside view is spatially consistent.
+- [ ] The window glass and frame are properly constructed.
+- [ ] The exterior view contributes to the interior lighting.
+
+## Rocky
+- [ ] The supplied Rocky model is used.
+- [ ] His appearance matches the supplied reference.
+- [ ] The incorrect brown appearance is corrected.
+- [ ] He has a varied animation library.
+- [ ] He no longer relies primarily on waving.
+- [ ] He wanders autonomously.
+- [ ] He visits multiple areas.
+- [ ] He reacts naturally to the player.
+- [ ] He participates in selected narrative moments.
+- [ ] He navigates without getting trapped.
+
+## Player and controls
+- [ ] The first-person perspective is preserved.
+- [ ] Hands and gloves match the established Level 1 player identity.
+- [ ] Hand animations are natural.
+- [ ] Desktop controls are consistent.
+- [ ] Level 2 uses the same mobile joystick as Level 1.
+- [ ] Joystick settings are shared.
+- [ ] Camera sensitivity is consistent.
+- [ ] Controls restore correctly after interactions and memories.
+
+## Physical interactions
+- [ ] The letter is physically picked up.
+- [ ] The letter unfolds.
+- [ ] The text is readable directly on the physical paper.
+- [ ] No generic panel replaces the letter.
+- [ ] The diary opens physically.
+- [ ] Diary pages can be turned.
+- [ ] Diary text is readable on the pages.
+- [ ] Photographs can be turned over.
+- [ ] Drawers open and close physically.
+- [ ] Other important objects have appropriate interactions.
+
+## Settings and testing
+- [ ] A Skip to Level 2 option exists in Settings.
+- [ ] The option works repeatedly.
+- [ ] The player reaches the correct Level 2 location.
+- [ ] The normal Level 1 progression still works.
+- [ ] Level 1 remains fully functional.
+- [ ] Mobile and desktop have been tested.
+
+## Technical
+- [ ] No broken imports.
+- [ ] No missing assets.
+- [ ] No scene-transition bugs.
+- [ ] No major collision problems.
+- [ ] No memory-sequence softlocks.
+- [ ] No duplicate audio.
+- [ ] No major performance regression.
+- [ ] Cleanup and disposal work correctly.
+
+---
+
+# 26. IMPORTANT DEVELOPMENT RULES
+
+1. Do not simply rename components and consider the work complete.
+2. Do not replace the existing implementation blindly.
+3. Do not create a new universe outside the observation window.
+4. Do not create a separate spacecraft.
+5. Do not leave the dome partially open or structurally unfinished.
+6. Do not use basic primitive furniture as final assets.
+7. Do not make Rocky's only meaningful action waving.
+8. Do not leave Rocky brown if that contradicts the supplied reference.
+9. Do not replace physical paper reading with generic UI panels.
+10. Do not create a different joystick or movement system for Level 2.
+11. Do not modify Level 1's established visual identity.
+12. Do not introduce greenhouse or planting gameplay again.
+13. Do not invent a new personal story without approved content.
+14. Do not claim that something works unless it has actually been tested.
+15. Do not stop after the first implementation pass.
+
+If a feature cannot be completed because a required asset or reference is inaccessible, state exactly what is missing.
+
+If you need to choose between a quick primitive implementation and a more carefully modelled result, prioritise the quality of the final environment while remaining mindful of performance.
+
+---
+
+# 27. FINAL CREATIVE DIRECTION
+
+The Memory Deck should feel like a place that has existed for years.
+
+The player should enter and immediately sense that this is a real inhabited asteroid base.
+
+The architecture should feel engineered.
+
+The control room should feel sophisticated.
+
+The command table should feel substantial.
+
+The furniture should feel carefully designed.
+
+The observation window should reveal the same universe the player explored in Level 1.
+
+The desk should feel personal.
+
+The letter and diary should be physical objects that the player can genuinely hold and read.
+
+Rocky should feel like a living companion with his own personality, habits and routines.
+
+The controls should remain familiar throughout the experience.
+
+And the memories should give the entire place its meaning.
+
+**Do not build another ordinary room. Build a believable, detailed, beautifully realised control-room habitat inside the existing asteroid — a place that feels lived in, remembers its past, and makes the player want to stay.**
+
+The final experience should be visually sophisticated, technically stable, emotionally engaging and seamlessly connected to Level 1.

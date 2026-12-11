@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { audioEngine } from '../services/audioEngine';
+import { avatarSettings } from '../services/avatarSettings';
 import { inputController } from '../services/inputController';
+import { settingsStore } from '../services/settingsStore';
 import { PlayerControls } from '../types';
 import { AsteroidDomeExterior } from './AsteroidDomeExterior';
 import {
@@ -13,12 +15,16 @@ import { FirstPersonHandsRig } from './FirstPersonHandsRig';
 import { resolveInteriorWalkPoint } from './InteriorWalkArea';
 import {
   AIRLOCK_DOOR_Z,
+  ARCHIVE_CALENDAR_WORLD_POS,
+  ARCHIVE_SHELF_YAW,
   CONTROL_CENTER_POS,
   FIRST_PERSON_EYE_HEIGHT,
   HAVEN_BASE_Y,
   HAVEN_CENTER_Z,
   INTERIOR_FLOOR_Y,
+  MAGNETIC_BOARD_WORLD_POS,
   STUDY_DESK_POS,
+  STUDY_DESK_YAW,
   WINDOW_CENTER_POS,
   WINDOW_STAND_POS,
 } from './layout';
@@ -47,6 +53,14 @@ const _groundRaycaster = new THREE.Raycaster();
 const _groundRayOrigin = new THREE.Vector3();
 const _groundRayDown = new THREE.Vector3(0, -1, 0);
 const _worldUp = new THREE.Vector3(0, 1, 0);
+const _xAxis = new THREE.Vector3(1, 0, 0);
+const _zAxis = new THREE.Vector3(0, 0, 1);
+const _camFwd = new THREE.Vector3();
+const _camUp = new THREE.Vector3();
+const _inspectTargetPos = new THREE.Vector3();
+const _inspectTargetQuat = new THREE.Quaternion();
+const _inspectTiltQuat = new THREE.Quaternion();
+const _inspectFlipQuat = new THREE.Quaternion();
 const _revealCamPos = new THREE.Vector3(12, 11.5, -14);
 const _revealCamLook = new THREE.Vector3(0, HAVEN_BASE_Y + 2.5, HAVEN_CENTER_Z + 8);
 
@@ -117,6 +131,8 @@ export class MemoryDeckManager {
   private preEntryWorldPos = new THREE.Vector3(0, HAVEN_BASE_Y, -75.8);
 
   private readonly savedCamPos = new THREE.Vector3();
+  private readonly inspectFillLight = new THREE.PointLight(0xfff1dc, 0, 1.5, 1.4);
+  private unsubAvatar: (() => void) | null = null;
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -141,6 +157,14 @@ export class MemoryDeckManager {
     this.interior.rootGroup.visible = false;
     this.handsRig.rootGroup.visible = false;
 
+    this.handsRig.applyAppearance(avatarSettings.getSnapshot());
+    this.unsubAvatar = avatarSettings.subscribe(() => {
+      this.handsRig.applyAppearance(avatarSettings.getSnapshot());
+    });
+
+    this.inspectFillLight.position.set(0, 0.14, 0.05);
+    this.camera.add(this.inspectFillLight);
+
     this.scene.add(this.pathway.rootGroup);
     this.scene.add(this.exterior.rootGroup);
     this.scene.add(this.interior.rootGroup);
@@ -150,11 +174,14 @@ export class MemoryDeckManager {
     }
 
     this.letterPages = this.paginateLetter(this.content.letterBody);
+    this.interior.props.setLetterPages(this.letterPages);
 
     loadMemoryDeckContent().then((loaded) => {
       this.content = loaded;
       this.memoryManager.setContent(loaded);
       this.letterPages = this.paginateLetter(loaded.letterBody);
+      this.interior.props.refreshContent(loaded, this.letterPages);
+      this.publishSnapshot(true);
     });
   }
 
@@ -199,6 +226,11 @@ export class MemoryDeckManager {
     this.endingReached = false;
     this.inspectMode = 'none';
     this.inspectArtifactId = null;
+    this.inspectedPhotoId = null;
+    this.photoFlipped = false;
+    this.letterUnfoldAnim = 0;
+    this.inspectFillLight.intensity = 0;
+    this.restoreHeldPropsToHome();
     this.activeAudioLog = null;
     this.rockyCaption = null;
     this.activeTargetId = null;
@@ -350,11 +382,14 @@ export class MemoryDeckManager {
     this.publishSnapshot(true);
   }
 
-  public addFirstPersonLook(dx: number, dy: number) {
+  public addFirstPersonLook(dx: number, dy: number, source: 'mouse' | 'touch' = 'mouse') {
     if (!this.isInsideDome || this.inspectMode !== 'none' || this.airlockPhase !== 'idle') return;
-    this.fpYaw += dx * 0.0024;
-    this.fpPitch = THREE.MathUtils.clamp(this.fpPitch - dy * 0.0022, -0.78, 0.72);
-    this.handsRig.addLookSway(dx, dy);
+    const s = settingsStore.getSnapshot();
+    const sens = source === 'touch' ? s.touchSensitivity : s.sensitivity;
+    const inv = s.invertY ? -1 : 1;
+    this.fpYaw += dx * 0.0024 * sens;
+    this.fpPitch = THREE.MathUtils.clamp(this.fpPitch - dy * 0.0022 * sens * inv, -0.78, 0.72);
+    this.handsRig.addLookSway(dx * sens, dy * sens * inv);
   }
 
   public resolveThirdPersonPosition(
@@ -481,26 +516,30 @@ export class MemoryDeckManager {
     return false;
   }
 
+  private restoreHeldPropsToHome() {
+    this.interior.props.diaryGroup.position.copy(this.interior.props.diaryHomePos);
+    this.interior.props.diaryGroup.quaternion.copy(this.interior.props.diaryHomeQuat);
+    this.interior.props.letterGroup.position.copy(this.interior.props.letterHomePos);
+    this.interior.props.letterGroup.quaternion.copy(this.interior.props.letterHomeQuat);
+    this.interior.props.setLetterUnfold(0);
+    this.interior.props.keepsakeBoxGroup.position.copy(this.interior.props.keepsakeHomePos);
+    this.interior.props.keepsakeBoxGroup.quaternion.copy(this.interior.props.keepsakeHomeQuat);
+    this.interior.props.setKeepsakeOpen(false);
+    this.interior.props.photos.forEach((entry) => {
+      entry.group.position.copy(entry.homePos);
+      entry.group.quaternion.copy(entry.homeQuat);
+    });
+  }
+
   public closeInspection() {
     if (this.inspectMode === 'none') return;
-    if (this.inspectMode === 'photo' && this.inspectedPhotoId) {
-      const entry = this.interior.props.photos.get(this.inspectedPhotoId);
-      if (entry) {
-        entry.group.position.copy(entry.homePos);
-        entry.group.quaternion.copy(entry.homeQuat);
-      }
-    }
-    if (this.inspectMode === 'keepsake') {
-      this.interior.props.setKeepsakeOpen(false);
-    }
-    if (this.inspectMode === 'letter') {
-      this.interior.props.setLetterUnfold(0);
-    }
+    this.restoreHeldPropsToHome();
 
     this.inspectMode = 'none';
     this.inspectArtifactId = null;
     this.inspectedPhotoId = null;
     this.photoFlipped = false;
+    this.letterUnfoldAnim = 0;
     this.handsRig.setAction('idle');
     this.publishSnapshot(true);
   }
@@ -522,6 +561,7 @@ export class MemoryDeckManager {
       const next = THREE.MathUtils.clamp(this.letterPageIdx + dir, 0, max - 1);
       if (next !== this.letterPageIdx) {
         this.letterPageIdx = next;
+        this.interior.props.setLetterPage(next, true);
         this.handsRig.triggerFlipPulse();
         this.audio.play('paper_turn');
         this.publishSnapshot(true);
@@ -623,6 +663,7 @@ export class MemoryDeckManager {
         this.inspectArtifactId = 'letter';
         this.letterPageIdx = 0;
         this.letterUnfoldAnim = 0;
+        this.interior.props.setLetterPage(0, false);
         this.handsRig.setAction('hold_letter');
         this.audio.play('paper_turn');
         break;
@@ -944,8 +985,43 @@ export class MemoryDeckManager {
       this.closeInspection();
     }
 
+    // Soft inspection fill light so physical ink & paper textures are crystal clear
+    const targetFillLight =
+      this.inspectMode !== 'none' && this.inspectMode !== 'resting_view' ? 1.18 : 0;
+    this.inspectFillLight.intensity = THREE.MathUtils.damp(
+      this.inspectFillLight.intensity,
+      targetFillLight,
+      9,
+      delta
+    );
+
     // First-Person Movement & Inspection Framing
     if (this.inspectMode === 'none') {
+      // Smoothly return any held props if still settling toward desk/credenza
+      const posBlend = 1 - Math.exp(-10 * delta);
+      if (this.interior.props.diaryGroup.position.distanceToSquared(this.interior.props.diaryHomePos) > 1e-5) {
+        this.interior.props.diaryGroup.position.lerp(this.interior.props.diaryHomePos, posBlend);
+        this.interior.props.diaryGroup.quaternion.slerp(this.interior.props.diaryHomeQuat, posBlend);
+      }
+      if (this.interior.props.letterGroup.position.distanceToSquared(this.interior.props.letterHomePos) > 1e-5) {
+        this.interior.props.letterGroup.position.lerp(this.interior.props.letterHomePos, posBlend);
+        this.interior.props.letterGroup.quaternion.slerp(this.interior.props.letterHomeQuat, posBlend);
+      }
+      if (
+        this.interior.props.keepsakeBoxGroup.position.distanceToSquared(
+          this.interior.props.keepsakeHomePos
+        ) > 1e-5
+      ) {
+        this.interior.props.keepsakeBoxGroup.position.lerp(
+          this.interior.props.keepsakeHomePos,
+          posBlend
+        );
+        this.interior.props.keepsakeBoxGroup.quaternion.slerp(
+          this.interior.props.keepsakeHomeQuat,
+          posBlend
+        );
+      }
+
       if (len > 0.04) {
         const speed = 2.95;
         const mag = Math.min(1, len);
@@ -978,30 +1054,84 @@ export class MemoryDeckManager {
       this.updateActiveTargetPrompt();
     } else if (this.inspectMode === 'resting_view') {
       this.fpSpeedNorm = 0;
-      const targetCam = WINDOW_STAND_POS.clone().add(new THREE.Vector3(0.3, 1.38, -0.4));
+      const targetCam = _inspectTargetPos
+        .copy(WINDOW_STAND_POS)
+        .add(_camUp.set(0.3, 1.38, -0.4));
       this.camera.position.lerp(targetCam, 1 - Math.exp(-4.5 * delta));
       _tmpTarget.copy(WINDOW_CENTER_POS);
+      this.camera.lookAt(_tmpTarget);
+    } else if (this.inspectMode === 'note_board') {
+      this.fpSpeedNorm = 0;
+      const isCalendar = this.inspectArtifactId === 'archive_calendar';
+      const anchor = isCalendar ? ARCHIVE_CALENDAR_WORLD_POS : MAGNETIC_BOARD_WORLD_POS;
+      const wallYaw = isCalendar ? ARCHIVE_SHELF_YAW : STUDY_DESK_YAW;
+      const camDist = this.camera.aspect < 0.85 ? 1.18 : 0.82;
+      _inspectTargetPos.set(
+        anchor.x + Math.sin(wallYaw) * camDist,
+        anchor.y + 0.02,
+        anchor.z + Math.cos(wallYaw) * camDist
+      );
+      this.camera.position.lerp(_inspectTargetPos, 1 - Math.exp(-7 * delta));
+      _tmpTarget.copy(anchor);
       this.camera.lookAt(_tmpTarget);
     } else {
       this.fpSpeedNorm = 0;
       this.syncCameraFromFp();
-      if (this.inspectMode === 'photo' && this.inspectedPhotoId) {
-        const photoEntry = this.interior.props.photos.get(this.inspectedPhotoId);
-        if (photoEntry) {
-          const camFwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
-          const targetPos = this.camera.position.clone().addScaledVector(camFwd, 0.42);
-          targetPos.y -= 0.03;
-          photoEntry.group.position.lerp(targetPos, 1 - Math.exp(-10 * delta));
-          photoEntry.group.lookAt(this.camera.position);
-          photoEntry.group.rotateX(Math.PI / 2);
-          if (this.photoFlipped) {
-            photoEntry.group.rotateZ(Math.PI);
-          }
-        }
-      }
-      if (this.inspectMode === 'letter') {
+
+      _camFwd.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
+      _camUp.set(0, 1, 0).applyQuaternion(this.camera.quaternion);
+      const isPortrait = this.camera.aspect < 0.85;
+      const blend = 1 - Math.exp(-10 * delta);
+
+      if (this.inspectMode === 'diary') {
+        const dist = isPortrait ? 0.56 : 0.36;
+        _inspectTargetPos
+          .copy(this.camera.position)
+          .addScaledVector(_camFwd, dist)
+          .addScaledVector(_camUp, -0.02);
+        _inspectTiltQuat.setFromAxisAngle(_xAxis, Math.PI * 0.44);
+        _inspectTargetQuat.copy(this.camera.quaternion).multiply(_inspectTiltQuat);
+        this.interior.props.diaryGroup.position.lerp(_inspectTargetPos, blend);
+        this.interior.props.diaryGroup.quaternion.slerp(_inspectTargetQuat, blend);
+      } else if (this.inspectMode === 'letter') {
         this.letterUnfoldAnim = Math.min(1, this.letterUnfoldAnim + delta * 1.45);
         this.interior.props.setLetterUnfold(this.letterUnfoldAnim);
+        const dist = isPortrait ? 0.44 : 0.33;
+        _inspectTargetPos
+          .copy(this.camera.position)
+          .addScaledVector(_camFwd, dist)
+          .addScaledVector(_camUp, -0.012);
+        _inspectTiltQuat.setFromAxisAngle(_xAxis, Math.PI * 0.46);
+        _inspectTargetQuat.copy(this.camera.quaternion).multiply(_inspectTiltQuat);
+        this.interior.props.letterGroup.position.lerp(_inspectTargetPos, blend);
+        this.interior.props.letterGroup.quaternion.slerp(_inspectTargetQuat, blend);
+      } else if (this.inspectMode === 'photo' && this.inspectedPhotoId) {
+        const photoEntry = this.interior.props.photos.get(this.inspectedPhotoId);
+        if (photoEntry) {
+          const dist = isPortrait ? 0.36 : 0.28;
+          _inspectTargetPos
+            .copy(this.camera.position)
+            .addScaledVector(_camFwd, dist)
+            .addScaledVector(_camUp, -0.015);
+          _inspectTiltQuat.setFromAxisAngle(_xAxis, Math.PI * 0.48);
+          _inspectTargetQuat.copy(this.camera.quaternion).multiply(_inspectTiltQuat);
+          if (this.photoFlipped) {
+            _inspectFlipQuat.setFromAxisAngle(_zAxis, Math.PI);
+            _inspectTargetQuat.multiply(_inspectFlipQuat);
+          }
+          photoEntry.group.position.lerp(_inspectTargetPos, blend);
+          photoEntry.group.quaternion.slerp(_inspectTargetQuat, blend);
+        }
+      } else if (this.inspectMode === 'keepsake') {
+        const dist = isPortrait ? 0.44 : 0.36;
+        _inspectTargetPos
+          .copy(this.camera.position)
+          .addScaledVector(_camFwd, dist)
+          .addScaledVector(_camUp, -0.055);
+        _inspectTiltQuat.setFromAxisAngle(_xAxis, Math.PI * 0.28);
+        _inspectTargetQuat.copy(this.camera.quaternion).multiply(_inspectTiltQuat);
+        this.interior.props.keepsakeBoxGroup.position.lerp(_inspectTargetPos, blend);
+        this.interior.props.keepsakeBoxGroup.quaternion.slerp(_inspectTargetQuat, blend);
       }
     }
 
@@ -1198,6 +1328,11 @@ export class MemoryDeckManager {
   }
 
   public dispose() {
+    this.unsubAvatar?.();
+    this.unsubAvatar = null;
+    this.camera.remove(this.inspectFillLight);
+    this.camera.remove(this.handsRig.rootGroup);
+    this.inspectFillLight.dispose();
     this.audio.dispose();
     this.rocky.dispose();
     this.handsRig.dispose();

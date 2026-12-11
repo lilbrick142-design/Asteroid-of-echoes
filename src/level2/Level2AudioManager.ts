@@ -3,7 +3,7 @@ import { Level2AudioCategory } from './types';
 
 /**
  * Tactile Web Audio synthesizer for The Memory Deck:
- *  - Subtle indoor station ambient hum (quiet, warm, zero noise fatigue)
+ *  - Subtle indoor station ambient hum + quiet filtered air circulation loop
  *  - Mechanical blast doors & airlock pressurization
  *  - Physical desk foley (wooden drawers, crisp paper turn, brass lamp & toggle switches, cassette reels)
  *  - Rocky's organic Eridian musical chord chimes & soft stone footsteps
@@ -13,6 +13,7 @@ export class Level2AudioManager {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private ambientGain: GainNode | null = null;
+  private ambientNoiseSource: AudioBufferSourceNode | null = null;
   private ambientStarted = false;
   private activeInside = false;
   private enabled = true;
@@ -63,7 +64,7 @@ export class Level2AudioManager {
       this.startAmbientBed();
     }
     if (this.ambientGain && this.ctx) {
-      const target = inside && this.isAudible() ? 0.11 * (1 - this.memoryDuck * 0.55) : 0;
+      const target = inside && this.isAudible() ? 0.12 * (1 - this.memoryDuck * 0.55) : 0;
       this.ambientGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.4);
     }
   }
@@ -72,7 +73,7 @@ export class Level2AudioManager {
     this.memoryDuck = Math.max(0, Math.min(1, alpha));
     if (this.ambientGain && this.ctx) {
       const target =
-        this.activeInside && this.isAudible() ? 0.11 * (1 - this.memoryDuck * 0.55) : 0;
+        this.activeInside && this.isAudible() ? 0.12 * (1 - this.memoryDuck * 0.55) : 0;
       this.ambientGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.25);
     }
   }
@@ -86,17 +87,49 @@ export class Level2AudioManager {
     this.ambientGain.gain.value = 0;
     this.ambientGain.connect(this.masterGain);
 
-    // Gentle low station warm drone (55Hz + 110Hz + filtered pink warmth)
+    // Gentle low station warm drone (55Hz + 82.4Hz + 110Hz)
     [55, 82.41, 110].forEach((freq, idx) => {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = 'sine';
       osc.frequency.value = freq;
-      g.gain.value = idx === 0 ? 0.24 : 0.12;
+      g.gain.value = idx === 0 ? 0.22 : 0.1;
       osc.connect(g);
       g.connect(this.ambientGain!);
       osc.start();
     });
+
+    // Soft filtered pink-noise air ventilation loop (warm pressurized hull hum)
+    const bufLen = ctx.sampleRate * 3;
+    const noiseBuf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+    const out = noiseBuf.getChannelData(0);
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    for (let i = 0; i < bufLen; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.99886 * b0 + white * 0.0555179;
+      b1 = 0.99332 * b1 + white * 0.0750759;
+      b2 = 0.96900 * b2 + white * 0.1538520;
+      b3 = 0.86650 * b3 + white * 0.3104856;
+      b4 = 0.55000 * b4 + white * 0.5329522;
+      b5 = -0.7616 * b5 - white * 0.0168980;
+      out[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.035;
+      b6 = white * 0.115926;
+    }
+    const noiseSrc = ctx.createBufferSource();
+    noiseSrc.buffer = noiseBuf;
+    noiseSrc.loop = true;
+
+    const airFilter = ctx.createBiquadFilter();
+    airFilter.type = 'lowpass';
+    airFilter.frequency.value = 230;
+    const airGain = ctx.createGain();
+    airGain.gain.value = 0.22;
+
+    noiseSrc.connect(airFilter);
+    airFilter.connect(airGain);
+    airGain.connect(this.ambientGain);
+    noiseSrc.start();
+    this.ambientNoiseSource = noiseSrc;
   }
 
   public play(category: Level2AudioCategory) {
@@ -144,8 +177,8 @@ export class Level2AudioManager {
         const osc = ctx.createOscillator();
         const g = ctx.createGain();
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(118 + Math.random() * 16, now);
-        osc.frequency.exponentialRampToValueAtTime(54, now + 0.08);
+        osc.frequency.setValueAtTime(118 + Math.random() * 18, now);
+        osc.frequency.exponentialRampToValueAtTime(52, now + 0.085);
         g.gain.setValueAtTime(0.045, now);
         g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
         osc.connect(g);
@@ -207,14 +240,16 @@ export class Level2AudioManager {
         break;
       }
       case 'rocky_chime': {
-        // Organic Eridian multi-harmonic musical chime (triad in warm resonant fifths)
+        // Organic Eridian multi-harmonic musical chords (resonant fifths & warm 9th voicings)
         const baseChoices = [
           [261.63, 392.0, 523.25],
-          [293.66, 440.0, 587.33],
+          [293.66, 440.0, 587.33, 659.25],
           [246.94, 369.99, 493.88],
+          [220.0, 329.63, 440.0, 554.37],
+          [196.0, 293.66, 440.0, 587.33],
         ];
         const chord = baseChoices[Math.floor(Math.random() * baseChoices.length)];
-        this.playHarmonicChord(chord, 0.09, 1.35);
+        this.playHarmonicChord(chord, 0.085, 1.45);
         break;
       }
       case 'rocky_tap': {
@@ -258,6 +293,12 @@ export class Level2AudioManager {
   }
 
   public dispose() {
+    try {
+      this.ambientNoiseSource?.stop();
+    } catch {
+      // ignore if not started
+    }
+    this.ambientNoiseSource = null;
     if (this.ctx) {
       this.ctx.close().catch(() => {});
       this.ctx = null;

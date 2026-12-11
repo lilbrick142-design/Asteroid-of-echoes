@@ -1012,7 +1012,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       // Pointer Lock look (Level 2 first-person OR optional Level 1 lock)
       if (stage === 'LEVEL1_GAMEPLAY' && document.pointerLockElement === domEl) {
         if (memoryManager.isFirstPersonMode()) {
-          memoryManager.addFirstPersonLook(e.movementX, e.movementY);
+          memoryManager.addFirstPersonLook(e.movementX, e.movementY, 'mouse');
         } else if (computeIsInL1Zone()) {
           inputController.addLookDelta(e.movementX, e.movementY, 'mouse');
         }
@@ -1028,25 +1028,29 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       lastPointerY = e.clientY;
       dragAccumDist += Math.hypot(dx, dy);
 
+      const lookSource = e.pointerType === 'touch' ? 'touch' : 'mouse';
       if (stage === 'LEVEL1_GAMEPLAY' && memoryManager.isFirstPersonMode()) {
-        memoryManager.addFirstPersonLook(dx, dy);
+        memoryManager.addFirstPersonLook(dx, dy, lookSource);
         return;
       }
 
       if (dragAccumDist > 4) {
         inputController.state.isDraggingLook = true;
+        const s = settingsStore.getSnapshot();
+        const sens = lookSource === 'touch' ? s.touchSensitivity : s.sensitivity;
+        const inv = s.invertY ? -1 : 1;
         const hasCamOverride = Boolean(
           activeExperienceRef.current.selectedMemory ||
             experienceController.getCameraOverride(handles)
         );
         if (hasCamOverride) {
-          inspectYaw = THREE.MathUtils.clamp(inspectYaw - dx * 0.0045, -0.78, 0.78);
-          inspectPitch = THREE.MathUtils.clamp(inspectPitch + dy * 0.0035, -0.32, 0.42);
+          inspectYaw = THREE.MathUtils.clamp(inspectYaw - dx * 0.0045 * sens, -0.78, 0.78);
+          inspectPitch = THREE.MathUtils.clamp(inspectPitch + dy * 0.0035 * sens * inv, -0.32, 0.42);
         } else if (computeIsInL1Zone()) {
-          inputController.addLookDelta(dx, dy, e.pointerType === 'touch' ? 'touch' : 'mouse');
+          inputController.addLookDelta(dx, dy, lookSource);
         } else {
-          exploreYaw -= dx * 0.0055;
-          explorePitch = THREE.MathUtils.clamp(explorePitch + dy * 0.0045, -0.22, 0.55);
+          exploreYaw -= dx * 0.0055 * sens;
+          explorePitch = THREE.MathUtils.clamp(explorePitch + dy * 0.0045 * sens * inv, -0.22, 0.55);
         }
       }
     };
@@ -1322,6 +1326,11 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
 
       syncLightingArc(0, false);
       memoryManager.resetToLocked();
+      domeVistaApplied = false;
+      planets.earthGroup.position.copy(planets.earthBasePos);
+      planets.moonGroup.position.copy(planets.moonBasePos);
+      planets.gasGiantGroup.position.copy(planets.gasGiantBasePos);
+      planets.auroraGroup.position.set(-2, 26, -78);
       playerGroup.visible = true;
       playerPosRef.current.set(0, sampleAsteroid1GroundY(0, 0), 0);
       playerVel.set(0, 0, 0);
@@ -1471,6 +1480,19 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         prevSelectedMemId = curSelectedMemId;
       }
 
+      // Consume accumulated look & zoom deltas cleanly across Level 1, Pathway, Exterior, and Dome
+      const look = inputController.consumeLook();
+      const zoom = inputController.consumeZoom();
+      const canLookThisFrame =
+        !paused &&
+        !wardrobe &&
+        !isModalOpenRef.current &&
+        (stage === 'LEVEL1_GAMEPLAY' || stage === 'LEVEL1_BRIEF');
+
+      if (canLookThisFrame && memoryManager.isFirstPersonMode() && (look.dx !== 0 || look.dy !== 0)) {
+        memoryManager.addFirstPersonLook(look.dx, look.dy, look.source);
+      }
+
       // Update Level 2: The Memory Deck (completely frozen when paused)
       memoryManager.update(
         simDelta,
@@ -1489,28 +1511,31 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         !mood.isOnHavenExterior &&
         !mood.isInsideDome;
 
-      // Consume accumulated look & zoom deltas for Level 1 camera rig
-      const look = inputController.consumeLook();
-      const zoom = inputController.consumeZoom();
-      if (
-        !paused &&
-        !wardrobe &&
-        !isModalOpenRef.current &&
-        isInL1Zone &&
-        (stage === 'LEVEL1_GAMEPLAY' || stage === 'LEVEL1_BRIEF')
-      ) {
-        const hasOverrideNow = Boolean(
-          activeExp.selectedMemory || experienceController.getCameraOverride(handles)
-        );
-        if (!hasOverrideNow) {
-          if (look.dx !== 0 || look.dy !== 0) {
-            const isTouchLook = look.source === 'touch';
-            const sens = isTouchLook ? settings.touchSensitivity : settings.sensitivity;
-            cameraRig.applyLookDelta(look.dx, look.dy, sens, settings.invertY, isTouchLook);
+      if (canLookThisFrame) {
+        if (isInL1Zone) {
+          const hasOverrideNow = Boolean(
+            activeExp.selectedMemory || experienceController.getCameraOverride(handles)
+          );
+          if (!hasOverrideNow) {
+            if (look.dx !== 0 || look.dy !== 0) {
+              const isTouchLook = look.source === 'touch';
+              const sens = isTouchLook ? settings.touchSensitivity : settings.sensitivity;
+              cameraRig.applyLookDelta(look.dx, look.dy, sens, settings.invertY, isTouchLook);
+            }
+            if (zoom !== 0) {
+              cameraRig.applyZoomDelta(zoom);
+            }
           }
-          if (zoom !== 0) {
-            cameraRig.applyZoomDelta(zoom);
-          }
+        } else if (!isLevel2FirstPerson && (look.dx !== 0 || look.dy !== 0)) {
+          const isTouchLook = look.source === 'touch';
+          const sens = isTouchLook ? settings.touchSensitivity : settings.sensitivity;
+          const inv = settings.invertY ? -1 : 1;
+          exploreYaw -= look.dx * 0.0055 * sens;
+          explorePitch = THREE.MathUtils.clamp(
+            explorePitch + look.dy * 0.0045 * sens * inv,
+            -0.22,
+            0.55
+          );
         }
       }
 
@@ -2123,21 +2148,29 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         }
       }
 
-      // Level 2 Dome Vista Shift (shift parent earthGroup & gasGiantGroup cleanly)
+      // Level 2 Dome Vista Shift (frame the real Level 1 Earth, Moon, Gas Giant & Aurora beyond the north window)
       if (mood.isInsideDome && !domeVistaApplied) {
-        planets.gasGiantGroup.position.set(54, 24, -205);
-        planets.earthGroup.position.set(-24, 30, -235);
+        planets.earthGroup.position.set(-46, 26, -225);
+        planets.moonGroup.position.set(4, 24, -182);
+        planets.gasGiantGroup.position.set(58, 25, -206);
+        planets.auroraGroup.position.set(-2, 34, -205);
         domeVistaApplied = true;
       } else if (!mood.isInsideDome && domeVistaApplied) {
         planets.earthGroup.position.copy(planets.earthBasePos);
+        planets.moonGroup.position.copy(planets.moonBasePos);
         planets.gasGiantGroup.position.copy(planets.gasGiantBasePos);
+        planets.auroraGroup.position.set(-2, 26, -78);
         domeVistaApplied = false;
       }
 
       // Atmospheric Grading: Level 2 Dome / Exterior vs Level 1 LightingArc baseline
       if (noActiveExp && (mood.isInsideDome || mood.isOnHavenExterior)) {
+        const targetFogDensity = mood.isInsideDome ? 0.0011 : baseline.fogDensity * 0.72;
+        fog.color.lerp(baseline.fogColor, 1 - Math.exp(-3 * delta));
+        fog.density = THREE.MathUtils.damp(fog.density, targetFogDensity, 4, delta);
+
         const targetExposure = mood.isInsideDome
-          ? THREE.MathUtils.lerp(0.95, 0.88, mood.spotlightAlpha)
+          ? THREE.MathUtils.lerp(0.96, 0.9, mood.spotlightAlpha)
           : 0.94;
         renderer.toneMappingExposure = THREE.MathUtils.damp(
           renderer.toneMappingExposure,

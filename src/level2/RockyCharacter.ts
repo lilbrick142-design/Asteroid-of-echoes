@@ -11,17 +11,45 @@ interface LimbBones {
   tibiaRest: THREE.Euler;
 }
 
-export type RockyGesture = 'none' | 'wave' | 'curious_tilt' | 'chime_nod';
+export type RockyGesture =
+  | 'none'
+  | 'wave'
+  | 'curious_tilt'
+  | 'chime_nod'
+  | 'inspect_object'
+  | 'attentive_still';
+
+const _baseEmissive = new THREE.Color(0x10151f);
+const _chimeEmissive = new THREE.Color(0x5a7394);
+
+/**
+ * Neutralizes any warm/brown hue in baked GLB vertex colors into crisp monochrome
+ * mineral luminance modulation so faceted stone depth stays intact under obsidian PBR shading.
+ */
+function normalizeStoneVertexColors(geo: THREE.BufferGeometry) {
+  const colorAttr = geo.getAttribute('color');
+  if (!colorAttr) return;
+  const itemSize = colorAttr.itemSize;
+  for (let i = 0; i < colorAttr.count; i++) {
+    const r = colorAttr.getX(i);
+    const g = itemSize >= 2 ? colorAttr.getY(i) : r;
+    const b = itemSize >= 3 ? colorAttr.getZ(i) : r;
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    const shaded = THREE.MathUtils.clamp(0.68 + lum * 0.36, 0.55, 1.05);
+    colorAttr.setXYZ(i, shaded, shaded, shaded);
+  }
+  colorAttr.needsUpdate = true;
+}
 
 /**
  * Loads the actual supplied Rocky Eridian model (/models/rocky.glb) built from
  * statue_unsupported.stl with a 17-bone radial 5-limb SkinnedMesh rig,
  * and drives natural skeletal animations:
- *  - Breathing carapace pulse
+ *  - Obsidian / slate mineral stone PBR finish (neutralized vertex AO, subtle starlight chime pulse)
+ *  - Breathing carapace pulse & idle weight-shift micro-articulations
  *  - 5-limb organic walking gait synchronized to velocity
  *  - Wave greeting with his raised two-claw Eridian arm (Limb_4_RightFront)
- *  - Settled resting posture in the observation window nook
- *  - Curious carapace tilts & warm mineral glow when chiming
+ *  - Curious tilts, object inspection leans, chime nods, and attentive stillness
  */
 export class RockyCharacter {
   public readonly rootGroup = new THREE.Group();
@@ -69,14 +97,19 @@ export class RockyCharacter {
             m.receiveShadow = true;
             m.frustumCulled = false;
 
-            // Enhance Eridian stone PBR material with vertex AO colors + subtle warm mineral shimmer
+            if (m.geometry) {
+              normalizeStoneVertexColors(m.geometry);
+            }
+
+            // Authentic Eridian charcoal-slate mineral carapace (eliminates brown tint)
+            const hasVertexColors = Boolean(m.geometry?.getAttribute('color'));
             const mat = new THREE.MeshStandardMaterial({
-              vertexColors: true,
-              color: 0xe6dac9,
-              emissive: 0x3b2a1a,
-              emissiveIntensity: 0.08,
-              roughness: 0.74,
-              metalness: 0.16,
+              vertexColors: hasVertexColors,
+              color: 0x525a69,
+              emissive: _baseEmissive.clone(),
+              emissiveIntensity: 0.09,
+              roughness: 0.68,
+              metalness: 0.28,
             });
             if (Array.isArray(m.material)) {
               m.material.forEach((mm) => mm.dispose());
@@ -132,7 +165,7 @@ export class RockyCharacter {
   public triggerGesture(gesture: RockyGesture, durationSec = 2.0) {
     this.activeGesture = gesture;
     this.gestureTimer = durationSec;
-    if (gesture === 'wave' || gesture === 'chime_nod') {
+    if (gesture === 'wave' || gesture === 'chime_nod' || gesture === 'inspect_object') {
       this.chimeGlow = 1.0;
     }
   }
@@ -152,7 +185,7 @@ export class RockyCharacter {
     const targetWalk = THREE.MathUtils.clamp(speedMps / 1.15, 0, 1);
     this.walkBlend = THREE.MathUtils.damp(this.walkBlend, targetWalk, 7, delta);
     this.restSitBlend = THREE.MathUtils.damp(this.restSitBlend, isResting ? 1 : 0, 4, delta);
-    this.chimeGlow = Math.max(0, this.chimeGlow - delta * 0.9);
+    this.chimeGlow = Math.max(0, this.chimeGlow - delta * 0.85);
 
     if (this.gestureTimer > 0) {
       this.gestureTimer = Math.max(0, this.gestureTimer - delta);
@@ -165,23 +198,29 @@ export class RockyCharacter {
       this.walkPhase += delta * (4.6 + speedMps * 3.8);
     }
 
-    const breath = Math.sin(elapsed * 2.1) * 0.012;
+    const idleCalm = this.activeGesture === 'attentive_still' ? 0.35 : 1.0;
+    const breath = Math.sin(elapsed * 2.1) * 0.012 * idleCalm;
+    const idleShift = Math.sin(elapsed * 0.85) * 0.025 * (1 - this.walkBlend) * idleCalm;
     const walkBob = Math.abs(Math.sin(this.walkPhase * 2)) * 0.024 * this.walkBlend;
 
-    // Carapace breathing, walking bounce, resting settle, and curious tilts
+    // Carapace breathing, walking bounce, resting settle, and expressive gestures
     if (this.carapaceBone) {
       let tiltX = 0;
-      let tiltZ = 0;
-      let yawTwist = 0;
+      let tiltZ = idleShift;
+      let yawTwist = Math.sin(elapsed * 0.6) * 0.03 * (1 - this.walkBlend) * idleCalm;
 
       if (this.activeGesture === 'curious_tilt') {
-        const s = Math.sin(Math.min(1, this.gestureTimer) * Math.PI);
-        tiltZ = 0.16 * s;
-        tiltX = 0.08 * s;
+        const s = Math.sin(Math.min(1, this.gestureTimer * 0.65) * Math.PI);
+        tiltZ += 0.18 * s;
+        tiltX += 0.09 * s;
+      } else if (this.activeGesture === 'inspect_object') {
+        const s = Math.sin(Math.min(1, this.gestureTimer * 0.55) * Math.PI);
+        tiltX += 0.14 * s;
+        tiltZ += Math.sin(elapsed * 2.4) * 0.08 * s;
       } else if (this.activeGesture === 'chime_nod') {
-        tiltX = Math.sin(elapsed * 9.0) * 0.08 * Math.min(1, this.gestureTimer);
+        tiltX += Math.sin(elapsed * 9.0) * 0.09 * Math.min(1, this.gestureTimer);
       } else if (this.activeGesture === 'wave') {
-        tiltZ = -0.1 * Math.sin(Math.min(1, this.gestureTimer * 0.7) * Math.PI);
+        tiltZ -= 0.1 * Math.sin(Math.min(1, this.gestureTimer * 0.7) * Math.PI);
       }
 
       if (this.walkBlend > 0.05) {
@@ -199,7 +238,6 @@ export class RockyCharacter {
     }
 
     // 5-Limb Skeletal Articulation
-    // Limb indices:
     //  0: RightRear, 1: LeftRear, 2: LeftMid, 3: LeftFront, 4: RightFront (iconic raised wave arm)
     const phaseOffsets = [0.0, Math.PI, Math.PI * 0.4, Math.PI * 1.4, Math.PI * 0.8];
 
@@ -210,35 +248,36 @@ export class RockyCharacter {
       const lift = Math.max(0, Math.cos(ph)) * this.walkBlend;
 
       if (idx === 4) {
-        // Raised Eridian waving/greeting arm (Limb_4_RightFront)
         const waveBoost =
           this.activeGesture === 'wave'
-            ? Math.sin(elapsed * 8.5) * 0.28 * Math.min(1, this.gestureTimer * 1.5)
+            ? Math.sin(elapsed * 8.5) * 0.3 * Math.min(1, this.gestureTimer * 1.5)
             : 0;
-        const idleSway = Math.sin(elapsed * 1.4 + 0.5) * 0.045;
-        // Gently lower arm slightly when walking or resting so silhouette stays organic
+        const inspectReach =
+          this.activeGesture === 'inspect_object'
+            ? Math.sin(Math.min(1, this.gestureTimer * 0.6) * Math.PI) * 0.22
+            : 0;
+        const idleSway = Math.sin(elapsed * 1.4 + 0.5) * 0.05 * idleCalm;
         const restLower = this.restSitBlend * 0.28 + this.walkBlend * 0.14;
 
         limb.coxa.rotation.set(
-          limb.coxaRest.x + restLower - waveBoost * 0.35,
+          limb.coxaRest.x + restLower - waveBoost * 0.35 + inspectReach,
           limb.coxaRest.y + swing * 0.14 + idleSway,
           limb.coxaRest.z + waveBoost * 0.65 - restLower * 0.4
         );
         limb.femur.rotation.set(
-          limb.femurRest.x + waveBoost * 0.5 + lift * 0.12,
+          limb.femurRest.x + waveBoost * 0.5 + lift * 0.12 - inspectReach * 0.6,
           limb.femurRest.y,
           limb.femurRest.z + idleSway * 1.4
         );
         limb.tibia.rotation.set(
-          limb.tibiaRest.x + waveBoost * 0.35,
+          limb.tibiaRest.x + waveBoost * 0.35 + Math.sin(elapsed * 2.2) * 0.04,
           limb.tibiaRest.y,
-          limb.tibiaRest.z + Math.sin(elapsed * 2.5) * 0.03
+          limb.tibiaRest.z + Math.sin(elapsed * 2.5) * 0.035
         );
       } else if (idx === 3) {
-        // Forward-left arm (Limb_3_LeftFront): reaches/balances & assists when gesturing
         const gestureReach =
-          this.activeGesture === 'curious_tilt'
-            ? Math.sin(elapsed * 4.0) * 0.12
+          this.activeGesture === 'curious_tilt' || this.activeGesture === 'inspect_object'
+            ? Math.sin(elapsed * 4.0) * 0.14
             : 0;
         limb.coxa.rotation.set(
           limb.coxaRest.x + swing * 0.22 - this.restSitBlend * 0.16,
@@ -248,19 +287,23 @@ export class RockyCharacter {
         limb.femur.rotation.set(
           limb.femurRest.x - lift * 0.22,
           limb.femurRest.y,
-          limb.femurRest.z + Math.sin(elapsed * 1.7 + 1.2) * 0.035
+          limb.femurRest.z + Math.sin(elapsed * 1.7 + 1.2) * 0.04 * idleCalm
         );
-        limb.tibia.rotation.copy(limb.tibiaRest);
+        limb.tibia.rotation.set(
+          limb.tibiaRest.x + Math.sin(elapsed * 1.9 + 0.8) * 0.03 * (1 - this.walkBlend),
+          limb.tibiaRest.y,
+          limb.tibiaRest.z
+        );
       } else {
-        // Primary standing/walking legs (Limbs 0, 1, 2)
         const sideSign = idx === 0 ? 1 : -1;
+        const microFlex = Math.sin(elapsed * 1.1 + idx * 1.7) * 0.025 * (1 - this.walkBlend);
         limb.coxa.rotation.set(
-          limb.coxaRest.x + lift * 0.24 * sideSign - this.restSitBlend * 0.18 * sideSign,
+          limb.coxaRest.x + lift * 0.24 * sideSign - this.restSitBlend * 0.18 * sideSign + microFlex,
           limb.coxaRest.y + swing * 0.24,
           limb.coxaRest.z + lift * 0.18
         );
         limb.femur.rotation.set(
-          limb.femurRest.x - lift * 0.28 + this.restSitBlend * 0.15,
+          limb.femurRest.x - lift * 0.28 + this.restSitBlend * 0.15 - microFlex * 0.8,
           limb.femurRest.y,
           limb.femurRest.z
         );
@@ -273,7 +316,8 @@ export class RockyCharacter {
     });
 
     if (this.rockyMat) {
-      this.rockyMat.emissiveIntensity = 0.07 + this.chimeGlow * 0.28;
+      this.rockyMat.emissive.copy(_baseEmissive).lerp(_chimeEmissive, this.chimeGlow * 0.72);
+      this.rockyMat.emissiveIntensity = 0.09 + this.chimeGlow * 0.34;
     }
   }
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ActiveExperienceState, PlayerControls, VisualQualityLevel } from '../types';
-import { Volume2, VolumeX, Disc, Move, Sparkles, Compass, ArrowRight } from 'lucide-react';
+import { ActiveExperienceState, VisualQualityLevel } from '../types';
+import { Volume2, VolumeX, Disc, Move, Sparkles, Compass, ArrowRight, Settings } from 'lucide-react';
 import { audioEngine } from '../services/audioEngine';
 import { qualitySettings } from '../services/qualitySettings';
 
@@ -9,8 +9,7 @@ interface HUDProps {
   totalCount: number;
   activeExperience: ActiveExperienceState;
   onOpenJukebox: () => void;
-  playerControls: PlayerControls;
-  setPlayerControls: React.Dispatch<React.SetStateAction<PlayerControls>>;
+  onOpenSettings?: () => void;
   locationTitle?: string;
   hideControlsGuide?: boolean;
   isTouchFirst?: boolean;
@@ -34,7 +33,7 @@ export const HUD: React.FC<HUDProps> = ({
   totalCount,
   activeExperience,
   onOpenJukebox,
-  setPlayerControls,
+  onOpenSettings,
   locationTitle = 'Asteroid of Echoes',
   hideControlsGuide = false,
   isTouchFirst = false,
@@ -143,16 +142,28 @@ export const HUD: React.FC<HUDProps> = ({
               <Volume2 className="w-4 h-4 text-[#e6d3a7]" />
             )}
           </button>
+
+          {onOpenSettings && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="vh-btn-secondary min-h-[44px] min-w-[44px] p-2.5 rounded-xl flex items-center justify-center cursor-pointer"
+              title="Settings"
+              aria-label="Open Settings"
+            >
+              <Settings className="w-4 h-4 text-[#e6d3a7]" />
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Subtle Controls Hint (hidden while inside a song experience or first-person greenhouse) */}
+      {/* Subtle Controls Hint (hidden while inside a song experience or first-person dome) */}
       {showControlsGuide && !isInExperience && !hideControlsGuide && !isShortLandscape && (
         <div className="self-center vh-panel rounded-xl px-3.5 py-2 text-xs text-[#eae2d2]/85 flex items-center gap-2 pointer-events-auto max-w-[92vw]">
           <Move className="w-3.5 h-3.5 text-[#9cb5a3] shrink-0" />
           <span className="truncate">
             {isTouchFirst
-              ? 'Use pad to walk · Drag to look · Tap pathway to guide'
+              ? 'Joystick to walk · Drag to look · Tap pathway to guide'
               : 'WASD / Arrows to walk · Drag to look · Click pathway to guide'}
           </span>
           <button
@@ -165,64 +176,6 @@ export const HUD: React.FC<HUDProps> = ({
           </button>
         </div>
       )}
-
-      {/* Botanical Touch Virtual D-Pad for Mobile / Touch screens */}
-      <div className="flex items-end justify-start w-full">
-        <div
-          className={`vh-panel pointer-events-auto grid-cols-3 gap-1.5 p-2 rounded-2xl touch-none transition-[margin] duration-200 ${
-            isTouchFirst ? 'grid' : 'grid md:hidden'
-          } ${isShortLandscape ? 'w-32 h-32' : 'w-36 h-36'} ${
-            isInExperience ? 'mb-24 sm:mb-28' : ''
-          }`}
-        >
-          <div />
-          <button
-            type="button"
-            aria-label="Move forward"
-            onPointerDown={() => setPlayerControls((prev) => ({ ...prev, forward: true }))}
-            onPointerUp={() => setPlayerControls((prev) => ({ ...prev, forward: false }))}
-            onPointerLeave={() => setPlayerControls((prev) => ({ ...prev, forward: false }))}
-            onPointerCancel={() => setPlayerControls((prev) => ({ ...prev, forward: false }))}
-            className="bg-[#1b2e24] active:bg-[#2f5a43] border border-[#e6d3a7]/25 text-[#f6f1e7] rounded-lg flex items-center justify-center text-base font-medium"
-          >
-            ↑
-          </button>
-          <div />
-          <button
-            type="button"
-            aria-label="Move left"
-            onPointerDown={() => setPlayerControls((prev) => ({ ...prev, left: true }))}
-            onPointerUp={() => setPlayerControls((prev) => ({ ...prev, left: false }))}
-            onPointerLeave={() => setPlayerControls((prev) => ({ ...prev, left: false }))}
-            onPointerCancel={() => setPlayerControls((prev) => ({ ...prev, left: false }))}
-            className="bg-[#1b2e24] active:bg-[#2f5a43] border border-[#e6d3a7]/25 text-[#f6f1e7] rounded-lg flex items-center justify-center text-base font-medium"
-          >
-            ←
-          </button>
-          <button
-            type="button"
-            aria-label="Move backward"
-            onPointerDown={() => setPlayerControls((prev) => ({ ...prev, backward: true }))}
-            onPointerUp={() => setPlayerControls((prev) => ({ ...prev, backward: false }))}
-            onPointerLeave={() => setPlayerControls((prev) => ({ ...prev, backward: false }))}
-            onPointerCancel={() => setPlayerControls((prev) => ({ ...prev, backward: false }))}
-            className="bg-[#1b2e24] active:bg-[#2f5a43] border border-[#e6d3a7]/25 text-[#f6f1e7] rounded-lg flex items-center justify-center text-base font-medium"
-          >
-            ↓
-          </button>
-          <button
-            type="button"
-            aria-label="Move right"
-            onPointerDown={() => setPlayerControls((prev) => ({ ...prev, right: true }))}
-            onPointerUp={() => setPlayerControls((prev) => ({ ...prev, right: false }))}
-            onPointerLeave={() => setPlayerControls((prev) => ({ ...prev, right: false }))}
-            onPointerCancel={() => setPlayerControls((prev) => ({ ...prev, right: false }))}
-            className="bg-[#1b2e24] active:bg-[#2f5a43] border border-[#e6d3a7]/25 text-[#f6f1e7] rounded-lg flex items-center justify-center text-base font-medium"
-          >
-            →
-          </button>
-        </div>
-      </div>
     </div>
   );
 };

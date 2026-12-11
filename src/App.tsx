@@ -510,6 +510,33 @@ export default function App() {
     dynamicPrompt,
   ]);
 
+  const level2TouchPrompt = useMemo<ContextualPromptInfo | null>(() => {
+    if (
+      isInLevel1Zone ||
+      gameStage !== 'LEVEL1_GAMEPLAY' ||
+      isPaused ||
+      isAnyModalOpen ||
+      memorySnapshot.airlockBusy ||
+      memorySnapshot.inspectMode !== 'none'
+    ) {
+      return null;
+    }
+    if (!memorySnapshot.promptPrimary && !memorySnapshot.promptSecondary) {
+      return null;
+    }
+    if (memorySnapshot.promptPrimary) {
+      return {
+        label: memorySnapshot.promptPrimary,
+        secondaryLabel: memorySnapshot.promptSecondary ?? undefined,
+        actionId: 'memory_primary',
+      };
+    }
+    return {
+      label: memorySnapshot.promptSecondary ?? 'Wave',
+      actionId: 'memory_secondary',
+    };
+  }, [isInLevel1Zone, gameStage, isPaused, isAnyModalOpen, memorySnapshot]);
+
   const handlePromptAction = useCallback((actionId: ContextualPromptInfo['actionId']) => {
     if (actionId === 'close_memory') {
       songExperienceManager.setSelectedMemory(null);
@@ -523,6 +550,10 @@ export default function App() {
       memoryActionsRef.current?.collectNearestAlbum();
     } else if (actionId === 'open_collection') {
       setIsJukeboxOpen(true);
+    } else if (actionId === 'memory_primary') {
+      memoryActionsRef.current?.interact();
+    } else if (actionId === 'memory_secondary') {
+      memoryActionsRef.current?.secondaryInteract();
     }
   }, []);
 
@@ -553,11 +584,12 @@ export default function App() {
         .join(' ');
 
   const showTouchControls =
-    isInLevel1Zone &&
     device.isTouchFirst &&
     gameStage === 'LEVEL1_GAMEPLAY' &&
     !isPaused &&
-    !isAnyModalOpen;
+    !isAnyModalOpen &&
+    !memorySnapshot.airlockBusy &&
+    memorySnapshot.inspectMode === 'none';
 
   return (
     <div
@@ -628,51 +660,32 @@ export default function App() {
       {(gameStage === 'LEVEL1_GAMEPLAY' || gameStage === 'LEVEL1_COMPLETION') && (
         <>
           {isInLevel1Zone ? (
-            <>
-              <Level1HUD
-                collectedIds={collectedIds}
-                totalCount={TOTAL_SONGS_COUNT}
-                activeExperience={activeExperience}
-                locationTitle={locationTitle}
-                isMuted={isMuted}
-                isHidden={isHudHidden || isAvatarOpen}
-                isSmallPhone={device.isSmallPhone}
-                isDevFlag={device.isDevFlag}
-                prompt={device.isTouchFirst ? null : level1Prompt}
-                onOpenJukebox={() => {
-                  setIsPaused(false);
-                  setIsJukeboxOpen(true);
-                }}
-                onOpenPause={() => setIsPaused(true)}
-                onToggleMute={handleToggleMute}
-                onPromptAction={handlePromptAction}
-                onSkipToLevel2={handleSkipToLevel2}
-              />
-              {showTouchControls && (
-                <TouchControls
-                  enabled={showTouchControls}
-                  touchSize={settings.touchSize}
-                  touchOpacity={settings.touchOpacity}
-                  leftHanded={settings.leftHanded}
-                  isPortrait={device.isPortrait}
-                  isShortLandscape={device.isShortLandscape}
-                  hasActiveExperience={
-                    activeExperience.status !== 'idle' && activeExperience.song !== null
-                  }
-                  prompt={level1Prompt}
-                  onPromptAction={handlePromptAction}
-                  onTapCanvas={(x, y) => memoryActionsRef.current?.tapCanvasAt(x, y)}
-                />
-              )}
-            </>
+            <Level1HUD
+              collectedIds={collectedIds}
+              totalCount={TOTAL_SONGS_COUNT}
+              activeExperience={activeExperience}
+              locationTitle={locationTitle}
+              isMuted={isMuted}
+              isHidden={isHudHidden || isAvatarOpen}
+              isSmallPhone={device.isSmallPhone}
+              isDevFlag={device.isDevFlag}
+              prompt={device.isTouchFirst ? null : level1Prompt}
+              onOpenJukebox={() => {
+                setIsPaused(false);
+                setIsJukeboxOpen(true);
+              }}
+              onOpenPause={() => setIsPaused(true)}
+              onToggleMute={handleToggleMute}
+              onPromptAction={handlePromptAction}
+              onSkipToLevel2={handleSkipToLevel2}
+            />
           ) : (
             <HUD
               collectedCount={collectedIds.length}
               totalCount={TOTAL_SONGS_COUNT}
               activeExperience={activeExperience}
               onOpenJukebox={() => setIsJukeboxOpen(true)}
-              playerControls={playerControls}
-              setPlayerControls={setPlayerControls}
+              onOpenSettings={() => setIsSettingsOpen(true)}
               locationTitle={locationTitle}
               hideControlsGuide={memorySnapshot.isFirstPerson}
               isTouchFirst={device.isTouchFirst}
@@ -682,6 +695,23 @@ export default function App() {
                 !memorySnapshot.isOnHavenExterior && !memorySnapshot.isInsideDome
               }
               onMuteChange={handleMuteChange}
+            />
+          )}
+
+          {showTouchControls && (
+            <TouchControls
+              enabled={showTouchControls}
+              touchSize={settings.touchSize}
+              touchOpacity={settings.touchOpacity}
+              leftHanded={settings.leftHanded}
+              isPortrait={device.isPortrait}
+              isShortLandscape={device.isShortLandscape}
+              hasActiveExperience={
+                activeExperience.status !== 'idle' && activeExperience.song !== null
+              }
+              prompt={isInLevel1Zone ? level1Prompt : level2TouchPrompt}
+              onPromptAction={handlePromptAction}
+              onTapCanvas={(x, y) => memoryActionsRef.current?.tapCanvasAt(x, y)}
             />
           )}
 
@@ -800,6 +830,7 @@ export default function App() {
           settings={settings}
           isTouchFirst={device.isTouchFirst}
           onClose={() => setIsSettingsOpen(false)}
+          onSkipToLevel2={handleSkipToLevel2}
         />
       )}
 

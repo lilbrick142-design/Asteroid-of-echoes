@@ -4,6 +4,7 @@ import {
   ARCHIVE_SHELF_POS,
   CONTROL_CENTER_POS,
   INTERIOR_FLOOR_Y,
+  LOUNGE_COFFEE_TABLE_POS,
   RESTING_BUNK_POS,
   STUDY_DESK_POS,
   WINDOW_STAND_POS,
@@ -20,7 +21,7 @@ const WAYPOINTS: RockyWaypoint[] = [
   {
     id: 'wp_resting_window',
     state: 'resting_window',
-    pos: new THREE.Vector3(-0.85, INTERIOR_FLOOR_Y, -104.8),
+    pos: new THREE.Vector3(-0.95, INTERIOR_FLOOR_Y, -104.7),
     lookAt: new THREE.Vector3(0, INTERIOR_FLOOR_Y + 0.9, -107.6),
     minStaySec: 8,
     maxStaySec: 15,
@@ -28,7 +29,7 @@ const WAYPOINTS: RockyWaypoint[] = [
   {
     id: 'wp_curious_desk',
     state: 'curious_desk',
-    pos: new THREE.Vector3(-5.15, INTERIOR_FLOOR_Y, -93.4),
+    pos: new THREE.Vector3(-4.95, INTERIOR_FLOOR_Y, -93.6),
     lookAt: STUDY_DESK_POS.clone().add(new THREE.Vector3(0, 0.75, 0)),
     minStaySec: 7,
     maxStaySec: 13,
@@ -36,15 +37,23 @@ const WAYPOINTS: RockyWaypoint[] = [
   {
     id: 'wp_control_console',
     state: 'inspecting_console',
-    pos: new THREE.Vector3(2.9, INTERIOR_FLOOR_Y, -96.5),
+    pos: new THREE.Vector3(3.15, INTERIOR_FLOOR_Y, -96.2),
     lookAt: CONTROL_CENTER_POS.clone(),
     minStaySec: 6,
     maxStaySec: 11,
   },
   {
+    id: 'wp_lounge_sofa',
+    state: 'resting_window',
+    pos: new THREE.Vector3(2.85, INTERIOR_FLOOR_Y, -102.9),
+    lookAt: LOUNGE_COFFEE_TABLE_POS.clone().add(new THREE.Vector3(0, 0.45, 0)),
+    minStaySec: 6,
+    maxStaySec: 12,
+  },
+  {
     id: 'wp_archive_shelf',
     state: 'watching_archive',
-    pos: new THREE.Vector3(5.35, INTERIOR_FLOOR_Y, -93.6),
+    pos: new THREE.Vector3(5.25, INTERIOR_FLOOR_Y, -93.4),
     lookAt: ARCHIVE_SHELF_POS.clone().add(new THREE.Vector3(0, 0.9, 0)),
     minStaySec: 7,
     maxStaySec: 12,
@@ -54,16 +63,18 @@ const WAYPOINTS: RockyWaypoint[] = [
 const _desiredDir = new THREE.Vector3();
 const _avoidPlayer = new THREE.Vector3();
 const _prevPos = new THREE.Vector3();
+const _tangentDir = new THREE.Vector3();
 
 /**
  * Autonomous state-machine navigation & social behavior controller for Rocky inside
- * The Memory Deck. Handles waypoint roaming across dome zones, escorting near the player,
- * non-blocking collision avoidance, anti-stuck recovery, and subtle chime/tap audio cues.
+ * The Memory Deck. Handles waypoint roaming across dome zones (including the NE lounge),
+ * escorting near the player, tangential obstacle avoidance, anti-stuck recovery,
+ * and subtle chime/tap audio cues.
  */
 export class RockyBehaviourController {
   public readonly character = new RockyCharacter();
   public state: RockyBehaviorState = 'resting_window';
-  public currentPos = new THREE.Vector3(-0.85, INTERIOR_FLOOR_Y, -104.8);
+  public currentPos = new THREE.Vector3(-0.95, INTERIOR_FLOOR_Y, -104.7);
 
   private currentYaw = Math.PI;
   private targetPos = WAYPOINTS[0].pos.clone();
@@ -73,6 +84,7 @@ export class RockyBehaviourController {
   private isMoving = false;
   private stuckTimer = 0;
   private tapStepTimer = 0;
+  private tangentSign = 1;
 
   constructor(
     private readonly onFootTap?: () => void,
@@ -85,7 +97,7 @@ export class RockyBehaviourController {
   public resetToWelcome(playerPos: THREE.Vector3) {
     this.waypointIndex = 0;
     this.state = 'waving_greeting';
-    this.currentPos.set(-1.1, INTERIOR_FLOOR_Y, -99.8);
+    this.currentPos.set(-1.15, INTERIOR_FLOOR_Y, -99.6);
     this.targetPos.copy(this.currentPos);
     this.targetLookAt.copy(playerPos);
     this.stayTimer = 3.8;
@@ -98,7 +110,7 @@ export class RockyBehaviourController {
     state: RockyBehaviorState,
     pos: THREE.Vector3,
     lookAt: THREE.Vector3,
-    gesture: 'wave' | 'curious_tilt' | 'chime_nod' = 'curious_tilt'
+    gesture: 'wave' | 'curious_tilt' | 'chime_nod' | 'inspect_object' = 'curious_tilt'
   ) {
     this.state = state;
     this.targetPos.copy(pos);
@@ -120,13 +132,13 @@ export class RockyBehaviourController {
 
   public reactToMemoryDiscovery(artifactPos: THREE.Vector3) {
     this.targetLookAt.copy(artifactPos);
-    this.character.triggerGesture('curious_tilt', 2.4);
+    this.character.triggerGesture('inspect_object', 2.5);
     this.onChime?.();
   }
 
   public setWaitingAtWindow() {
     this.state = 'resting_window';
-    this.targetPos.set(-1.45, INTERIOR_FLOOR_Y, -105.0);
+    this.targetPos.set(-1.4, INTERIOR_FLOOR_Y, -104.9);
     this.targetLookAt.copy(WINDOW_STAND_POS).add(new THREE.Vector3(0, 0.8, -2.5));
     this.stayTimer = 25.0;
     this.isMoving = this.currentPos.distanceTo(this.targetPos) > 0.3;
@@ -153,10 +165,12 @@ export class RockyBehaviourController {
         this.targetPos.z - this.currentPos.z
       );
       const dist = _desiredDir.length();
-      if (dist < 0.28) {
+      if (dist < 0.3) {
         this.isMoving = false;
         this.stuckTimer = 0;
         if (this.state === 'curious_desk' || this.state === 'watching_archive') {
+          this.character.triggerGesture('inspect_object', 2.0);
+        } else if (this.state === 'inspecting_console') {
           this.character.triggerGesture('curious_tilt', 1.8);
         }
       } else {
@@ -170,6 +184,12 @@ export class RockyBehaviourController {
             this.currentPos.z - playerPos.z
           ).divideScalar(distToPlayer);
           _desiredDir.addScaledVector(_avoidPlayer, 1.35).normalize();
+        }
+
+        // Add subtle tangential skirt bias if partially obstructed
+        if (this.stuckTimer > 0.45) {
+          _tangentDir.set(-_desiredDir.z * this.tangentSign, 0, _desiredDir.x * this.tangentSign);
+          _desiredDir.addScaledVector(_tangentDir, 0.85).normalize();
         }
 
         const speed = 1.45;
@@ -192,22 +212,21 @@ export class RockyBehaviourController {
           this.currentPos.x - _prevPos.x,
           this.currentPos.z - _prevPos.z
         );
-        if (movedDist < 0.15 * delta) {
+        if (movedDist < 0.16 * delta) {
           this.stuckTimer += delta;
           if (this.stuckTimer > 2.2) {
-            // Anti-stuck recovery: pick next clear waypoint
             this.stuckTimer = 0;
+            this.tangentSign *= -1;
             this.isMoving = false;
-            this.stayTimer = 1.5;
+            this.stayTimer = 1.2;
           }
         } else {
-          this.stuckTimer = 0;
+          this.stuckTimer = Math.max(0, this.stuckTimer - delta * 1.5);
         }
       }
     } else {
       // Stationary at current spot: count down to next organic wander
       this.stayTimer -= delta;
-      // Gently keep clear if player walks right onto Rocky
       if (distToPlayer < 1.08 && distToPlayer > 0.001) {
         const push = (1.08 - distToPlayer) * 0.5;
         this.currentPos.x += ((this.currentPos.x - playerPos.x) / distToPlayer) * push;
@@ -219,8 +238,7 @@ export class RockyBehaviourController {
       }
 
       if (this.stayTimer <= 0) {
-        // Choose next waypoint (sometimes escort loosely near player if far across dome)
-        if (distToPlayer > 11.5 && Math.random() < 0.45) {
+        if (distToPlayer > 10.5 && Math.random() < 0.45) {
           this.state = 'escorting_player';
           const angle = Math.atan2(
             this.currentPos.z - playerPos.z,
@@ -259,7 +277,7 @@ export class RockyBehaviourController {
           ) / delta
         : 0;
 
-    // Smooth orientation toward velocity when moving, or toward focus target when stopped
+    // Smooth orientation toward velocity when moving, or toward player/focus target when stopped
     let desiredYaw = this.currentYaw;
     if (actualSpeed > 0.12) {
       desiredYaw = Math.atan2(
@@ -295,7 +313,7 @@ export class RockyBehaviourController {
     const isRestingLow =
       !this.isMoving &&
       this.state === 'resting_window' &&
-      this.currentPos.distanceTo(RESTING_BUNK_POS) < 3.6;
+      this.currentPos.distanceTo(RESTING_BUNK_POS) < 4.5;
 
     this.character.rootGroup.position.copy(this.currentPos);
     this.character.rootGroup.rotation.y = this.currentYaw;

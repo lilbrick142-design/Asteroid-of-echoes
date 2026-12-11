@@ -390,6 +390,8 @@ export interface ContextualPromptInfo {
     | 'experience_primary'
     | 'experience_secondary'
     | 'toggle_camera'
+    | 'memory_primary'
+    | 'memory_secondary'
     | 'none';
 }
 

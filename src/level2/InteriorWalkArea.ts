@@ -16,18 +16,18 @@ export interface InteriorWalkAreaConfig {
 }
 
 const DEFAULT_RADIUS = 0.44;
-const DEFAULT_WALL_MARGIN = 0.72;
+const DEFAULT_WALL_MARGIN = 0.68;
 
 // South Airlock Foyer (walkable threshold connecting inside airlock door to main deck)
-const FOYER_MIN_X = -1.25;
-const FOYER_MAX_X = 1.25;
+const FOYER_MIN_X = -1.28;
+const FOYER_MAX_X = 1.28;
 const FOYER_MIN_Z = -84.4;
-const FOYER_MAX_Z = -80.4;
+const FOYER_MAX_Z = -80.95;
 
 // North Corridor throat connecting Main Dome to Observation & Resting Bay
-const OBS_CORRIDOR_HALF_W = 4.4;
-const OBS_CORRIDOR_MIN_Z = -103.5;
-const OBS_CORRIDOR_MAX_Z = -99.8;
+const OBS_CORRIDOR_HALF_W = 4.95;
+const OBS_CORRIDOR_MIN_Z = -103.6;
+const OBS_CORRIDOR_MAX_Z = -100.1;
 
 /**
  * Multi-pass continuous interior walk containment for The Memory Deck:
@@ -70,7 +70,7 @@ export function resolveInteriorWalkPoint(
 
     // 2. Boundary containment inside union of (Main Dome + Obs Bay + Foyer)
     const inFoyer =
-      pos.z > -83.2 &&
+      pos.z > -83.1 &&
       pos.z <= FOYER_MAX_Z - r &&
       Math.abs(pos.x) <= FOYER_MAX_X - r;
 
@@ -90,7 +90,6 @@ export function resolveInteriorWalkPoint(
 
       if (!insideMain && !insideObs && !inCorridor) {
         if (pos.z < -100.8) {
-          // Project onto Observation & Resting Bay arc
           const clampedZ = Math.min(pos.z, OBS_BAY_CENTER_Z + 1.2);
           const dx = pos.x - OBS_BAY_CENTER_X;
           const dz = clampedZ - OBS_BAY_CENTER_Z;
@@ -101,7 +100,6 @@ export function resolveInteriorWalkPoint(
           pos.x = THREE.MathUtils.clamp(pos.x, FOYER_MIN_X + r, FOYER_MAX_X - r);
           pos.z = Math.min(pos.z, FOYER_MAX_Z - r);
         } else {
-          // Project onto Main Dome perimeter
           const dx = pos.x - DOME_CENTER_X;
           const dz = pos.z - DOME_CENTER_Z;
           const len = Math.hypot(dx, dz) || 1;

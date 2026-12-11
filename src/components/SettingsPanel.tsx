@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X } from 'lucide-react';
+import { ArrowRight, Compass, X } from 'lucide-react';
 import { QualityPreference, SettingsState } from '../types';
 import { settingsStore } from '../services/settingsStore';
 import { L1HoldDestructiveButton, L1Slider, L1Toggle } from '../ui/primitives';
@@ -8,6 +8,7 @@ interface SettingsPanelProps {
   settings: SettingsState;
   isTouchFirst: boolean;
   onClose: () => void;
+  onSkipToLevel2?: () => void;
 }
 
 type SettingsTab = 'controls' | 'graphics' | 'audio' | 'accessibility';
@@ -24,6 +25,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   settings,
   isTouchFirst,
   onClose,
+  onSkipToLevel2,
 }) => {
   const [tab, setTab] = useState<SettingsTab>('controls');
 
@@ -163,6 +165,34 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 checked={settings.leftHanded}
                 onChange={(v) => settingsStore.update({ leftHanded: v })}
               />
+
+              {onSkipToLevel2 && (
+                <>
+                  <div className="l1-hairline my-3" />
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-1">
+                    <div className="min-w-0">
+                      <div className="text-[11px] uppercase tracking-[0.2em] text-[#e3b29c]/85">
+                        Level Navigation
+                      </div>
+                      <div className="text-sm text-[#f3eef8] font-medium mt-0.5">
+                        The Memory Deck (Level 2)
+                      </div>
+                      <p className="text-xs text-[#f3eef8]/60 mt-0.5 leading-snug">
+                        Travel directly to the observation dome exterior airlock.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onSkipToLevel2}
+                      className="l1-btn-secondary min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-medium text-[#f1dfb4] whitespace-nowrap cursor-pointer shrink-0"
+                    >
+                      <Compass className="w-4 h-4 text-[#e3b29c]" />
+                      <span>Skip to Level 2</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </>
+              )}
             </>
           )}
 
