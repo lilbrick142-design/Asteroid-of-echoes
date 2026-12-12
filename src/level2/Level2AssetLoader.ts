@@ -41,29 +41,29 @@ export interface CeilingLightPlacement {
 const gltfLoader = new GLTFLoader();
 const gltfCache = new Map<Level2AssetKey, Promise<GLTF>>();
 
-// Warm retro-futuristic interior palette matching FurnitureLoader.ts & MemoryDeckInterior
+// Unified 6-tone retro-futuristic habitat palette
 const PALETTE = {
-  ivory: new THREE.Color(0xdad2c3),
-  panelGrey: new THREE.Color(0x6e7888),
-  darkSlate: new THREE.Color(0x252b37),
-  ribMetal: new THREE.Color(0x475161),
-  brightMetal: new THREE.Color(0x9ca5b3),
-  nickelBrass: new THREE.Color(0xc2aa82),
-  copperPipe: new THREE.Color(0xb26640),
-  tealPipe: new THREE.Color(0x426a80),
-  pipeGrey: new THREE.Color(0x5b6474),
-  valveCrimson: new THREE.Color(0x9c453a),
-  hazardAmber: new THREE.Color(0xc5863d),
-  opalGlow: new THREE.Color(0xfff0d4),
-  opalEmissive: new THREE.Color(0xffc982),
-  glowAmber: new THREE.Color(0xf0ad66),
-  glowCyan: new THREE.Color(0x6eb4de),
-  glowWhite: new THREE.Color(0xf4ead8),
-  glowRed: new THREE.Color(0xcf584a),
-  glowGreen: new THREE.Color(0x6eb58c),
-  glowPurple: new THREE.Color(0x8e74b8),
-  screenBg: new THREE.Color(0x162232),
-  screenEmissive: new THREE.Color(0x3f789e),
+  ivory: new THREE.Color(0xd8d0c0),
+  panelGrey: new THREE.Color(0x525d6b),
+  darkSlate: new THREE.Color(0x242a34),
+  ribMetal: new THREE.Color(0x363e4a),
+  brightMetal: new THREE.Color(0x9ea3ab),
+  nickelBrass: new THREE.Color(0xb49a68),
+  copperPipe: new THREE.Color(0x8e5d3e),
+  tealPipe: new THREE.Color(0x263d45),
+  pipeGrey: new THREE.Color(0x4b5360),
+  valveCrimson: new THREE.Color(0x8c4638),
+  hazardAmber: new THREE.Color(0xb77c43),
+  opalGlow: new THREE.Color(0xf6ead6),
+  opalEmissive: new THREE.Color(0xdfab6e),
+  glowAmber: new THREE.Color(0xb77c43),
+  glowCyan: new THREE.Color(0x5f96a0),
+  glowWhite: new THREE.Color(0xf0e4cf),
+  glowRed: new THREE.Color(0xa64e42),
+  glowGreen: new THREE.Color(0x5d947a),
+  glowPurple: new THREE.Color(0x7a6894),
+  screenBg: new THREE.Color(0x162229),
+  screenEmissive: new THREE.Color(0x4a7b86),
 };
 
 function loadSharedLevel2Gltf(key: Level2AssetKey): Promise<GLTF> {
@@ -109,106 +109,106 @@ function harmonizeLevel2Material(
 
   if (n === 'Panel_White' || n === 'White_Metal') {
     cloned.color.copy(PALETTE.ivory);
-    cloned.roughness = 0.5;
-    cloned.metalness = 0.16;
+    cloned.roughness = 0.54;
+    cloned.metalness = 0.12;
   } else if (n === 'Panel_Grey') {
     cloned.color.copy(PALETTE.panelGrey);
-    cloned.roughness = 0.48;
-    cloned.metalness = 0.34;
+    cloned.roughness = 0.5;
+    cloned.metalness = 0.3;
   } else if (n === 'Metal_Dark' || n === 'Dark' || n === 'Core' || n === 'Cable_Black') {
     cloned.color.copy(PALETTE.darkSlate);
-    cloned.roughness = 0.54;
-    cloned.metalness = 0.44;
+    cloned.roughness = 0.56;
+    cloned.metalness = 0.4;
   } else if (n === 'Metal_Grey' || n === 'Grate' || n === 'Floor_Panel' || n === 'Floor_Tread') {
     cloned.color.copy(PALETTE.ribMetal);
-    cloned.roughness = 0.44;
-    cloned.metalness = 0.6;
+    cloned.roughness = 0.46;
+    cloned.metalness = 0.56;
   } else if (n === 'Metal_Bright') {
-    cloned.color.copy(PALETTE.brightMetal);
-    cloned.roughness = 0.3;
-    cloned.metalness = 0.78;
+    cloned.color.copy(PALETTE.nickelBrass);
+    cloned.roughness = 0.36;
+    cloned.metalness = 0.72;
   } else if (n === 'Nickel') {
     cloned.color.copy(PALETTE.nickelBrass);
-    cloned.roughness = 0.32;
-    cloned.metalness = 0.76;
+    cloned.roughness = 0.34;
+    cloned.metalness = 0.78;
   } else if (n === 'Opal') {
     cloned.color.copy(PALETTE.opalGlow);
     cloned.emissive.copy(PALETTE.opalEmissive);
-    cloned.emissiveIntensity = 0.92 * emissiveScale;
-    cloned.roughness = 0.24;
-    cloned.metalness = 0.05;
+    cloned.emissiveIntensity = 0.58 * emissiveScale;
+    cloned.roughness = 0.28;
+    cloned.metalness = 0.04;
   } else if (n === 'Pipe_Orange' || n === 'Paint_Orange') {
     cloned.color.copy(PALETTE.copperPipe);
-    cloned.roughness = 0.46;
-    cloned.metalness = 0.44;
+    cloned.roughness = 0.48;
+    cloned.metalness = 0.42;
   } else if (n === 'Pipe_Blue') {
     cloned.color.copy(PALETTE.tealPipe);
-    cloned.roughness = 0.46;
-    cloned.metalness = 0.44;
+    cloned.roughness = 0.48;
+    cloned.metalness = 0.42;
   } else if (n === 'Pipe_Grey') {
     cloned.color.copy(PALETTE.pipeGrey);
-    cloned.roughness = 0.44;
-    cloned.metalness = 0.6;
+    cloned.roughness = 0.46;
+    cloned.metalness = 0.58;
   } else if (n === 'Valve_Red' || n === 'Cable_Red') {
     cloned.color.copy(PALETTE.valveCrimson);
     cloned.roughness = 0.52;
-    cloned.metalness = 0.22;
+    cloned.metalness = 0.2;
   } else if (n === 'Hazard' || n === 'Cable_Yellow') {
     cloned.color.copy(PALETTE.hazardAmber);
-    cloned.roughness = 0.54;
-    cloned.metalness = 0.25;
+    cloned.roughness = 0.56;
+    cloned.metalness = 0.22;
   } else if (n === 'Glow_Cyan') {
     cloned.color.copy(PALETTE.glowCyan);
     cloned.emissive.copy(PALETTE.glowCyan);
-    cloned.emissiveIntensity = 0.58 * emissiveScale;
-    cloned.roughness = 0.25;
+    cloned.emissiveIntensity = 0.28 * emissiveScale;
+    cloned.roughness = 0.3;
   } else if (n === 'Glow_Amber') {
     cloned.color.copy(PALETTE.glowAmber);
     cloned.emissive.copy(PALETTE.glowAmber);
-    cloned.emissiveIntensity = 0.72 * emissiveScale;
-    cloned.roughness = 0.25;
+    cloned.emissiveIntensity = 0.42 * emissiveScale;
+    cloned.roughness = 0.28;
   } else if (n === 'Glow_White') {
     cloned.color.copy(PALETTE.glowWhite);
     cloned.emissive.copy(PALETTE.opalEmissive);
-    cloned.emissiveIntensity = 0.78 * emissiveScale;
-    cloned.roughness = 0.24;
+    cloned.emissiveIntensity = 0.46 * emissiveScale;
+    cloned.roughness = 0.28;
   } else if (n === 'Glow_Red') {
     cloned.color.copy(PALETTE.glowRed);
     cloned.emissive.copy(PALETTE.glowRed);
-    cloned.emissiveIntensity = 0.52 * emissiveScale;
-    cloned.roughness = 0.28;
+    cloned.emissiveIntensity = 0.32 * emissiveScale;
+    cloned.roughness = 0.3;
   } else if (n === 'Glow_Green') {
     cloned.color.copy(PALETTE.glowGreen);
     cloned.emissive.copy(PALETTE.glowGreen);
-    cloned.emissiveIntensity = 0.48 * emissiveScale;
-    cloned.roughness = 0.28;
+    cloned.emissiveIntensity = 0.3 * emissiveScale;
+    cloned.roughness = 0.3;
   } else if (n === 'Glow_Purple') {
     cloned.color.copy(PALETTE.glowPurple);
     cloned.emissive.copy(PALETTE.glowPurple);
-    cloned.emissiveIntensity = 0.48 * emissiveScale;
-    cloned.roughness = 0.28;
+    cloned.emissiveIntensity = 0.28 * emissiveScale;
+    cloned.roughness = 0.3;
   } else if (n === 'Holo' || n === 'Holo_Beam') {
     cloned.color.copy(PALETTE.glowCyan);
     cloned.emissive.copy(PALETTE.glowCyan);
-    cloned.emissiveIntensity = 0.7 * emissiveScale;
+    cloned.emissiveIntensity = 0.38 * emissiveScale;
     cloned.transparent = true;
-    cloned.opacity = n === 'Holo_Beam' ? 0.28 : 0.44;
+    cloned.opacity = n === 'Holo_Beam' ? 0.22 : 0.34;
     cloned.depthWrite = false;
   } else if (n === 'Screen' || n === 'Screens') {
     cloned.color.copy(PALETTE.screenBg);
     cloned.emissive.copy(PALETTE.screenEmissive);
-    cloned.emissiveIntensity = 0.46 * emissiveScale;
-    cloned.roughness = 0.2;
-    cloned.metalness = 0.26;
+    cloned.emissiveIntensity = 0.32 * emissiveScale;
+    cloned.roughness = 0.22;
+    cloned.metalness = 0.24;
   } else if (n === 'Glass') {
     cloned.transparent = true;
-    cloned.opacity = 0.42;
+    cloned.opacity = 0.38;
     cloned.roughness = 0.14;
     cloned.metalness = 0.14;
     cloned.depthWrite = false;
   } else if (n === 'Decals') {
     cloned.color.copy(PALETTE.hazardAmber);
-    cloned.roughness = 0.48;
+    cloned.roughness = 0.5;
   }
 
   return cloned;

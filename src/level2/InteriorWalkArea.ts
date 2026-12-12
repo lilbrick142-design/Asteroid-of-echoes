@@ -6,9 +6,14 @@ import {
   OBS_BAY_CENTER_X,
   OBS_BAY_CENTER_Z,
   OBS_BAY_RADIUS,
+  pushOutCurvedArc,
   pushOutOrientedBox,
 } from './layout';
-import { InteriorCollider, OrientedBoxCollider2D } from './types';
+import {
+  CurvedArcCollider2D,
+  InteriorCollider,
+  OrientedBoxCollider2D,
+} from './types';
 
 export interface InteriorWalkAreaConfig {
   entityRadius?: number;
@@ -16,37 +21,38 @@ export interface InteriorWalkAreaConfig {
 }
 
 const DEFAULT_RADIUS = 0.44;
-const DEFAULT_WALL_MARGIN = 0.68;
+const DEFAULT_WALL_MARGIN = 0.54;
 
-// South Airlock Foyer (walkable threshold connecting inside airlock door to main deck)
+// South Airlock Foyer (terminates flush at dome entrance portal Z = -81.4)
 const FOYER_MIN_X = -1.28;
 const FOYER_MAX_X = 1.28;
-const FOYER_MIN_Z = -84.4;
-const FOYER_MAX_Z = -80.95;
+const FOYER_MIN_Z = -83.2;
+const FOYER_MAX_Z = -78.15;
 
-// North Corridor throat connecting Main Dome to Observation & Resting Bay
+// North Corridor throat connecting Main Dome to Observation Lounge Bay
 const OBS_CORRIDOR_HALF_W = 4.95;
 const OBS_CORRIDOR_MIN_Z = -103.6;
-const OBS_CORRIDOR_MAX_Z = -100.1;
+const OBS_CORRIDOR_MAX_Z = -99.8;
 
 /**
  * Multi-pass continuous interior walk containment for The Memory Deck:
- * Smooth union of Main Dome circular floor + North Observation & Resting Bay + South Airlock Foyer,
- * followed by circular + oriented-box push-out against furniture and consoles.
+ * Smooth union of Main Dome + North Observation Lounge + South Airlock Foyer,
+ * combined with curved partition bulkhead arcs, structural walls, and furniture colliders.
  */
 export function resolveInteriorWalkPoint(
   pos: THREE.Vector3,
   circleColliders: readonly InteriorCollider[],
   boxColliders: readonly OrientedBoxCollider2D[],
-  config?: InteriorWalkAreaConfig
+  config?: InteriorWalkAreaConfig,
+  arcColliders: readonly CurvedArcCollider2D[] = []
 ): THREE.Vector3 {
   const r = config?.entityRadius ?? DEFAULT_RADIUS;
   const wallMargin = config?.wallMargin ?? DEFAULT_WALL_MARGIN;
   const maxMainR = DOME_MAIN_RADIUS - wallMargin - r;
   const maxObsR = OBS_BAY_RADIUS - wallMargin - r;
 
-  for (let pass = 0; pass < 3; pass++) {
-    // 1. Furniture push-out (circular + oriented boxes)
+  for (let pass = 0; pass < 4; pass++) {
+    // 1. Furniture & equipment push-out (circles + oriented boxes)
     for (let i = 0; i < circleColliders.length; i++) {
       const c = circleColliders[i];
       const dx = pos.x - c.x;
@@ -68,9 +74,14 @@ export function resolveInteriorWalkPoint(
       pushOutOrientedBox(pos, boxColliders[i], r);
     }
 
-    // 2. Boundary containment inside union of (Main Dome + Obs Bay + Foyer)
+    // 2. Curved interior partition arcs
+    for (let i = 0; i < arcColliders.length; i++) {
+      pushOutCurvedArc(pos, arcColliders[i], r);
+    }
+
+    // 3. Outer hull boundary containment (Main Dome + Observation Bay + Airlock Foyer)
     const inFoyer =
-      pos.z > -83.1 &&
+      pos.z >= FOYER_MIN_Z &&
       pos.z <= FOYER_MAX_Z - r &&
       Math.abs(pos.x) <= FOYER_MAX_X - r;
 
@@ -96,7 +107,7 @@ export function resolveInteriorWalkPoint(
           const len = Math.hypot(dx, dz) || 1;
           pos.x = OBS_BAY_CENTER_X + (dx / len) * maxObsR;
           pos.z = OBS_BAY_CENTER_Z + (dz / len) * maxObsR;
-        } else if (pos.z > -82.0 && Math.abs(pos.x) < 1.35) {
+        } else if (pos.z > -81.4 && Math.abs(pos.x) < 1.35) {
           pos.x = THREE.MathUtils.clamp(pos.x, FOYER_MIN_X + r, FOYER_MAX_X - r);
           pos.z = Math.min(pos.z, FOYER_MAX_Z - r);
         } else {

@@ -2165,9 +2165,41 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
 
       // Atmospheric Grading: Level 2 Dome / Exterior vs Level 1 LightingArc baseline
       if (noActiveExp && (mood.isInsideDome || mood.isOnHavenExterior)) {
-        const targetFogDensity = mood.isInsideDome ? 0.0011 : baseline.fogDensity * 0.72;
+        const targetFogDensity = mood.isInsideDome ? 0.00085 : baseline.fogDensity * 0.72;
         fog.color.lerp(baseline.fogColor, 1 - Math.exp(-3 * delta));
         fog.density = THREE.MathUtils.damp(fog.density, targetFogDensity, 4, delta);
+
+        const lightDamp = 4.5;
+        ambientLight.intensity = THREE.MathUtils.damp(
+          ambientLight.intensity,
+          mood.isInsideDome ? 0.26 : baseline.ambientIntensity,
+          lightDamp,
+          delta
+        );
+        hemiLight.intensity = THREE.MathUtils.damp(
+          hemiLight.intensity,
+          mood.isInsideDome ? 0.18 : baseline.hemiIntensity,
+          lightDamp,
+          delta
+        );
+        sunLight.intensity = THREE.MathUtils.damp(
+          sunLight.intensity,
+          mood.isInsideDome ? 0.12 : baseline.sunIntensity,
+          lightDamp,
+          delta
+        );
+        cyanPointLight.intensity = THREE.MathUtils.damp(
+          cyanPointLight.intensity,
+          mood.isInsideDome ? 0.14 : baseline.cyanLightIntensity,
+          lightDamp,
+          delta
+        );
+        pinkPointLight.intensity = THREE.MathUtils.damp(
+          pinkPointLight.intensity,
+          mood.isInsideDome ? 0.14 : baseline.pinkLightIntensity,
+          lightDamp,
+          delta
+        );
 
         const targetExposure = mood.isInsideDome
           ? THREE.MathUtils.lerp(0.96, 0.9, mood.spotlightAlpha)
@@ -2180,7 +2212,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         );
         scene.environmentIntensity = THREE.MathUtils.damp(
           scene.environmentIntensity,
-          baseline.environmentIntensity,
+          mood.isInsideDome ? baseline.environmentIntensity * 0.65 : baseline.environmentIntensity,
           5,
           delta
         );

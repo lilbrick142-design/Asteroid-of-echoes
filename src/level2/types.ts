@@ -221,6 +221,18 @@ export interface OrientedBoxCollider2D {
   label?: string;
 }
 
+export interface CurvedArcCollider2D {
+  id: string;
+  cx: number;
+  cz: number;
+  innerR: number;
+  outerR: number;
+  /** Angle in radians following CylinderGeometry/Dome convention: 0 = +Z (South), +PI/2 = +X (East), +-PI = -Z (North), -PI/2 = -X (West) */
+  thetaStart: number;
+  thetaEnd: number;
+  label?: string;
+}
+
 export type Level2AudioCategory =
   | 'airlock_door'
   | 'airlock_pressurize'

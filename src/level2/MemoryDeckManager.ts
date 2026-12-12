@@ -18,10 +18,12 @@ import {
   ARCHIVE_CALENDAR_WORLD_POS,
   ARCHIVE_SHELF_YAW,
   CONTROL_CENTER_POS,
+  CONTROL_CONSOLE_W_POS,
   FIRST_PERSON_EYE_HEIGHT,
   HAVEN_BASE_Y,
   HAVEN_CENTER_Z,
   INTERIOR_AIRLOCK_EXIT_POS,
+  INTERIOR_ENTRY_STAND_POS,
   INTERIOR_FLOOR_Y,
   MAGNETIC_BOARD_WORLD_POS,
   STUDY_DESK_POS,
@@ -95,7 +97,7 @@ export class MemoryDeckManager {
   private airlockTimer = 0;
   private cameraRevealTimer = 0;
 
-  private readonly fpPos = new THREE.Vector3(0, INTERIOR_FLOOR_Y, -84.0);
+  private readonly fpPos = INTERIOR_ENTRY_STAND_POS.clone();
   private fpYaw = 0;
   private fpPitch = -0.04;
   private fpSpeedNorm = 0;
@@ -344,7 +346,7 @@ export class MemoryDeckManager {
     this.exterior.rootGroup.visible = false;
     this.interior.rootGroup.visible = true;
     this.handsRig.rootGroup.visible = true;
-    this.fpPos.set(0, INTERIOR_FLOOR_Y, -84.0);
+    this.fpPos.copy(INTERIOR_ENTRY_STAND_POS);
     this.fpYaw = 0; // Look straight North into Control Room & Observation Window
     this.fpPitch = -0.04;
     this.chapterBannerTimer = 5.2;
@@ -740,8 +742,8 @@ export class MemoryDeckManager {
         this.audio.play('switch_click');
         this.rocky.guideTowardSpot(
           'inspecting_console',
-          new THREE.Vector3(-2.6, INTERIOR_FLOOR_Y, -96.5),
-          CONTROL_CENTER_POS,
+          new THREE.Vector3(-1.45, INTERIOR_FLOOR_Y, -94.15),
+          CONTROL_CONSOLE_W_POS.clone().lerp(CONTROL_CENTER_POS, 0.2),
           'chime_nod'
         );
         break;
@@ -810,7 +812,7 @@ export class MemoryDeckManager {
       if (nextIdx === 1) {
         this.rocky.guideTowardSpot(
           'curious_desk',
-          new THREE.Vector3(-5.1, INTERIOR_FLOOR_Y, -93.4),
+          new THREE.Vector3(-6.85, INTERIOR_FLOOR_Y, -91.25),
           STUDY_DESK_POS,
           'curious_tilt'
         );
@@ -962,7 +964,8 @@ export class MemoryDeckManager {
       elapsed,
       this.fpPos,
       this.interior.getCircleColliders(),
-      this.interior.getBoxColliders()
+      this.interior.getBoxColliders(),
+      this.interior.getArcColliders()
     );
 
     // Gather unified keyboard + touch virtual joystick/pad input
@@ -1049,7 +1052,9 @@ export class MemoryDeckManager {
       resolveInteriorWalkPoint(
         this.fpPos,
         this.interior.getCircleColliders(),
-        this.interior.getBoxColliders()
+        this.interior.getBoxColliders(),
+        undefined,
+        this.interior.getArcColliders()
       );
       this.fpPos.y = INTERIOR_FLOOR_Y;
       this.syncCameraFromFp();

@@ -3,6 +3,8 @@ import { resolveInteriorWalkPoint } from './InteriorWalkArea';
 import {
   ARCHIVE_SHELF_POS,
   CONTROL_CENTER_POS,
+  CONTROL_CONSOLE_W_POS,
+  ENERGY_CORE_POS,
   INTERIOR_FLOOR_Y,
   LOUNGE_COFFEE_TABLE_POS,
   RESTING_BUNK_POS,
@@ -11,6 +13,7 @@ import {
 } from './layout';
 import { RockyCharacter } from './RockyCharacter';
 import {
+  CurvedArcCollider2D,
   InteriorCollider,
   OrientedBoxCollider2D,
   RockyBehaviorState,
@@ -21,42 +24,50 @@ const WAYPOINTS: RockyWaypoint[] = [
   {
     id: 'wp_resting_window',
     state: 'resting_window',
-    pos: new THREE.Vector3(-0.95, INTERIOR_FLOOR_Y, -104.7),
+    pos: new THREE.Vector3(-0.85, INTERIOR_FLOOR_Y, -104.85),
     lookAt: new THREE.Vector3(0, INTERIOR_FLOOR_Y + 0.9, -107.6),
     minStaySec: 8,
     maxStaySec: 15,
   },
   {
-    id: 'wp_curious_desk',
-    state: 'curious_desk',
-    pos: new THREE.Vector3(-4.95, INTERIOR_FLOOR_Y, -93.6),
-    lookAt: STUDY_DESK_POS.clone().add(new THREE.Vector3(0, 0.75, 0)),
-    minStaySec: 7,
-    maxStaySec: 13,
-  },
-  {
-    id: 'wp_control_console',
-    state: 'inspecting_console',
-    pos: new THREE.Vector3(3.15, INTERIOR_FLOOR_Y, -96.2),
-    lookAt: CONTROL_CENTER_POS.clone(),
-    minStaySec: 6,
-    maxStaySec: 11,
-  },
-  {
     id: 'wp_lounge_sofa',
     state: 'resting_window',
-    pos: new THREE.Vector3(2.85, INTERIOR_FLOOR_Y, -102.9),
+    pos: new THREE.Vector3(-0.85, INTERIOR_FLOOR_Y, -103.65),
     lookAt: LOUNGE_COFFEE_TABLE_POS.clone().add(new THREE.Vector3(0, 0.45, 0)),
     minStaySec: 6,
     maxStaySec: 12,
   },
   {
+    id: 'wp_control_console',
+    state: 'inspecting_console',
+    pos: new THREE.Vector3(-1.45, INTERIOR_FLOOR_Y, -94.15),
+    lookAt: CONTROL_CONSOLE_W_POS.clone().lerp(CONTROL_CENTER_POS, 0.25),
+    minStaySec: 6,
+    maxStaySec: 11,
+  },
+  {
+    id: 'wp_curious_desk',
+    state: 'curious_desk',
+    pos: new THREE.Vector3(-6.85, INTERIOR_FLOOR_Y, -91.25),
+    lookAt: STUDY_DESK_POS.clone().add(new THREE.Vector3(0, 0.75, 0)),
+    minStaySec: 7,
+    maxStaySec: 13,
+  },
+  {
     id: 'wp_archive_shelf',
     state: 'watching_archive',
-    pos: new THREE.Vector3(5.25, INTERIOR_FLOOR_Y, -93.4),
+    pos: new THREE.Vector3(7.35, INTERIOR_FLOOR_Y, -95.25),
     lookAt: ARCHIVE_SHELF_POS.clone().add(new THREE.Vector3(0, 0.9, 0)),
     minStaySec: 7,
     maxStaySec: 12,
+  },
+  {
+    id: 'wp_eng_inspect',
+    state: 'inspecting_console',
+    pos: new THREE.Vector3(6.05, INTERIOR_FLOOR_Y, -86.95),
+    lookAt: ENERGY_CORE_POS.clone().add(new THREE.Vector3(0, 0.85, 0)),
+    minStaySec: 6,
+    maxStaySec: 10,
   },
 ];
 
@@ -97,7 +108,7 @@ export class RockyBehaviourController {
   public resetToWelcome(playerPos: THREE.Vector3) {
     this.waypointIndex = 0;
     this.state = 'waving_greeting';
-    this.currentPos.set(-1.15, INTERIOR_FLOOR_Y, -99.6);
+    this.currentPos.set(-1.25, INTERIOR_FLOOR_Y, -97.2);
     this.targetPos.copy(this.currentPos);
     this.targetLookAt.copy(playerPos);
     this.stayTimer = 3.8;
@@ -138,7 +149,7 @@ export class RockyBehaviourController {
 
   public setWaitingAtWindow() {
     this.state = 'resting_window';
-    this.targetPos.set(-1.4, INTERIOR_FLOOR_Y, -104.9);
+    this.targetPos.set(-0.95, INTERIOR_FLOOR_Y, -104.95);
     this.targetLookAt.copy(WINDOW_STAND_POS).add(new THREE.Vector3(0, 0.8, -2.5));
     this.stayTimer = 25.0;
     this.isMoving = this.currentPos.distanceTo(this.targetPos) > 0.3;
@@ -149,7 +160,8 @@ export class RockyBehaviourController {
     elapsed: number,
     playerPos: THREE.Vector3,
     circleColliders: readonly InteriorCollider[],
-    boxColliders: readonly OrientedBoxCollider2D[]
+    boxColliders: readonly OrientedBoxCollider2D[],
+    arcColliders: readonly CurvedArcCollider2D[] = []
   ) {
     _prevPos.copy(this.currentPos);
 
@@ -203,10 +215,16 @@ export class RockyBehaviourController {
           this.currentPos.z += ((this.currentPos.z - playerPos.z) / distToPlayer) * push;
         }
 
-        resolveInteriorWalkPoint(this.currentPos, circleColliders, boxColliders, {
-          entityRadius: 0.52,
-          wallMargin: 0.78,
-        });
+        resolveInteriorWalkPoint(
+          this.currentPos,
+          circleColliders,
+          boxColliders,
+          {
+            entityRadius: 0.52,
+            wallMargin: 0.78,
+          },
+          arcColliders
+        );
 
         const movedDist = Math.hypot(
           this.currentPos.x - _prevPos.x,
@@ -231,10 +249,16 @@ export class RockyBehaviourController {
         const push = (1.08 - distToPlayer) * 0.5;
         this.currentPos.x += ((this.currentPos.x - playerPos.x) / distToPlayer) * push;
         this.currentPos.z += ((this.currentPos.z - playerPos.z) / distToPlayer) * push;
-        resolveInteriorWalkPoint(this.currentPos, circleColliders, boxColliders, {
-          entityRadius: 0.52,
-          wallMargin: 0.78,
-        });
+        resolveInteriorWalkPoint(
+          this.currentPos,
+          circleColliders,
+          boxColliders,
+          {
+            entityRadius: 0.52,
+            wallMargin: 0.78,
+          },
+          arcColliders
+        );
       }
 
       if (this.stayTimer <= 0) {
@@ -249,10 +273,16 @@ export class RockyBehaviourController {
             INTERIOR_FLOOR_Y,
             playerPos.z + Math.sin(angle) * 2.8
           );
-          resolveInteriorWalkPoint(this.targetPos, circleColliders, boxColliders, {
-            entityRadius: 0.56,
-            wallMargin: 0.85,
-          });
+          resolveInteriorWalkPoint(
+            this.targetPos,
+            circleColliders,
+            boxColliders,
+            {
+              entityRadius: 0.56,
+              wallMargin: 0.85,
+            },
+            arcColliders
+          );
           this.targetLookAt.copy(playerPos);
           this.stayTimer = 6.5;
           this.isMoving = true;

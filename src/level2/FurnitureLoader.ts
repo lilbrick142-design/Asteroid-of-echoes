@@ -20,17 +20,17 @@ export interface FurnitureMountOptions {
 const loader = new GLTFLoader();
 const gltfCache = new Map<FurnitureModelKey, Promise<GLTF>>();
 
-const COLOR_WARM_IVORY = new THREE.Color(0xdad2c3);
-const COLOR_SHELL_GREY = new THREE.Color(0x959ead);
-const COLOR_GRAPHITE = new THREE.Color(0x282f3c);
-const COLOR_CHROME = new THREE.Color(0x8c96a5);
-const COLOR_CUSHION_GREY = new THREE.Color(0x3a4250);
-const COLOR_CUSHION_BLUE = new THREE.Color(0x3a5470);
-const COLOR_GLOW_CYAN = new THREE.Color(0x78bee8);
-const COLOR_GLOW_ORANGE = new THREE.Color(0xf0ad66);
-const COLOR_GLOW_WHITE = new THREE.Color(0xf4ead8);
-const COLOR_SCREEN_BG = new THREE.Color(0x162232);
-const COLOR_SCREEN_EMISSIVE = new THREE.Color(0x3a6e94);
+const COLOR_WARM_IVORY = new THREE.Color(0xd8d0c0);
+const COLOR_SHELL_GREY = new THREE.Color(0x525d6b);
+const COLOR_GRAPHITE = new THREE.Color(0x242a34);
+const COLOR_CHROME = new THREE.Color(0xb49a68); // Warm brass metal hardware
+const COLOR_CUSHION_GREY = new THREE.Color(0x263d45); // Deep teal upholstery
+const COLOR_CUSHION_BLUE = new THREE.Color(0x36525b); // Muted deep teal bedding
+const COLOR_GLOW_CYAN = new THREE.Color(0x5f96a0); // Muted teal indicator
+const COLOR_GLOW_ORANGE = new THREE.Color(0xb77c43); // Muted amber trim
+const COLOR_GLOW_WHITE = new THREE.Color(0xefe3ce);
+const COLOR_SCREEN_BG = new THREE.Color(0x162229);
+const COLOR_SCREEN_EMISSIVE = new THREE.Color(0x4c7e89);
 
 function loadSharedFurnitureGltf(key: FurnitureModelKey): Promise<GLTF> {
   let p = gltfCache.get(key);
@@ -63,20 +63,20 @@ function harmonizeFurnitureMaterial(mat: THREE.Material): THREE.Material {
 
   if (n.includes('Shell_White')) {
     cloned.color.copy(COLOR_WARM_IVORY);
-    cloned.roughness = 0.48;
-    cloned.metalness = 0.16;
+    cloned.roughness = 0.52;
+    cloned.metalness = 0.1;
   } else if (n.includes('Shell_Grey')) {
     cloned.color.copy(COLOR_SHELL_GREY);
-    cloned.roughness = 0.44;
-    cloned.metalness = 0.34;
+    cloned.roughness = 0.48;
+    cloned.metalness = 0.28;
   } else if (n.includes('Graphite')) {
     cloned.color.copy(COLOR_GRAPHITE);
-    cloned.roughness = 0.54;
-    cloned.metalness = 0.38;
+    cloned.roughness = 0.56;
+    cloned.metalness = 0.34;
   } else if (n.includes('Chrome')) {
     cloned.color.copy(COLOR_CHROME);
-    cloned.roughness = 0.28;
-    cloned.metalness = 0.78;
+    cloned.roughness = 0.34;
+    cloned.metalness = 0.76;
   } else if (n.includes('Cushion_Grey')) {
     cloned.color.copy(COLOR_CUSHION_GREY);
     cloned.roughness = 0.86;
@@ -88,28 +88,28 @@ function harmonizeFurnitureMaterial(mat: THREE.Material): THREE.Material {
   } else if (n.includes('Glow_Cyan')) {
     cloned.color.copy(COLOR_GLOW_CYAN);
     cloned.emissive.copy(COLOR_GLOW_CYAN);
-    cloned.emissiveIntensity = 0.52;
-    cloned.roughness = 0.25;
+    cloned.emissiveIntensity = 0.24;
+    cloned.roughness = 0.32;
   } else if (n.includes('Glow_Orange')) {
     cloned.color.copy(COLOR_GLOW_ORANGE);
     cloned.emissive.copy(COLOR_GLOW_ORANGE);
-    cloned.emissiveIntensity = 0.65;
-    cloned.roughness = 0.25;
+    cloned.emissiveIntensity = 0.34;
+    cloned.roughness = 0.3;
   } else if (n.includes('Glow_White')) {
     cloned.color.copy(COLOR_GLOW_WHITE);
-    cloned.emissive.copy(COLOR_GLOW_WHITE);
-    cloned.emissiveIntensity = 0.45;
+    cloned.emissive.copy(COLOR_GLOW_ORANGE);
+    cloned.emissiveIntensity = 0.26;
   } else if (n.includes('Screen')) {
     cloned.color.copy(COLOR_SCREEN_BG);
     cloned.emissive.copy(COLOR_SCREEN_EMISSIVE);
-    cloned.emissiveIntensity = 0.42;
-    cloned.roughness = 0.18;
-    cloned.metalness = 0.25;
+    cloned.emissiveIntensity = 0.32;
+    cloned.roughness = 0.22;
+    cloned.metalness = 0.22;
   } else if (n.includes('Glass')) {
     cloned.transparent = true;
-    cloned.opacity = 0.42;
-    cloned.roughness = 0.12;
-    cloned.metalness = 0.14;
+    cloned.opacity = 0.38;
+    cloned.roughness = 0.14;
+    cloned.metalness = 0.12;
     cloned.depthWrite = false;
   }
 

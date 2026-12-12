@@ -9,27 +9,48 @@ import {
   mountLevel2Asset,
 } from './Level2AssetLoader';
 import {
+  ARCHITECTURAL_WALL_COLLIDERS,
   ARCHIVE_CALENDAR_WORLD_POS,
   ARCHIVE_CASSETTE_WORLD_POS,
+  ARCHIVE_CHAIR_POS,
+  ARCHIVE_CHAIR_YAW,
   ARCHIVE_KEEPSAKE_WORLD_POS,
+  ARCHIVE_PEDESTAL_N_POS,
+  ARCHIVE_PEDESTAL_S_POS,
   ARCHIVE_PHOTO_WORLD_POS,
   ARCHIVE_SHELF_COLLIDER,
   ARCHIVE_SHELF_POS,
   ARCHIVE_SHELF_YAW,
-  CENTRAL_TABLE_COLLIDER,
+  BLAST_DOOR_COLLIDER,
+  CMD_CHAIR_E_POS,
+  CMD_CHAIR_W_POS,
+  CMD_CONSOLE_E_COLLIDER,
+  CMD_CONSOLE_W_COLLIDER,
+  CMD_WALL_CONSOLE_THETA,
   CONTROL_CENTER_POS,
-  CONTROL_CONSOLE_SE_POS,
-  CONTROL_CONSOLE_SW_POS,
+  CONTROL_CONSOLE_E_POS,
+  CONTROL_CONSOLE_E_YAW,
+  CONTROL_CONSOLE_W_POS,
+  CONTROL_CONSOLE_W_YAW,
   DOME_CENTER_X,
   DOME_CENTER_Z,
   DOME_MAIN_RADIUS,
   ENERGY_CORE_POS,
+  ENG_LAB_TERMINAL_COLLIDER,
+  ENG_LAB_TERMINAL_POS,
+  ENG_LAB_TERMINAL_YAW,
   ENGINEERING_BENCH_COLLIDER,
   ENGINEERING_BENCH_POS,
   ENGINEERING_BENCH_YAW,
+  FURNITURE_CIRCLE_COLLIDERS,
+  HABITAT_PALETTE,
+  INNER_BLAST_DOOR_Z,
   INTERIOR_AIRLOCK_EXIT_POS,
   INTERIOR_FLOOR_Y,
+  LOUNGE_CHAIR_W_POS,
+  LOUNGE_CHAIR_W_YAW,
   LOUNGE_COFFEE_TABLE_POS,
+  LOUNGE_SIDE_TABLE_POS,
   LOUNGE_SOFA_COLLIDER,
   LOUNGE_SOFA_POS,
   LOUNGE_SOFA_YAW,
@@ -38,6 +59,9 @@ import {
   OBS_BAY_CENTER_X,
   OBS_BAY_CENTER_Z,
   OBS_BAY_RADIUS,
+  PARTITION_ARC_COLLIDERS,
+  PARTITION_RING_RADIUS,
+  PARTITION_WALL_HEIGHT,
   RESTING_BUNK_COLLIDER,
   RESTING_BUNK_POS,
   RESTING_BUNK_YAW,
@@ -46,54 +70,61 @@ import {
   STUDY_DESK_POS,
   STUDY_DESK_YAW,
   STUDY_DIARY_WORLD_POS,
+  STUDY_DRAWER_LOWER_POS,
+  STUDY_DRAWER_UPPER_POS,
+  STUDY_HONEYCOMB_POS,
+  STUDY_HONEYCOMB_YAW,
   STUDY_LAMP_WORLD_POS,
   STUDY_LETTER_WORLD_POS,
   STUDY_PHOTO_WORLD_POS,
-  SW_TELEMETRY_COLLIDER,
-  SW_TELEMETRY_POS,
-  SW_TELEMETRY_YAW,
   WINDOW_STAND_POS,
+  domePolarToWorld,
 } from './layout';
 import {
+  CurvedArcCollider2D,
   InteriorCollider,
   MemoryDeckContentData,
   OrientedBoxCollider2D,
 } from './types';
 
-function createHexDeckTexture(): THREE.CanvasTexture {
+function createModularDeckTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 512;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#1b1f27';
+  ctx.fillStyle = '#202630';
   ctx.fillRect(0, 0, 512, 512);
 
-  const r = 30;
-  const h = Math.sqrt(3) * r;
-  ctx.strokeStyle = 'rgba(72, 82, 98, 0.42)';
+  // Subtle architectural tile seams with restrained warm-brass corner pins
+  const step = 128;
+  ctx.strokeStyle = 'rgba(180, 154, 104, 0.14)';
   ctx.lineWidth = 2;
+  for (let x = 0; x <= 512; x += step) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, 512);
+    ctx.stroke();
+  }
+  for (let y = 0; y <= 512; y += step) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(512, y);
+    ctx.stroke();
+  }
 
-  for (let row = -1; row < 12; row++) {
-    for (let col = -1; col < 12; col++) {
-      const cx = col * r * 1.5;
-      const cy = row * h + (col % 2 ? h * 0.5 : 0);
-      ctx.beginPath();
-      for (let k = 0; k < 6; k++) {
-        const a = (k * Math.PI) / 3;
-        const px = cx + Math.cos(a) * (r - 2);
-        const py = cy + Math.sin(a) * (r - 2);
-        if (k === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.stroke();
-    }
+  ctx.strokeStyle = 'rgba(38, 61, 69, 0.24)';
+  ctx.lineWidth = 1;
+  for (let x = 64; x < 512; x += step) {
+    ctx.strokeRect(x - 42, 22, 84, 84);
+    ctx.strokeRect(x - 42, 150, 84, 84);
+    ctx.strokeRect(x - 42, 278, 84, 84);
+    ctx.strokeRect(x - 42, 406, 84, 84);
   }
 
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(9, 9);
+  tex.repeat.set(8, 8);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -103,12 +134,21 @@ function createWalnutTexture(): THREE.CanvasTexture {
   c.width = 512;
   c.height = 512;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#5c3c28';
+  ctx.fillStyle = '#604634';
   ctx.fillRect(0, 0, 512, 512);
   for (let y = 0; y < 512; y += 3) {
-    const shade = Math.sin(y * 0.09) * 10 + Math.cos(y * 0.23) * 6;
-    ctx.fillStyle = `rgb(${Math.round(92 + shade)}, ${Math.round(60 + shade * 0.7)}, ${Math.round(40 + shade * 0.5)})`;
+    const shade = Math.sin(y * 0.08) * 8 + Math.cos(y * 0.21) * 5;
+    ctx.fillStyle = `rgb(${Math.round(96 + shade)}, ${Math.round(70 + shade * 0.7)}, ${Math.round(52 + shade * 0.5)})`;
     ctx.fillRect(0, y, 512, 3);
+  }
+  // Subtle plank seams
+  ctx.strokeStyle = 'rgba(32, 22, 16, 0.25)';
+  ctx.lineWidth = 2;
+  for (let y = 64; y < 512; y += 64) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(512, y);
+    ctx.stroke();
   }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
@@ -117,55 +157,55 @@ function createWalnutTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function createCommandChartTexture(): THREE.CanvasTexture {
+function createBrassCompassMedallionTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 512;
-  c.height = 256;
+  c.height = 512;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#121822';
-  ctx.fillRect(0, 0, 512, 256);
+  ctx.fillStyle = '#242a34';
+  ctx.fillRect(0, 0, 512, 512);
 
-  // Hex grid underlay
-  ctx.strokeStyle = 'rgba(110, 175, 224, 0.14)';
-  ctx.lineWidth = 1;
-  for (let x = 32; x < 480; x += 48) {
-    ctx.beginPath();
-    ctx.moveTo(x, 12);
-    ctx.lineTo(x, 244);
-    ctx.stroke();
-  }
-  for (let y = 24; y < 240; y += 36) {
-    ctx.beginPath();
-    ctx.moveTo(18, y);
-    ctx.lineTo(494, y);
-    ctx.stroke();
-  }
+  // Subtle walnut inset ring
+  ctx.strokeStyle = '#604634';
+  ctx.lineWidth = 34;
+  ctx.beginPath();
+  ctx.arc(256, 256, 210, 0, Math.PI * 2);
+  ctx.stroke();
 
-  ctx.strokeStyle = 'rgba(229, 177, 114, 0.42)';
-  ctx.lineWidth = 1.6;
-  [44, 82, 118].forEach((rx) => {
+  // Warm brass celestial rings
+  ctx.strokeStyle = '#b49a68';
+  ctx.lineWidth = 3.5;
+  [230, 188, 128, 62].forEach((r) => {
     ctx.beginPath();
-    ctx.ellipse(256, 128, rx * 1.7, rx * 0.86, 0, 0, Math.PI * 2);
+    ctx.arc(256, 256, r, 0, Math.PI * 2);
     ctx.stroke();
   });
 
-  ctx.strokeStyle = 'rgba(130, 178, 224, 0.34)';
+  // Radial degree ticks
+  for (let i = 0; i < 36; i++) {
+    const a = (i / 36) * Math.PI * 2;
+    const r0 = i % 3 === 0 ? 174 : 182;
+    ctx.beginPath();
+    ctx.moveTo(256 + Math.cos(a) * r0, 256 + Math.sin(a) * r0);
+    ctx.lineTo(256 + Math.cos(a) * 194, 256 + Math.sin(a) * 194);
+    ctx.stroke();
+  }
+
+  // Cardinal alignment crosshairs
+  ctx.strokeStyle = 'rgba(180, 154, 104, 0.52)';
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(40, 128);
-  ctx.lineTo(472, 128);
-  ctx.moveTo(256, 20);
-  ctx.lineTo(256, 236);
+  ctx.moveTo(256, 40);
+  ctx.lineTo(256, 472);
+  ctx.moveTo(40, 256);
+  ctx.lineTo(472, 256);
   ctx.stroke();
 
-  ctx.fillStyle = '#e8b97c';
-  [
-    [168, 95],
-    [256, 128],
-    [336, 154],
-    [206, 168],
-  ].forEach(([x, y]) => {
+  // Deep teal & amber orbital accent dots
+  ctx.fillStyle = '#5f96a0';
+  [0, Math.PI / 2, Math.PI, Math.PI * 1.5].forEach((a) => {
     ctx.beginPath();
-    ctx.arc(x, y, 5, 0, Math.PI * 2);
+    ctx.arc(256 + Math.cos(a) * 128, 256 + Math.sin(a) * 128, 6, 0, Math.PI * 2);
     ctx.fill();
   });
 
@@ -179,14 +219,14 @@ function createGaugeFaceTexture(): THREE.CanvasTexture {
   c.width = 128;
   c.height = 128;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#151922';
+  ctx.fillStyle = '#181e26';
   ctx.fillRect(0, 0, 128, 128);
-  ctx.strokeStyle = '#d4b483';
+  ctx.strokeStyle = '#b49a68';
   ctx.lineWidth = 4;
   ctx.beginPath();
   ctx.arc(64, 64, 52, Math.PI * 0.75, Math.PI * 2.25);
   ctx.stroke();
-  ctx.fillStyle = '#e6decb';
+  ctx.fillStyle = '#d8d0c0';
   for (let i = 0; i <= 8; i++) {
     const a = Math.PI * 0.75 + (i / 8) * Math.PI * 1.5;
     ctx.fillRect(62 + Math.cos(a) * 42, 62 + Math.sin(a) * 42, 4, 4);
@@ -201,12 +241,12 @@ function createExitSignTexture(): THREE.CanvasTexture {
   c.width = 384;
   c.height = 96;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#151a22';
+  ctx.fillStyle = '#181d25';
   ctx.fillRect(0, 0, 384, 96);
-  ctx.strokeStyle = '#c49b66';
+  ctx.strokeStyle = '#b49a68';
   ctx.lineWidth = 4;
   ctx.strokeRect(6, 6, 372, 84);
-  ctx.fillStyle = '#efe7d8';
+  ctx.fillStyle = '#d8d0c0';
   ctx.font = '700 26px "JetBrains Mono", monospace';
   ctx.textAlign = 'center';
   ctx.fillText('AIRLOCK A · SURFACE EXIT', 192, 58);
@@ -215,29 +255,14 @@ function createExitSignTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function createOvalShape(halfW: number, halfD: number): THREE.Shape {
-  const s = new THREE.Shape();
-  const segs = 40;
-  for (let i = 0; i <= segs; i++) {
-    const a = (i / segs) * Math.PI * 2;
-    const x = Math.cos(a) * halfW;
-    const y = Math.sin(a) * halfD;
-    if (i === 0) s.moveTo(x, y);
-    else s.lineTo(x, y);
-  }
-  s.closePath();
-  return s;
-}
-
 /**
- * Complete 5-Zone Interior of The Memory Deck (Level 2):
- *  - Watertight curved inner bulkheads + continuous ceiling canopy + radial trusses + hex ceiling fixture
- *  - Synchronized inner mechanical double airlock doors + threshold seal
- *  - Area A: Central Control Room (sculpted beveled oval command table + 5 sci-fi-command-chair.glb + SW/SE sci-fi-workstation-desk.glb & bar stools)
- *  - Area B: Memory Workspace / Study Desk (beveled walnut desk + hutch + honeycomb-wall-shelf.glb + command chair + working drawers, diary, letter, photos)
- *  - Area C: Personal Archive (walnut credenza + hutch + honeycomb-wall-shelf.glb + keepsake box, photo, calendar, tape deck)
- *  - Area D: Resting Quarters & Panoramic Observation Window (sci-fi-sleep-pod-bed.glb + curved-sci-fi-sofa.glb + hexagon-coffee-table.glb + EVA boots + real Level 1 galaxy view)
- *  - Area E: Engineering Corner (workbench + sci-fi-bar-stool.glb + oscilloscope + tools + conduits)
+ * Rebuilt Concentric-Rotunda Interior for Level 2 — The Memory Deck:
+ *  - Zone 1: Central Command & Circulation Rotunda (open axial vista, twin bridge consoles, brass compass floor)
+ *  - Zone 2: Observation Lounge (unobstructed North Bay, window-facing curved sofa + front coffee table + reading chair)
+ *  - Zone 3: Private Quarters & Study Sanctuary (West Wing behind curved acoustic bulkheads: sleep pod alcove + walnut study desk + honeycomb)
+ *  - Zone 4: Memory Archive Gallery (East Wing: focal walnut credenza + tiered orbital pedestals + reflection chair)
+ *  - Zone 5: Engineering & Maintenance Corner (SE enclosed alcove: wall pipes + oriented workbench + flush grate + analyzer + lab terminal + energy core)
+ *  - Zone 6: Flush Sealed Airlock Foyer (South vestibule with framed dome portal & dynamic blast-door collision)
  */
 export class MemoryDeckInterior {
   public readonly rootGroup = new THREE.Group();
@@ -245,20 +270,39 @@ export class MemoryDeckInterior {
   public readonly props: InteractiveDeskProps;
   public readonly interactiveTargets: InteractiveTargetInfo[] = [];
 
-  private readonly circleColliders: InteriorCollider[] = [];
-  private readonly boxColliders: OrientedBoxCollider2D[] = [];
+  private readonly circleColliders: InteriorCollider[] = [...FURNITURE_CIRCLE_COLLIDERS];
+  private readonly staticBoxColliders: OrientedBoxCollider2D[] = [
+    ...ARCHITECTURAL_WALL_COLLIDERS,
+    CMD_CONSOLE_W_COLLIDER,
+    CMD_CONSOLE_E_COLLIDER,
+    STUDY_DESK_COLLIDER,
+    ARCHIVE_SHELF_COLLIDER,
+    RESTING_BUNK_COLLIDER,
+    LOUNGE_SOFA_COLLIDER,
+    LOUNGE_TABLE_COLLIDER,
+    ENGINEERING_BENCH_COLLIDER,
+    ENG_LAB_TERMINAL_COLLIDER,
+  ];
+  private readonly dynamicBoxCollidersWithDoor: OrientedBoxCollider2D[] = [
+    ...this.staticBoxColliders,
+    BLAST_DOOR_COLLIDER,
+  ];
+  private readonly arcColliders: CurvedArcCollider2D[] = [...PARTITION_ARC_COLLIDERS];
 
   private readonly deckTex: THREE.CanvasTexture;
   private readonly walnutTex: THREE.CanvasTexture;
-  private readonly chartTex: THREE.CanvasTexture;
+  private readonly compassTex: THREE.CanvasTexture;
   private readonly gaugeTex: THREE.CanvasTexture;
   private readonly exitSignTex: THREE.CanvasTexture;
 
+  // 3-Layer Lighting Nodes
   private readonly ambientWarmFill: THREE.PointLight;
-  private readonly windowCoolLight: THREE.PointLight;
-  private readonly restingSconceLight: THREE.PointLight;
+  private readonly cmdTaskLight: THREE.PointLight;
   private readonly archiveLight: THREE.PointLight;
+  private readonly loungeReadingLight: THREE.PointLight;
   private readonly engineeringLight: THREE.PointLight;
+  private readonly restingSconceLight: THREE.PointLight;
+  private readonly windowCoolLight: THREE.PointLight;
 
   // Animated nodes inside integrated Level 2 GLB models
   private blastDoorLeft: THREE.Object3D | null = null;
@@ -279,64 +323,72 @@ export class MemoryDeckInterior {
     this.rootGroup.name = 'MemoryDeck_Interior';
     this.props = new InteractiveDeskProps(content);
 
-    this.deckTex = createHexDeckTexture();
+    this.deckTex = createModularDeckTexture();
     this.walnutTex = createWalnutTexture();
-    this.chartTex = createCommandChartTexture();
+    this.compassTex = createBrassCompassMedallionTexture();
     this.gaugeTex = createGaugeFaceTexture();
     this.exitSignTex = createExitSignTexture();
 
-    const hexFloorMat = new THREE.MeshStandardMaterial({
+    // Strict 6-Tone Retro-Futuristic Material Palette
+    const deckFloorMat = new THREE.MeshStandardMaterial({
       map: this.deckTex,
       roughness: 0.72,
       metalness: 0.22,
     });
-    const ivoryPanelMat = new THREE.MeshStandardMaterial({
-      color: 0xd6cfc2,
-      roughness: 0.54,
-      metalness: 0.14,
-    });
-    const darkSlateMat = new THREE.MeshStandardMaterial({
-      color: 0x242a34,
-      roughness: 0.58,
-      metalness: 0.36,
-    });
-    const ribMat = new THREE.MeshStandardMaterial({
-      color: 0x3f4756,
-      roughness: 0.42,
-      metalness: 0.64,
-    });
-    const brassMat = new THREE.MeshStandardMaterial({
-      color: 0xb78f54,
-      roughness: 0.34,
-      metalness: 0.76,
-    });
     const walnutMat = new THREE.MeshStandardMaterial({
       map: this.walnutTex,
       roughness: 0.54,
+      metalness: 0.06,
+    });
+    const ivoryPanelMat = new THREE.MeshStandardMaterial({
+      color: HABITAT_PALETTE.ivoryHex,
+      roughness: 0.58,
       metalness: 0.08,
     });
-    const fabricCharcoalMat = new THREE.MeshStandardMaterial({
-      color: 0x313844,
-      roughness: 0.88,
+    const darkSlateMat = new THREE.MeshStandardMaterial({
+      color: HABITAT_PALETTE.slateCharcoalHex,
+      roughness: 0.6,
+      metalness: 0.34,
     });
-    const cushionOchreMat = new THREE.MeshStandardMaterial({
-      color: 0x9b6e4a,
+    const ribMat = new THREE.MeshStandardMaterial({
+      color: HABITAT_PALETTE.ribSlateHex,
+      roughness: 0.44,
+      metalness: 0.56,
+    });
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: HABITAT_PALETTE.brassHex,
+      roughness: 0.34,
+      metalness: 0.78,
+    });
+    const deepTealFabricMat = new THREE.MeshStandardMaterial({
+      color: HABITAT_PALETTE.deepTealHex,
       roughness: 0.86,
+      metalness: 0.04,
     });
-    const amberGlowMat = new THREE.MeshBasicMaterial({ color: 0xffc278 });
-    const coolGlowMat = new THREE.MeshBasicMaterial({ color: 0x86b6ea });
+    const mutedAmberTrimMat = new THREE.MeshStandardMaterial({
+      color: HABITAT_PALETTE.mutedAmberHex,
+      emissive: HABITAT_PALETTE.mutedAmberHex,
+      emissiveIntensity: 0.34,
+      roughness: 0.4,
+    });
+    const mutedTealTrimMat = new THREE.MeshStandardMaterial({
+      color: HABITAT_PALETTE.mutedTealHex,
+      emissive: HABITAT_PALETTE.mutedTealHex,
+      emissiveIntensity: 0.24,
+      roughness: 0.4,
+    });
 
     const isDisposed = () => this.disposed;
 
-    // Attach clear Fresnel Observation Glass & subtle space motes
+    // Preserve Fresnel Panoramic Glass & Subtle Space Motes
     this.rootGroup.add(this.galaxyView.rootGroup);
 
     // =========================================================================
-    // 1. MULTI-ZONE FLOOR & SEALED WATERTIGHT DOME ARCHITECTURE
+    // 1. MULTI-ZONE WALKABLE FLOOR PLATES & MATERIAL TRANSITIONS (Y = INTERIOR_FLOOR_Y)
     // =========================================================================
     const mainFloor = new THREE.Mesh(
-      new THREE.CircleGeometry(DOME_MAIN_RADIUS + 0.55, 56),
-      hexFloorMat
+      new THREE.CircleGeometry(DOME_MAIN_RADIUS + 0.55, 64),
+      deckFloorMat
     );
     mainFloor.rotation.x = -Math.PI / 2;
     mainFloor.position.set(DOME_CENTER_X, INTERIOR_FLOOR_Y, DOME_CENTER_Z);
@@ -344,34 +396,106 @@ export class MemoryDeckInterior {
     this.rootGroup.add(mainFloor);
 
     const obsFloor = new THREE.Mesh(
-      new THREE.CircleGeometry(OBS_BAY_RADIUS + 0.45, 36),
-      hexFloorMat
+      new THREE.CircleGeometry(OBS_BAY_RADIUS + 0.45, 48),
+      deckFloorMat
     );
     obsFloor.rotation.x = -Math.PI / 2;
-    obsFloor.position.set(OBS_BAY_CENTER_X, INTERIOR_FLOOR_Y + 0.002, OBS_BAY_CENTER_Z);
+    obsFloor.position.set(OBS_BAY_CENTER_X, INTERIOR_FLOOR_Y + 0.001, OBS_BAY_CENTER_Z);
     obsFloor.receiveShadow = true;
     this.rootGroup.add(obsFloor);
 
-    const foyerFloor = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.08, 6.4), hexFloorMat);
-    foyerFloor.position.set(0, INTERIOR_FLOOR_Y - 0.03, -82.0);
+    // Flush Airlock threshold floor
+    const foyerFloor = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.06, 4.4), darkSlateMat);
+    foyerFloor.position.set(0, INTERIOR_FLOOR_Y - 0.025, -79.7);
     foyerFloor.receiveShadow = true;
     this.rootGroup.add(foyerFloor);
 
-    // Continuous Watertight Curved Outer Backing Cylinder (East Wall & West Wall)
-    // CylinderGeometry theta=0 is +Z (South Airlock), +PI/2 is +X (East), PI is -Z (North), 3PI/2 is -X (West)
+    // Flush Central Rotunda Walnut Border & Brass Celestial Compass Medallion
+    const rotundaWalnutRing = new THREE.Mesh(
+      new THREE.RingGeometry(2.38, 3.85, 56),
+      walnutMat
+    );
+    rotundaWalnutRing.rotation.x = -Math.PI / 2;
+    rotundaWalnutRing.position.set(CONTROL_CENTER_POS.x, INTERIOR_FLOOR_Y + 0.002, CONTROL_CENTER_POS.z);
+    rotundaWalnutRing.receiveShadow = true;
+
+    const rotundaOuterBrassTrim = new THREE.Mesh(
+      new THREE.RingGeometry(3.85, 3.92, 56),
+      brassMat
+    );
+    rotundaOuterBrassTrim.rotation.x = -Math.PI / 2;
+    rotundaOuterBrassTrim.position.set(CONTROL_CENTER_POS.x, INTERIOR_FLOOR_Y + 0.003, CONTROL_CENTER_POS.z);
+
+    const compassMedallion = new THREE.Mesh(
+      new THREE.CircleGeometry(2.38, 56),
+      new THREE.MeshStandardMaterial({
+        map: this.compassTex,
+        roughness: 0.5,
+        metalness: 0.35,
+      })
+    );
+    compassMedallion.rotation.x = -Math.PI / 2;
+    compassMedallion.position.set(CONTROL_CENTER_POS.x, INTERIOR_FLOOR_Y + 0.003, CONTROL_CENTER_POS.z);
+    compassMedallion.receiveShadow = true;
+
+    // Axial South-to-North Walnut & Brass Floor Runner guiding eye from Airlock toward Window
+    const entryRunner = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 6.2), walnutMat);
+    entryRunner.rotation.x = -Math.PI / 2;
+    entryRunner.position.set(0, INTERIOR_FLOOR_Y + 0.002, -84.6);
+    entryRunner.receiveShadow = true;
+    [-1.12, 1.12].forEach((bx) => {
+      const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.055, 6.2), brassMat);
+      strip.rotation.x = -Math.PI / 2;
+      strip.position.set(bx, INTERIOR_FLOOR_Y + 0.003, -84.6);
+      this.rootGroup.add(strip);
+    });
+    this.rootGroup.add(rotundaWalnutRing, rotundaOuterBrassTrim, compassMedallion, entryRunner);
+
+    // Flush Walnut Floor Inlays inside West Private Quarters & East Memory Archive
+    const westWoodInlay = new THREE.Mesh(
+      new THREE.RingGeometry(5.65, 11.15, 36, 1, Math.PI * 0.24, Math.PI * 0.44),
+      walnutMat
+    );
+    westWoodInlay.rotation.x = -Math.PI / 2;
+    westWoodInlay.position.set(DOME_CENTER_X, INTERIOR_FLOOR_Y + 0.002, DOME_CENTER_Z);
+    westWoodInlay.receiveShadow = true;
+
+    const eastWoodInlay = new THREE.Mesh(
+      new THREE.RingGeometry(5.65, 11.15, 28, 1, -Math.PI * 0.24, Math.PI * 0.34),
+      walnutMat
+    );
+    eastWoodInlay.rotation.x = -Math.PI / 2;
+    eastWoodInlay.position.set(DOME_CENTER_X, INTERIOR_FLOOR_Y + 0.002, DOME_CENTER_Z);
+    eastWoodInlay.receiveShadow = true;
+    this.rootGroup.add(westWoodInlay, eastWoodInlay);
+
+    // Flush Deep-Teal Acoustic Lounge Rug Pad under Observation Lounge Seating
+    const loungeRugPad = new THREE.Mesh(new THREE.CircleGeometry(3.65, 48), deepTealFabricMat);
+    loungeRugPad.rotation.x = -Math.PI / 2;
+    loungeRugPad.scale.set(1.18, 0.85, 1);
+    loungeRugPad.position.set(0.0, INTERIOR_FLOOR_Y + 0.003, -103.5);
+    loungeRugPad.receiveShadow = true;
+    const loungeRugTrim = new THREE.Mesh(new THREE.RingGeometry(3.65, 3.72, 48), brassMat);
+    loungeRugTrim.rotation.x = -Math.PI / 2;
+    loungeRugTrim.scale.set(1.18, 0.85, 1);
+    loungeRugTrim.position.set(0.0, INTERIOR_FLOOR_Y + 0.004, -103.5);
+    this.rootGroup.add(loungeRugPad, loungeRugTrim);
+
+    // =========================================================================
+    // 2. CURVED PERIMETER HULL BULKHEADS, ACOUSTIC BAYS, CANOPY & TRUSSES
+    // =========================================================================
     const continuousWallBackMat = new THREE.MeshStandardMaterial({
-      color: 0x1e242e,
+      color: 0x1c212a,
       roughness: 0.65,
       metalness: 0.32,
       side: THREE.BackSide,
     });
-    // East curved wall backing: from South Jamb (+0.12 rad) to North Bay Throat (PI - 0.50 rad = 2.64 rad)
     const eastBackingWall = new THREE.Mesh(
       new THREE.CylinderGeometry(
         DOME_MAIN_RADIUS + 0.24,
         DOME_MAIN_RADIUS + 0.24,
         4.65,
-        28,
+        40,
         1,
         true,
         0.11,
@@ -386,7 +510,7 @@ export class MemoryDeckInterior {
         DOME_MAIN_RADIUS + 0.24,
         DOME_MAIN_RADIUS + 0.24,
         4.65,
-        28,
+        40,
         1,
         true,
         Math.PI + 0.49,
@@ -397,14 +521,14 @@ export class MemoryDeckInterior {
     westBackingWall.position.set(DOME_CENTER_X, INTERIOR_FLOOR_Y + 2.32, DOME_CENTER_Z);
     this.rootGroup.add(eastBackingWall, westBackingWall);
 
-    // Continuous Upper Dome Interior Canopy (y >= 4.2m, completely sealed overhead!)
+    // Overhead Dome Canopy + Brass-Trimmed Cornice Ring
     const canopyMat = darkSlateMat.clone();
     canopyMat.side = THREE.BackSide;
     const canopy = new THREE.Mesh(
       new THREE.SphereGeometry(
         DOME_MAIN_RADIUS + 0.28,
-        48,
-        16,
+        56,
+        18,
         0,
         Math.PI * 2,
         0,
@@ -416,23 +540,28 @@ export class MemoryDeckInterior {
     canopy.position.set(DOME_CENTER_X, INTERIOR_FLOOR_Y + 0.48, DOME_CENTER_Z);
     this.rootGroup.add(canopy);
 
-    // Architectural Perimeter Cornice Ring sealing top of wall bulkheads into dome canopy
     const corniceRing = new THREE.Mesh(
-      new THREE.TorusGeometry(DOME_MAIN_RADIUS - 0.05, 0.22, 10, 56),
+      new THREE.TorusGeometry(DOME_MAIN_RADIUS - 0.05, 0.2, 10, 64),
       ribMat
     );
     corniceRing.rotation.x = Math.PI / 2;
     corniceRing.position.set(DOME_CENTER_X, INTERIOR_FLOOR_Y + 4.35, DOME_CENTER_Z);
-    this.rootGroup.add(corniceRing);
+    const corniceBrassBand = new THREE.Mesh(
+      new THREE.TorusGeometry(DOME_MAIN_RADIUS - 0.16, 0.032, 8, 64),
+      brassMat
+    );
+    corniceBrassBand.rotation.x = Math.PI / 2;
+    corniceBrassBand.position.set(DOME_CENTER_X, INTERIOR_FLOOR_Y + 4.18, DOME_CENTER_Z);
+    this.rootGroup.add(corniceRing, corniceBrassBand);
 
-    // Sculpted Radial Architectural Ceiling Trusses + Suspended Hexagonal Canopy (References 1 & 5)
+    // 10 Radial Ceiling Trusses & Central Coffered Hexagonal Canopy Hub
     for (let t = 0; t < 10; t++) {
       const ang = (t / 10) * Math.PI * 2;
       const trussGroup = new THREE.Group();
       trussGroup.position.set(DOME_CENTER_X, INTERIOR_FLOOR_Y + 0.48, DOME_CENTER_Z);
       trussGroup.rotation.y = ang;
       const arch = new THREE.Mesh(
-        new THREE.TorusGeometry(DOME_MAIN_RADIUS - 0.1, 0.11, 8, 20, Math.PI * 0.25),
+        new THREE.TorusGeometry(DOME_MAIN_RADIUS - 0.1, 0.1, 8, 24, Math.PI * 0.25),
         ribMat
       );
       arch.scale.set(1, 0.68, 1);
@@ -442,63 +571,71 @@ export class MemoryDeckInterior {
 
     const ceilingHubGroup = new THREE.Group();
     ceilingHubGroup.position.set(CONTROL_CENTER_POS.x, INTERIOR_FLOOR_Y + 6.75, CONTROL_CENTER_POS.z);
-    const hexCanopy = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 3.2, 0.34, 6), darkSlateMat);
-    const hexGlowRing = new THREE.Mesh(new THREE.TorusGeometry(2.55, 0.06, 8, 6), amberGlowMat);
+    const hexCanopy = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.15, 0.34, 6), darkSlateMat);
+    const hexWalnutInlay = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.35, 0.04, 6), walnutMat);
+    hexWalnutInlay.position.y = -0.17;
+    const hexGlowRing = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.045, 8, 6), mutedAmberTrimMat);
     hexGlowRing.rotation.x = Math.PI / 2;
     hexGlowRing.position.y = -0.18;
-    const outerCeilingRing = new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.13, 8, 40), ribMat);
+    const outerCeilingRing = new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.12, 8, 48), brassMat);
     outerCeilingRing.rotation.x = Math.PI / 2;
     outerCeilingRing.position.y = -0.15;
-    ceilingHubGroup.add(hexCanopy, hexGlowRing, outerCeilingRing);
+    ceilingHubGroup.add(hexCanopy, hexWalnutInlay, hexGlowRing, outerCeilingRing);
     this.rootGroup.add(ceilingHubGroup);
 
-    // Instanced flush-mount-ceiling-light.glb fixtures across Hex Hub, Dome Canopy & Obs Hood (3 draw calls total)
+    // Instanced flush-mount-ceiling-light.glb fixtures aligned with hub, wings & portals
     const ceilingLightPlacements: CeilingLightPlacement[] = [];
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
       ceilingLightPlacements.push({
-        x: CONTROL_CENTER_POS.x + Math.cos(a) * 1.95,
-        yCeil: INTERIOR_FLOOR_Y + 6.58,
-        z: CONTROL_CENTER_POS.z + Math.sin(a) * 1.95,
-        scale: 1.0,
+        x: CONTROL_CENTER_POS.x + Math.cos(a) * 1.92,
+        yCeil: INTERIOR_FLOOR_Y + 6.56,
+        z: CONTROL_CENTER_POS.z + Math.sin(a) * 1.92,
+        scale: 0.95,
       });
     }
     [
-      [-4.1, -4.1, -0.26, 0.26],
-      [4.1, -4.1, -0.26, -0.26],
-      [-4.1, 4.1, 0.26, 0.26],
-      [4.1, 4.1, 0.26, -0.26],
-    ].forEach(([dx, dz, rx, rz]) => {
+      [-7.6, -91.2, 0, 0.22], // West Study
+      [-7.6, -96.5, 0, 0.22], // NW Quarters
+      [7.6, -95.2, 0, -0.22], // East Archive
+      [7.2, -85.4, 0.18, -0.18], // SE Engineering
+    ].forEach(([wx, wz, rx, rz]) => {
       ceilingLightPlacements.push({
-        x: DOME_CENTER_X + dx,
-        yCeil: INTERIOR_FLOOR_Y + 7.36,
-        z: DOME_CENTER_Z + dz,
-        scale: 1.15,
+        x: wx,
+        yCeil: INTERIOR_FLOOR_Y + 5.75,
+        z: wz,
+        scale: 1.05,
         rotX: rx,
         rotZ: rz,
       });
     });
     [
-      [-2.2, 0.2],
-      [2.2, -0.2],
+      [-2.2, 0.18],
+      [2.2, -0.18],
     ].forEach(([ox, rz]) => {
       ceilingLightPlacements.push({
         x: OBS_BAY_CENTER_X + ox,
         yCeil: INTERIOR_FLOOR_Y + 7.12,
         z: OBS_BAY_CENTER_Z + 0.35,
-        scale: 1.05,
+        scale: 1.0,
         rotZ: rz,
       });
     });
     mountInstancedCeilingLights(this.rootGroup, ceilingLightPlacements, isDisposed);
 
-    // Sculpted Overlapping Perimeter Wall Bays, Structural Ribs, Recessed Lockers & Floor Cove Lights
-    for (let s = 0; s < 26; s++) {
-      const theta = (s / 26) * Math.PI * 2;
-      // North observation throat opening (|sin(theta)| < 0.48 && cos(theta) < 0 -> ~29 deg)
-      if (Math.cos(theta) < 0 && Math.abs(Math.sin(theta)) < 0.48) continue;
+    // 36 Refined Perimeter Architectural Bays around R = 11.4m
+    const bayCount = 36;
+    for (let s = 0; s < bayCount; s++) {
+      const theta = (s / bayCount) * Math.PI * 2;
+      // North observation throat opening
+      if (Math.cos(theta) < 0 && Math.abs(Math.sin(theta)) < 0.46) continue;
       // South airlock throat opening
-      if (Math.cos(theta) > 0.9 && Math.abs(Math.sin(theta)) < 0.13) continue;
+      if (Math.cos(theta) > 0.9 && Math.abs(Math.sin(theta)) < 0.14) continue;
+
+      const normTheta = theta > Math.PI ? theta - Math.PI * 2 : theta;
+      const isEastEng = normTheta > 0.42 && normTheta < 1.15;
+      const isWestQuarters = normTheta < -0.55 && normTheta > -2.35;
+      const isEastArchive = normTheta >= 1.22 && normTheta <= 2.35;
 
       const wx = DOME_CENTER_X + Math.sin(theta) * DOME_MAIN_RADIUS;
       const wz = DOME_CENTER_Z + Math.cos(theta) * DOME_MAIN_RADIUS;
@@ -507,102 +644,117 @@ export class MemoryDeckInterior {
       panelGroup.position.set(wx, INTERIOR_FLOOR_Y, wz);
       panelGroup.rotation.y = theta;
 
-      const lowerWall = new THREE.Mesh(new THREE.BoxGeometry(2.95, 1.35, 0.32), darkSlateMat);
-      lowerWall.position.y = 0.68;
-      const midWall = new THREE.Mesh(new THREE.BoxGeometry(2.92, 2.85, 0.26), ivoryPanelMat);
-      midWall.position.y = 2.75;
-      const upperRib = new THREE.Mesh(new THREE.BoxGeometry(0.28, 4.45, 0.42), ribMat);
-      upperRib.position.set(-1.38, 2.22, -0.06);
-      const coveLight = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.045, 0.05), amberGlowMat);
-      coveLight.position.set(0, 0.06, -0.18);
-      panelGroup.add(lowerWall, midWall, upperRib, coveLight);
+      const lowerDado = new THREE.Mesh(new THREE.BoxGeometry(2.14, 1.18, 0.3), darkSlateMat);
+      lowerDado.position.y = 0.59;
+      const dadoBrassTrim = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.045, 0.34), brassMat);
+      dadoBrassTrim.position.y = 1.19;
+      const midPanelMat = isEastEng ? ribMat : ivoryPanelMat;
+      const midPanel = new THREE.Mesh(new THREE.BoxGeometry(2.08, 2.98, 0.24), midPanelMat);
+      midPanel.position.y = 2.7;
+      const verticalRib = new THREE.Mesh(new THREE.BoxGeometry(0.22, 4.4, 0.38), ribMat);
+      verticalRib.position.set(-1.02, 2.2, -0.05);
+      const coveLight = new THREE.Mesh(
+        new THREE.BoxGeometry(1.75, 0.035, 0.045),
+        isEastEng ? mutedTealTrimMat : mutedAmberTrimMat
+      );
+      coveLight.position.set(0, 0.055, -0.17);
+      panelGroup.add(lowerDado, dadoBrassTrim, midPanel, verticalRib, coveLight);
 
-      // Vertical recessed amber wall lighting strips on east/west study & archive bays
-      if (s === 5 || s === 8 || s === 18 || s === 21) {
-        const lightStrip = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.25, 0.06), amberGlowMat);
-        lightStrip.position.set(0, 2.55, -0.15);
+      // Warm fluted walnut pilasters on residential & archive bays (visual rhythm without clutter)
+      if ((isWestQuarters || isEastArchive) && s % 2 === 0) {
+        const walnutInsert = new THREE.Mesh(new THREE.BoxGeometry(1.36, 2.55, 0.06), walnutMat);
+        walnutInsert.position.set(0, 2.6, -0.14);
+        panelGroup.add(walnutInsert);
+      }
+
+      // Built-in personal wardrobe lockers on NW Private Quarters curved wall
+      if (s === 23 || s === 24) {
+        const locker = new THREE.Mesh(new THREE.BoxGeometry(1.42, 2.15, 0.18), walnutMat);
+        locker.position.set(0, 2.28, -0.16);
+        const lockerFrame = new THREE.Mesh(new THREE.BoxGeometry(1.48, 2.2, 0.14), darkSlateMat);
+        lockerFrame.position.set(0, 2.28, -0.14);
+        const handleL = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.22, 0.04), brassMat);
+        handleL.position.set(-0.08, 2.22, -0.26);
+        const handleR = handleL.clone();
+        handleR.position.x = 0.08;
+        panelGroup.add(lockerFrame, locker, handleL, handleR);
+      }
+
+      // Vertical recessed sconce strip on selected focal Archive & Study bays
+      if (s === 10 || s === 26) {
+        const lightStrip = new THREE.Mesh(new THREE.BoxGeometry(0.065, 2.1, 0.05), mutedAmberTrimMat);
+        lightStrip.position.set(0, 2.55, -0.16);
         panelGroup.add(lightStrip);
-      }
-
-      // Recessed Storage Lockers on NE / NW / SE service bays
-      if (s === 3 || s === 10 || s === 16 || s === 23) {
-        const locker = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.1, 0.14), ribMat);
-        locker.position.set(0, 2.05, -0.16);
-        const handle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.24, 0.05), brassMat);
-        handle.position.set(0.45, 2.05, -0.24);
-        panelGroup.add(locker, handle);
-      }
-
-      // Flush-mounted wall-pipes.glb (SE Engineering s=4) & wall-console.glb (NE s=9, NW s=17, SW s=22)
-      if (s === 4 || s === 9 || s === 17 || s === 22) {
-        const bayMount = new THREE.Group();
-        bayMount.position.set(0, 0, -0.18);
-        bayMount.rotation.y = Math.PI;
-        const assetKey = s === 4 ? 'wall-pipes' : 'wall-console';
-        mountLevel2Asset(
-          assetKey,
-          bayMount,
-          {
-            scale: [0.61, 0.92, 0.72],
-            anchorBackZ: true,
-            castShadow: false,
-            receiveShadow: true,
-            onMounted: (_root, named) => {
-              if (s === 4) {
-                const v1 = named.get('Valve_1');
-                const v2 = named.get('Valve_2');
-                if (v1) this.valveNodes.push(v1);
-                if (v2) this.valveNodes.push(v2);
-              }
-            },
-          },
-          isDisposed
-        );
-        panelGroup.add(bayMount);
-
-        if (s === 4) {
-          // Overhead bulkhead light-panel.glb above SE wall-pipes bay
-          const wallLightMount = new THREE.Group();
-          wallLightMount.position.set(0, 3.05, -0.2);
-          mountLevel2Asset(
-            'light-panel',
-            wallLightMount,
-            { scale: [0.85, 0.7, 0.65], castShadow: false, receiveShadow: false },
-            isDisposed
-          );
-          panelGroup.add(wallLightMount);
-        }
       }
 
       this.rootGroup.add(panelGroup);
     }
 
-    // Sealed North Portal Cheek Walls & Archway framing Obs Bay seamlessly into Main Dome
-    [-1, 1].forEach((side) => {
-      const cheekWall = new THREE.Mesh(new THREE.BoxGeometry(0.55, 4.55, 2.6), ribMat);
-      cheekWall.position.set(side * 5.42, INTERIOR_FLOOR_Y + 2.27, -101.6);
-      cheekWall.rotation.y = side * -0.18;
-      this.rootGroup.add(cheekWall);
-    });
-    const northPortalHeader = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.6, 0.55), ribMat);
-    northPortalHeader.position.set(0, INTERIOR_FLOOR_Y + 4.35, -100.85);
-    this.rootGroup.add(northPortalHeader);
+    // Wall-Pipes & Light-Panel mounted squarely behind Engineering Workbench (theta = 0.76 rad)
+    const pipeBayPos = domePolarToWorld(DOME_MAIN_RADIUS - 0.14, 0.76, 0);
+    const pipeBayGroup = new THREE.Group();
+    pipeBayGroup.position.copy(pipeBayPos);
+    pipeBayGroup.rotation.y = 0.76 + Math.PI;
+    mountLevel2Asset(
+      'wall-pipes',
+      pipeBayGroup,
+      {
+        scale: [0.64, 0.92, 0.72],
+        anchorBackZ: true,
+        castShadow: false,
+        receiveShadow: true,
+        onMounted: (_root, named) => {
+          const v1 = named.get('Valve_1');
+          const v2 = named.get('Valve_2');
+          if (v1) this.valveNodes.push(v1);
+          if (v2) this.valveNodes.push(v2);
+        },
+      },
+      isDisposed
+    );
+    const engHeaderLight = new THREE.Group();
+    engHeaderLight.position.set(0, 3.05, 0.12);
+    engHeaderLight.rotation.y = Math.PI;
+    mountLevel2Asset(
+      'light-panel',
+      engHeaderLight,
+      { scale: [0.85, 0.7, 0.65], castShadow: false, receiveShadow: false },
+      isDisposed
+    );
+    pipeBayGroup.add(engHeaderLight);
+    this.rootGroup.add(pipeBayGroup);
 
     // =========================================================================
-    // 2. ENGINEERED SOUTH AIRLOCK FOYER & INNER MECHANICAL DOUBLE BLAST DOORS
+    // 3. CONCENTRIC CURVED PARTITION RING (R = 5.45m) & FRAMED PORTAL ARCHWAYS
+    // =========================================================================
+    this.buildCurvedPartitionArchitecture(
+      darkSlateMat,
+      ribMat,
+      ivoryPanelMat,
+      walnutMat,
+      brassMat,
+      deepTealFabricMat,
+      mutedAmberTrimMat,
+      isDisposed
+    );
+
+    // =========================================================================
+    // 4. FLUSH SEALED SOUTH AIRLOCK FOYER & INNER BLAST DOORS (Z = -81.4..-77.6)
     // =========================================================================
     const foyerGroup = new THREE.Group();
     [-1, 1].forEach((side) => {
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(0.42, 3.25, 4.2), darkSlateMat);
-      wall.position.set(side * 1.48, INTERIOR_FLOOR_Y + 1.62, -82.6);
-      foyerGroup.add(wall);
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(0.38, 3.25, 3.85), darkSlateMat);
+      wall.position.set(side * 1.48, INTERIOR_FLOOR_Y + 1.62, -79.5);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 3.8), brassMat);
+      trim.position.set(side * 1.28, INTERIOR_FLOOR_Y + 1.15, -79.5);
+      foyerGroup.add(wall, trim);
     });
-    const foyerRoof = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.45, 4.2), ribMat);
-    foyerRoof.position.set(0, INTERIOR_FLOOR_Y + 3.3, -82.6);
+    const foyerRoof = new THREE.Mesh(new THREE.BoxGeometry(3.34, 0.42, 3.9), ribMat);
+    foyerRoof.position.set(0, INTERIOR_FLOOR_Y + 3.28, -79.5);
     foyerGroup.add(foyerRoof);
 
     const foyerFloorPanel = new THREE.Group();
-    foyerFloorPanel.position.set(0, INTERIOR_FLOOR_Y - 0.037, -82.75);
+    foyerFloorPanel.position.set(0, INTERIOR_FLOOR_Y - 0.036, -79.55);
     mountLevel2Asset(
       'floor-panel',
       foyerFloorPanel,
@@ -612,7 +764,7 @@ export class MemoryDeckInterior {
     foyerGroup.add(foyerFloorPanel);
 
     const foyerCeilingPanel = new THREE.Group();
-    foyerCeilingPanel.position.set(0, INTERIOR_FLOOR_Y + 3.075, -82.75);
+    foyerCeilingPanel.position.set(0, INTERIOR_FLOOR_Y + 3.06, -79.55);
     mountLevel2Asset(
       'ceiling-panel',
       foyerCeilingPanel,
@@ -623,7 +775,7 @@ export class MemoryDeckInterior {
 
     [-1, 1].forEach((side) => {
       const lpMount = new THREE.Group();
-      lpMount.position.set(side * 1.24, INTERIOR_FLOOR_Y + 2.08, -82.75);
+      lpMount.position.set(side * 1.24, INTERIOR_FLOOR_Y + 2.08, -79.45);
       lpMount.rotation.y = side * (Math.PI / 2);
       mountLevel2Asset(
         'light-panel',
@@ -646,7 +798,7 @@ export class MemoryDeckInterior {
     fallbackDoorGroup.add(innerDoorFrame, innerLeftLeaf, innerRightLeaf, centerSeal);
 
     const blastDoorMount = new THREE.Group();
-    blastDoorMount.position.set(0, INTERIOR_FLOOR_Y, -80.95);
+    blastDoorMount.position.set(0, INTERIOR_FLOOR_Y, INNER_BLAST_DOOR_Z);
     mountLevel2Asset(
       'blast-door',
       blastDoorMount,
@@ -671,7 +823,7 @@ export class MemoryDeckInterior {
       new THREE.PlaneGeometry(1.65, 0.42),
       new THREE.MeshBasicMaterial({ map: this.exitSignTex })
     );
-    exitSign.position.set(0, INTERIOR_FLOOR_Y + 2.86, -81.2);
+    exitSign.position.set(0, INTERIOR_FLOOR_Y + 2.95, INNER_BLAST_DOOR_Z - 0.25);
     exitSign.rotation.y = Math.PI;
     foyerGroup.add(blastDoorMount, exitSign);
     this.rootGroup.add(foyerGroup);
@@ -685,197 +837,293 @@ export class MemoryDeckInterior {
     });
 
     // =========================================================================
-    // AREA A — CENTRAL CONTROL ROOM (Sculpted Oval Command Table + 5 Command Chairs + Workstations)
+    // ZONE 1 — CENTRAL COMMAND ROTUNDA (Twin Flank Consoles + 2 Command Chairs)
     // =========================================================================
-    const controlGroup = new THREE.Group();
-    controlGroup.position.set(CONTROL_CENTER_POS.x, INTERIOR_FLOOR_Y, CONTROL_CENTER_POS.z);
-
-    // 2-tier circular stepped command dais
-    const tier1 = new THREE.Mesh(new THREE.CylinderGeometry(3.85, 3.95, 0.06, 48), darkSlateMat);
-    tier1.position.y = 0.03;
-    tier1.receiveShadow = true;
-    const tier2 = new THREE.Mesh(new THREE.CylinderGeometry(3.15, 3.22, 0.06, 48), ribMat);
-    tier2.position.y = 0.08;
-    tier2.receiveShadow = true;
-    const tierTrim = new THREE.Mesh(new THREE.TorusGeometry(3.16, 0.025, 8, 48), brassMat);
-    tierTrim.rotation.x = Math.PI / 2;
-    tierTrim.position.y = 0.11;
-    controlGroup.add(tier1, tier2, tierTrim);
-
-    // Multi-part Beveled Oval Command Table (Reference 5 spaceship-interior-hd + 12000000)
-    const tablePedestal = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.95, 1.25, 0.72, 28),
-      darkSlateMat
+    const westConsoleGroup = new THREE.Group();
+    westConsoleGroup.position.copy(CONTROL_CONSOLE_W_POS);
+    westConsoleGroup.rotation.y = CONTROL_CONSOLE_W_YAW;
+    westConsoleGroup.add(
+      this.buildTactileConsoleBank(
+        darkSlateMat,
+        ribMat,
+        brassMat,
+        mutedAmberTrimMat,
+        mutedTealTrimMat
+      )
     );
-    tablePedestal.scale.set(1.55, 1, 0.76);
-    tablePedestal.position.y = 0.44;
-    const pedestalBrassCollar = new THREE.Mesh(
-      new THREE.TorusGeometry(1.12, 0.035, 8, 36),
-      brassMat
-    );
-    pedestalBrassCollar.rotation.x = Math.PI / 2;
-    pedestalBrassCollar.scale.set(1.45, 0.76, 1);
-    pedestalBrassCollar.position.y = 0.14;
+    this.rootGroup.add(westConsoleGroup);
 
-    const ovalShape = createOvalShape(1.94, 1.12);
-    const apronGeo = new THREE.ExtrudeGeometry(ovalShape, {
-      depth: 0.11,
-      bevelEnabled: true,
-      bevelThickness: 0.028,
-      bevelSize: 0.045,
-      bevelSegments: 3,
+    this.interactiveTargets.push({
+      id: 'control_console',
+      object: westConsoleGroup,
+      worldPos: CONTROL_CONSOLE_W_POS.clone().add(new THREE.Vector3(0, 1.05, 0)),
+      radius: 2.35,
+      label: 'Inspect Command Console Switches',
     });
-    apronGeo.rotateX(-Math.PI / 2);
-    const tableApron = new THREE.Mesh(apronGeo, ivoryPanelMat);
-    tableApron.position.y = 0.77;
-    tableApron.castShadow = true;
-    tableApron.receiveShadow = true;
 
-    const tableInsetRim = new THREE.Mesh(
-      new THREE.TorusGeometry(1.42, 0.024, 8, 40),
-      brassMat
+    const eastConsoleGroup = new THREE.Group();
+    eastConsoleGroup.position.copy(CONTROL_CONSOLE_E_POS);
+    eastConsoleGroup.rotation.y = CONTROL_CONSOLE_E_YAW;
+    mountFurnitureModel(
+      'sci-fi-workstation-desk',
+      eastConsoleGroup,
+      { scale: 1.02, castShadow: true, receiveShadow: true },
+      isDisposed,
+      this.buildTactileConsoleBank(
+        darkSlateMat,
+        ribMat,
+        brassMat,
+        mutedAmberTrimMat,
+        mutedTealTrimMat
+      )
     );
-    tableInsetRim.rotation.x = Math.PI / 2;
-    tableInsetRim.scale.set(1.06, 0.56, 1);
-    tableInsetRim.position.y = 0.916;
+    this.rootGroup.add(eastConsoleGroup);
 
-    const tableRecess = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.55, 1.24),
-      new THREE.MeshBasicMaterial({ map: this.chartTex })
-    );
-    tableRecess.rotation.x = -Math.PI / 2;
-    tableRecess.position.y = 0.914;
-
-    const tableGlowRing = new THREE.Mesh(
-      new THREE.TorusGeometry(1.38, 0.018, 8, 36),
-      amberGlowMat
-    );
-    tableGlowRing.rotation.x = Math.PI / 2;
-    tableGlowRing.scale.set(1.06, 0.56, 1);
-    tableGlowRing.position.y = 0.915;
-
-    // Lived-in bridge details on oval command table (tablet & cup)
-    const tableSlate = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.014, 0.2), darkSlateMat);
-    tableSlate.position.set(1.12, 0.92, 0.62);
-    tableSlate.rotation.y = -0.45;
-    const tableCup = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.038, 0.034, 0.08, 12),
-      ivoryPanelMat
-    );
-    tableCup.position.set(-1.35, 0.95, -0.45);
-
-    controlGroup.add(
-      tablePedestal,
-      pedestalBrassCollar,
-      tableApron,
-      tableInsetRim,
-      tableRecess,
-      tableGlowRing,
-      tableSlate,
-      tableCup
-    );
-
-    // 5 Supplied sci-fi-command-chair.glb instances around Oval Command Table
-    const chairAngles = [0.46, 1.48, 2.58, -2.35, -0.62];
-    chairAngles.forEach((ang, idx) => {
-      const cx = Math.cos(ang) * 2.52;
-      const cz = Math.sin(ang) * 1.62;
+    // 2 Command Chairs cleanly seated facing each bridge console (3.7m open aisle between them)
+    [
+      { pos: CMD_CHAIR_W_POS, look: CONTROL_CONSOLE_W_POS },
+      { pos: CMD_CHAIR_E_POS, look: CONTROL_CONSOLE_E_POS },
+    ].forEach((c) => {
       const chairMount = new THREE.Group();
-      chairMount.position.set(cx, 0.11, cz);
-      chairMount.lookAt(0, 0.11, 0);
-      chairMount.rotateY((idx % 2 === 0 ? 1 : -1) * 0.08);
-      const fallback = this.buildFallbackChair(fabricCharcoalMat, ribMat, ivoryPanelMat);
+      chairMount.position.copy(c.pos);
+      chairMount.lookAt(c.look.x, c.pos.y, c.look.z);
       mountFurnitureModel(
         'sci-fi-command-chair',
         chairMount,
-        { scale: 0.78, castShadow: true, receiveShadow: true },
+        { scale: 0.76, castShadow: true, receiveShadow: true },
         isDisposed,
-        fallback
+        this.buildFallbackChair(deepTealFabricMat, ribMat, brassMat)
       );
-      controlGroup.add(chairMount);
-
-      this.circleColliders.push({
-        id: `cmd_chair_${idx}`,
-        x: CONTROL_CENTER_POS.x + cx,
-        z: CONTROL_CENTER_POS.z + cz,
-        radius: 0.4,
-      });
-    });
-
-    this.rootGroup.add(controlGroup);
-    this.boxColliders.push(CENTRAL_TABLE_COLLIDER);
-
-    // Perimeter Tactical Console Stations (SW Analog Tactile Bank + SE sci-fi-workstation-desk.glb + bar stools)
-    [
-      { pos: CONTROL_CONSOLE_SW_POS, yaw: 0.62, id: 'sw' },
-      { pos: CONTROL_CONSOLE_SE_POS, yaw: -0.62, id: 'se' },
-    ].forEach((con, idx) => {
-      const cGroup = new THREE.Group();
-      cGroup.position.set(con.pos.x, INTERIOR_FLOOR_Y, con.pos.z);
-      cGroup.rotation.y = con.yaw;
-
-      if (idx === 0) {
-        // Tactile analog switch & dial console bank (interactive!)
-        const bank = this.buildTactileConsoleBank(
-          darkSlateMat,
-          ribMat,
-          brassMat,
-          amberGlowMat,
-          coolGlowMat
-        );
-        cGroup.add(bank);
-      } else {
-        // Supplied sci-fi-workstation-desk.glb for east bridge station
-        mountFurnitureModel(
-          'sci-fi-workstation-desk',
-          cGroup,
-          { scale: 1.05, castShadow: true, receiveShadow: true },
-          isDisposed,
-          this.buildTactileConsoleBank(darkSlateMat, ribMat, brassMat, amberGlowMat, coolGlowMat)
-        );
-      }
-
-      // Companion bar stool tucked cleanly behind console
-      const stoolMount = new THREE.Group();
-      stoolMount.position.set(0, 0, 0.85);
-      mountFurnitureModel(
-        'sci-fi-bar-stool',
-        stoolMount,
-        { scale: 1.0, castShadow: false, receiveShadow: true },
-        isDisposed
-      );
-      cGroup.add(stoolMount);
-
-      this.rootGroup.add(cGroup);
-
-      this.boxColliders.push({
-        id: `console_${con.id}`,
-        cx: con.pos.x,
-        cz: con.pos.z,
-        halfW: 1.05,
-        halfD: 0.48,
-        yaw: con.yaw,
-      });
-
-      if (idx === 0) {
-        this.interactiveTargets.push({
-          id: 'control_console',
-          object: cGroup,
-          worldPos: con.pos.clone().add(new THREE.Vector3(0, 1.05, 0)),
-          radius: 2.2,
-          label: 'Inspect Control Console Switches',
-        });
-      }
+      this.rootGroup.add(chairMount);
     });
 
     // =========================================================================
-    // AREA B — MEMORY WORKSPACE / STUDY DESK (West Side: Walnut Craft + Hutch + Honeycomb Shelf)
+    // ZONE 2 — PANORAMIC OBSERVATION LOUNGE (North Bay, Unobstructed Window)
     // =========================================================================
+    const obsGroup = new THREE.Group();
+
+    const sillLedge = new THREE.Mesh(
+      new THREE.RingGeometry(
+        OBS_BAY_RADIUS - 0.58,
+        OBS_BAY_RADIUS - 0.1,
+        40,
+        1,
+        Math.PI * 0.06,
+        Math.PI * 0.88
+      ),
+      darkSlateMat
+    );
+    sillLedge.rotation.x = -Math.PI / 2;
+    sillLedge.position.set(OBS_BAY_CENTER_X, INTERIOR_FLOOR_Y + 0.88, OBS_BAY_CENTER_Z);
+    const sillBrassEdge = new THREE.Mesh(
+      new THREE.RingGeometry(
+        OBS_BAY_RADIUS - 0.6,
+        OBS_BAY_RADIUS - 0.54,
+        40,
+        1,
+        Math.PI * 0.06,
+        Math.PI * 0.88
+      ),
+      brassMat
+    );
+    sillBrassEdge.rotation.x = -Math.PI / 2;
+    sillBrassEdge.position.set(OBS_BAY_CENTER_X, INTERIOR_FLOOR_Y + 0.885, OBS_BAY_CENTER_Z);
+    obsGroup.add(sillLedge, sillBrassEdge);
+
+    const lowerWallSkirt = new THREE.Mesh(
+      new THREE.CylinderGeometry(
+        OBS_BAY_RADIUS - 0.18,
+        OBS_BAY_RADIUS - 0.14,
+        0.92,
+        40,
+        1,
+        true,
+        Math.PI * 0.48,
+        Math.PI * 1.04
+      ),
+      darkSlateMat
+    );
+    lowerWallSkirt.material.side = THREE.BackSide;
+    lowerWallSkirt.position.set(OBS_BAY_CENTER_X, INTERIOR_FLOOR_Y + 0.46, OBS_BAY_CENTER_Z);
+    obsGroup.add(lowerWallSkirt);
+
+    const transomRing = new THREE.Mesh(
+      new THREE.TorusGeometry(OBS_BAY_RADIUS - 0.2, 0.12, 8, 40, Math.PI * 0.94),
+      ribMat
+    );
+    transomRing.rotation.x = -Math.PI / 2;
+    transomRing.rotation.z = Math.PI * 0.03;
+    transomRing.position.set(OBS_BAY_CENTER_X, INTERIOR_FLOOR_Y + 4.08, OBS_BAY_CENTER_Z);
+    obsGroup.add(transomRing);
+
+    const obsCeilingMat = darkSlateMat.clone();
+    obsCeilingMat.side = THREE.BackSide;
+    const obsCeilingHood = new THREE.Mesh(
+      new THREE.SphereGeometry(
+        OBS_BAY_RADIUS + 0.25,
+        36,
+        14,
+        0,
+        Math.PI * 2,
+        0,
+        Math.PI * 0.39
+      ),
+      obsCeilingMat
+    );
+    obsCeilingHood.scale.set(1, 0.56, 1.08);
+    obsCeilingHood.position.set(OBS_BAY_CENTER_X, INTERIOR_FLOOR_Y + 4.1, OBS_BAY_CENTER_Z + 0.35);
+    obsGroup.add(obsCeilingHood);
+
+    const mullionAngles = [0.22, 0.72, 1.24, 1.9, 2.42, 2.92];
+    mullionAngles.forEach((ma) => {
+      const mx = OBS_BAY_CENTER_X + Math.cos(ma) * (OBS_BAY_RADIUS - 0.22);
+      const mz = OBS_BAY_CENTER_Z - Math.sin(ma) * (OBS_BAY_RADIUS - 0.22);
+      const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.18, 4.15, 0.24), ribMat);
+      mullion.position.set(mx, INTERIOR_FLOOR_Y + 2.08, mz);
+      mullion.rotation.y = Math.PI * 0.5 - ma;
+      obsGroup.add(mullion);
+    });
+
+    // Curved Observation Sofa facing NNW directly out the panoramic window
+    const sofaGroup = new THREE.Group();
+    sofaGroup.position.copy(LOUNGE_SOFA_POS);
+    sofaGroup.rotation.y = LOUNGE_SOFA_YAW;
+    mountFurnitureModel(
+      'curved-sci-fi-sofa',
+      sofaGroup,
+      { scale: 0.78, castShadow: true, receiveShadow: true },
+      isDisposed
+    );
+    obsGroup.add(sofaGroup);
+
+    // Hexagonal Coffee Table properly placed IN FRONT (+Z seat side) of the sofa
+    const coffeeTableGroup = new THREE.Group();
+    coffeeTableGroup.position.copy(LOUNGE_COFFEE_TABLE_POS);
+    coffeeTableGroup.rotation.y = LOUNGE_SOFA_YAW;
+    mountFurnitureModel(
+      'hexagon-coffee-table',
+      coffeeTableGroup,
+      { scale: 0.86, castShadow: true, receiveShadow: true },
+      isDisposed
+    );
+    const loungeMug = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.04, 0.035, 0.085, 12),
+      ivoryPanelMat
+    );
+    loungeMug.position.set(0.14, 0.38, 0.04);
+    const loungeBook = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.025, 0.18), walnutMat);
+    loungeBook.position.set(-0.14, 0.35, -0.05);
+    loungeBook.rotation.y = 0.32;
+    coffeeTableGroup.add(loungeMug, loungeBook);
+    obsGroup.add(coffeeTableGroup);
+
+    // Companion Lounge Chair (West side of Observation Bay, angled toward window & table)
+    const loungeChairMount = new THREE.Group();
+    loungeChairMount.position.copy(LOUNGE_CHAIR_W_POS);
+    loungeChairMount.rotation.y = LOUNGE_CHAIR_W_YAW;
+    mountFurnitureModel(
+      'sci-fi-command-chair',
+      loungeChairMount,
+      { scale: 0.75, castShadow: true, receiveShadow: true },
+      isDisposed,
+      this.buildFallbackChair(deepTealFabricMat, ribMat, brassMat)
+    );
+    obsGroup.add(loungeChairMount);
+
+    // Low Brass & Walnut Reading Side-Table + Warm Reading Lamp + Satellite Keepsake (below sill 0.88m!)
+    const sideTableGroup = new THREE.Group();
+    sideTableGroup.position.copy(LOUNGE_SIDE_TABLE_POS);
+    const stCol = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.52, 16), brassMat);
+    stCol.position.y = 0.26;
+    const stBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.04, 20), darkSlateMat);
+    stBase.position.y = 0.02;
+    const stTop = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.04, 24), walnutMat);
+    stTop.position.y = 0.54;
+    const stTrim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.014, 8, 24), brassMat);
+    stTrim.rotation.x = Math.PI / 2;
+    stTrim.position.y = 0.54;
+    // Compact warm reading lamp
+    const rLampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.025, 14), brassMat);
+    rLampBase.position.set(-0.12, 0.57, -0.06);
+    const rLampStem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.22, 8), brassMat);
+    rLampStem.position.set(-0.12, 0.68, -0.06);
+    const rLampShade = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.12, 16, 1, true), brassMat);
+    rLampShade.position.set(-0.1, 0.78, -0.05);
+    const rLampBulb = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), mutedAmberTrimMat);
+    rLampBulb.position.set(-0.1, 0.75, -0.05);
+    const satMiniMount = new THREE.Group();
+    satMiniMount.position.set(0.11, 0.56, 0.08);
+    satMiniMount.rotation.y = 0.45;
+    mountLevel2Asset(
+      'low-poly-satellite',
+      satMiniMount,
+      { scale: 0.03, castShadow: true, receiveShadow: true },
+      isDisposed
+    );
+    sideTableGroup.add(stCol, stBase, stTop, stTrim, rLampBase, rLampStem, rLampShade, rLampBulb, satMiniMount);
+    obsGroup.add(sideTableGroup);
+
+    this.rootGroup.add(obsGroup);
+
+    this.interactiveTargets.push({
+      id: 'resting_window',
+      object: sillLedge,
+      worldPos: WINDOW_STAND_POS.clone().add(new THREE.Vector3(0, 1.2, -1.8)),
+      radius: 2.9,
+      label: 'Look Out the Observation Window',
+    });
+
+    // =========================================================================
+    // ZONE 3 — PRIVATE QUARTERS & STUDY SANCTUARY (West Wing)
+    // =========================================================================
+    // 3A. Sleeping Alcove (Sleep Pod + Upholstered Acoustic Headboard Pier + Grounded Sconce + Boots)
+    const bunkGroup = new THREE.Group();
+    bunkGroup.position.copy(RESTING_BUNK_POS);
+    bunkGroup.rotation.y = RESTING_BUNK_YAW;
+    mountFurnitureModel(
+      'sci-fi-sleep-pod-bed',
+      bunkGroup,
+      { scale: 1.0, castShadow: true, receiveShadow: true },
+      isDisposed
+    );
+
+    // Upholstered acoustic headboard pier backing the sleep pod (fixes floating sconce!)
+    const headboardPier = new THREE.Mesh(new THREE.BoxGeometry(1.48, 1.65, 0.16), walnutMat);
+    headboardPier.position.set(0, 0.825, -1.2);
+    const acousticPad = new THREE.Mesh(new THREE.BoxGeometry(1.32, 1.38, 0.06), deepTealFabricMat);
+    acousticPad.position.set(0, 0.85, -1.11);
+    const sconceFixture = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2, 0.1), brassMat);
+    sconceFixture.position.set(-0.46, 1.22, -1.06);
+    const sconceGlow = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.13, 0.04), mutedAmberTrimMat);
+    sconceGlow.position.set(-0.46, 1.21, -1.01);
+
+    // Folded blanket positioned cleanly at lower mattress foot (clears Glass_Tint canopy!)
+    const foldedBlanket = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.07, 0.42), deepTealFabricMat);
+    foldedBlanket.position.set(0.0, 0.505, 0.82);
+
+    // EVA Boots neatly beside step of sleep pod
+    [-0.14, 0.14].forEach((bx, bi) => {
+      const bootSole = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.06, 0.3),
+        darkSlateMat
+      );
+      bootSole.position.set(0.78 + bx, 0.03, 0.48 + bi * 0.04);
+      const bootUpper = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.065, 0.072, 0.22, 10),
+        ivoryPanelMat
+      );
+      bootUpper.position.set(0.78 + bx, 0.16, 0.42 + bi * 0.04);
+      bunkGroup.add(bootSole, bootUpper);
+    });
+
+    bunkGroup.add(headboardPier, acousticPad, sconceFixture, sconceGlow, foldedBlanket);
+    this.rootGroup.add(bunkGroup);
+
+    // 3B. Walnut Study Desk + Hutch + Drawers + Lamp + Props
     const studyGroup = new THREE.Group();
-    studyGroup.position.set(STUDY_DESK_POS.x, INTERIOR_FLOOR_Y, STUDY_DESK_POS.z);
+    studyGroup.position.copy(STUDY_DESK_POS);
     studyGroup.rotation.y = STUDY_DESK_YAW;
 
-    // Beveled Walnut Desktop + Framed Apron + Steel Pedestal Frame
     const deskTop = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.068, 1.1), walnutMat);
     deskTop.position.y = 0.76;
     deskTop.castShadow = true;
@@ -884,7 +1132,6 @@ export class MemoryDeckInterior {
     deskTrim.position.y = 0.73;
     studyGroup.add(deskTop, deskTrim);
 
-    // Integrated Walnut Study Hutch Backdrop (anchors Magnetic Note Board cleanly — zero floating!)
     const hutchBack = new THREE.Mesh(new THREE.BoxGeometry(2.25, 1.25, 0.08), darkSlateMat);
     hutchBack.position.set(0, 1.4, -0.49);
     const hutchSideL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.25, 0.28), walnutMat);
@@ -895,31 +1142,19 @@ export class MemoryDeckInterior {
     hutchCap.position.set(0, 2.04, -0.39);
     studyGroup.add(hutchBack, hutchSideL, hutchSideR, hutchCap);
 
-    // Space display miniatures on Study Hutch top cap (y = 2.07)
-    const earthMiniMount = new THREE.Group();
-    earthMiniMount.position.set(-0.82, 2.07, -0.36);
-    earthMiniMount.rotation.y = 0.32;
-    mountLevel2Asset(
-      'low-poly-earth-planet',
-      earthMiniMount,
-      { scale: 0.072, castShadow: true, receiveShadow: true },
-      isDisposed
-    );
-    const satMiniMount = new THREE.Group();
-    satMiniMount.position.set(0.82, 2.07, -0.36);
-    satMiniMount.rotation.y = -0.35;
-    mountLevel2Asset(
-      'low-poly-satellite',
-      satMiniMount,
-      { scale: 0.034, castShadow: true, receiveShadow: true },
-      isDisposed
-    );
-    studyGroup.add(earthMiniMount, satMiniMount);
+    // Personal study books on top cap of hutch (space miniatures moved down to eye-level pedestals)
+    [-0.88, -0.78, -0.68, 0.72, 0.82].forEach((bx, bi) => {
+      const book = new THREE.Mesh(
+        new THREE.BoxGeometry(0.065, 0.24 + (bi % 2) * 0.04, 0.2),
+        bi % 2 === 0 ? deepTealFabricMat : walnutMat
+      );
+      book.position.set(bx, 2.19 + (bi % 2) * 0.02, -0.39);
+      studyGroup.add(book);
+    });
 
-    // Desk leather blotter pad
     const blotter = new THREE.Mesh(
       new THREE.BoxGeometry(0.98, 0.01, 0.58),
-      new THREE.MeshStandardMaterial({ color: 0x22262e, roughness: 0.85 })
+      deepTealFabricMat
     );
     blotter.position.set(0.05, 0.799, 0.05);
     studyGroup.add(blotter);
@@ -930,7 +1165,6 @@ export class MemoryDeckInterior {
     pedFrame.position.set(0.82, 0.36, -0.02);
     studyGroup.add(legL, pedFrame);
 
-    // Pull-out Drawers with interior cavity items
     const upperFace = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.19, 0.06), walnutMat);
     upperFace.position.set(0.82, 0.56, 0.49);
     const upperPull = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.022, 0.03), brassMat);
@@ -939,7 +1173,7 @@ export class MemoryDeckInterior {
     upperBox.position.set(0.82, 0.53, 0.3);
     const upperPocketItem = new THREE.Mesh(
       new THREE.BoxGeometry(0.16, 0.024, 0.18),
-      new THREE.MeshStandardMaterial({ color: 0xd6b57e, roughness: 0.55 })
+      brassMat
     );
     upperPocketItem.position.set(0.82, 0.6, 0.32);
     this.props.upperDrawerPivot.add(upperFace, upperPull, upperBox, upperPocketItem);
@@ -952,22 +1186,21 @@ export class MemoryDeckInterior {
     lowerBox.position.set(0.82, 0.25, 0.3);
     const lowerNoteBook = new THREE.Mesh(
       new THREE.BoxGeometry(0.22, 0.035, 0.16),
-      new THREE.MeshStandardMaterial({ color: 0x45586e, roughness: 0.72 })
+      deepTealFabricMat
     );
     lowerNoteBook.position.set(0.82, 0.34, 0.31);
     this.props.lowerDrawerPivot.add(lowerFace, lowerPull, lowerBox, lowerNoteBook);
     studyGroup.add(this.props.upperDrawerPivot, this.props.lowerDrawerPivot);
 
-    // Desk Chair (supplied sci-fi-command-chair.glb tucked naturally in front of desk)
     const deskChairMount = new THREE.Group();
-    deskChairMount.position.set(-0.22, 0, 0.92);
-    deskChairMount.rotation.y = Math.PI + 0.14;
+    deskChairMount.position.set(-0.22, 0, 0.94);
+    deskChairMount.rotation.y = Math.PI + 0.12;
     mountFurnitureModel(
       'sci-fi-command-chair',
       deskChairMount,
       { scale: 0.74, castShadow: true, receiveShadow: true },
       isDisposed,
-      this.buildFallbackChair(cushionOchreMat, ribMat, walnutMat)
+      this.buildFallbackChair(deepTealFabricMat, ribMat, walnutMat)
     );
     studyGroup.add(deskChairMount);
 
@@ -991,37 +1224,36 @@ export class MemoryDeckInterior {
     this.props.deskLampLight.target.position.set(0.05, 0.78, 0.05);
     studyGroup.add(this.props.deskLampLight, this.props.deskLampLight.target);
 
-    // Lived-in Desk Stationery (Ceramic Mug, Brass Pen, Stacked Notebooks)
-    const mug = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.042, 0.038, 0.095, 14),
-      new THREE.MeshStandardMaterial({ color: 0xccb89e, roughness: 0.48 })
-    );
+    // Desk stationery
+    const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.038, 0.095, 14), ivoryPanelMat);
     mug.position.set(0.55, 0.84, -0.22);
     const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.005, 0.16, 8), brassMat);
     pen.rotation.z = Math.PI / 2;
     pen.rotation.y = 0.35;
     pen.position.set(0.32, 0.805, 0.16);
-    const nb1 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.025, 0.18), fabricCharcoalMat);
+    const nb1 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.025, 0.18), darkSlateMat);
     nb1.position.set(-0.78, 0.806, 0.22);
     nb1.rotation.y = 0.12;
-    const nb2 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.022, 0.17), cushionOchreMat);
+    const nb2 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.022, 0.17), deepTealFabricMat);
     nb2.position.set(-0.76, 0.83, 0.2);
     nb2.rotation.y = -0.06;
     studyGroup.add(mug, pen, nb1, nb2);
 
-    // West Bulkhead Honeycomb Wall Shelf right beside Study Desk
+    this.rootGroup.add(studyGroup);
+
+    // Honeycomb Wall Shelf mounted cleanly on SW Study bulkhead bay (zero dead gap!)
     const westHoneycombMount = new THREE.Group();
-    westHoneycombMount.position.set(-10.85, INTERIOR_FLOOR_Y + 1.32, -91.2);
-    westHoneycombMount.rotation.y = 1.44;
+    westHoneycombMount.position.copy(STUDY_HONEYCOMB_POS);
+    westHoneycombMount.rotation.y = STUDY_HONEYCOMB_YAW;
     mountFurnitureModel(
       'honeycomb-wall-shelf',
       westHoneycombMount,
-      { scale: 1.05, anchorBackZ: true, castShadow: false, receiveShadow: true },
+      { scale: 1.0, anchorBackZ: true, castShadow: false, receiveShadow: true },
       isDisposed
     );
     this.rootGroup.add(westHoneycombMount);
 
-    // World-mounted Study Props (Diary, Letter, Photo 1, Desk Cassette, Magnetic Board on Hutch)
+    // Interactive Study Desk Props mounted seamlessly from localToWorld coordinates
     this.props.diaryGroup.position.copy(STUDY_DIARY_WORLD_POS);
     this.props.diaryGroup.rotation.y = STUDY_DESK_YAW;
     this.props.diaryHomePos.copy(STUDY_DIARY_WORLD_POS);
@@ -1055,7 +1287,9 @@ export class MemoryDeckInterior {
 
     const boardPhoto = this.props.photos.get('photo_observatory_hill');
     if (boardPhoto) {
-      boardPhoto.group.position.copy(MAGNETIC_BOARD_WORLD_POS).add(new THREE.Vector3(0.08, -0.06, 0.04));
+      boardPhoto.group.position.copy(MAGNETIC_BOARD_WORLD_POS).add(
+        new THREE.Vector3(Math.sin(STUDY_DESK_YAW) * 0.04, -0.05, Math.cos(STUDY_DESK_YAW) * 0.04)
+      );
       const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, STUDY_DESK_YAW, 0));
       const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
       boardPhoto.group.quaternion.copy(q).multiply(tilt);
@@ -1063,9 +1297,6 @@ export class MemoryDeckInterior {
       boardPhoto.homeQuat.copy(boardPhoto.group.quaternion);
       this.rootGroup.add(boardPhoto.group);
     }
-
-    this.rootGroup.add(studyGroup);
-    this.boxColliders.push(STUDY_DESK_COLLIDER);
 
     this.interactiveTargets.push(
       {
@@ -1093,20 +1324,20 @@ export class MemoryDeckInterior {
         id: 'desk_lamp',
         object: lampShade,
         worldPos: STUDY_LAMP_WORLD_POS.clone(),
-        radius: 1.75,
+        radius: 1.85,
         label: 'Toggle Brass Desk Lamp',
       },
       {
         id: 'drawer_upper',
         object: upperFace,
-        worldPos: STUDY_DESK_POS.clone().add(new THREE.Vector3(0.4, 0.6, 0.6)),
+        worldPos: STUDY_DRAWER_UPPER_POS.clone(),
         radius: 1.85,
         label: 'Open Upper Desk Drawer',
       },
       {
         id: 'drawer_lower',
         object: lowerFace,
-        worldPos: STUDY_DESK_POS.clone().add(new THREE.Vector3(0.4, 0.3, 0.6)),
+        worldPos: STUDY_DRAWER_LOWER_POS.clone(),
         radius: 1.85,
         label: 'Open Lower Desk Drawer',
       },
@@ -1127,56 +1358,75 @@ export class MemoryDeckInterior {
       {
         id: 'photo_observatory_hill',
         object: boardPhoto ? boardPhoto.group : boardMesh,
-        worldPos: MAGNETIC_BOARD_WORLD_POS.clone().add(new THREE.Vector3(0.15, 0, 0)),
+        worldPos: MAGNETIC_BOARD_WORLD_POS.clone(),
         radius: 2.35,
         label: 'Inspect Pinned Photograph',
       }
     );
 
     // =========================================================================
-    // AREA C — PERSONAL ARCHIVE (East Side: Walnut Credenza + Honeycomb Wall Shelf + Keepsake)
+    // ZONE 4 — MEMORY ARCHIVE GALLERY (East Wing: Focal Niche + Tiered Pedestals)
     // =========================================================================
     const archiveGroup = new THREE.Group();
-    archiveGroup.position.set(ARCHIVE_SHELF_POS.x, INTERIOR_FLOOR_Y, ARCHIVE_SHELF_POS.z);
+    archiveGroup.position.copy(ARCHIVE_SHELF_POS);
     archiveGroup.rotation.y = ARCHIVE_SHELF_YAW;
 
     const credenza = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.92, 0.86), walnutMat);
     credenza.position.y = 0.46;
     credenza.castShadow = true;
     credenza.receiveShadow = true;
-    archiveGroup.add(credenza);
+    const credenzaBrassTrim = new THREE.Mesh(new THREE.BoxGeometry(2.68, 0.03, 0.89), brassMat);
+    credenzaBrassTrim.position.y = 0.91;
+    archiveGroup.add(credenza, credenzaBrassTrim);
 
-    const shelfBack = new THREE.Mesh(new THREE.BoxGeometry(2.62, 1.5, 0.08), darkSlateMat);
-    shelfBack.position.set(0, 1.68, -0.37);
-    const upperShelf = new THREE.Mesh(new THREE.BoxGeometry(2.62, 0.06, 0.46), walnutMat);
+    const shelfBack = new THREE.Mesh(new THREE.BoxGeometry(2.62, 1.55, 0.08), darkSlateMat);
+    shelfBack.position.set(0, 1.7, -0.37);
+    const upperShelf = new THREE.Mesh(new THREE.BoxGeometry(2.62, 0.055, 0.44), walnutMat);
     upperShelf.position.set(0, 1.48, -0.15);
     const topShelf = upperShelf.clone();
-    topShelf.position.y = 2.32;
+    topShelf.position.y = 2.35;
     archiveGroup.add(shelfBack, upperShelf, topShelf);
 
-    [-0.8, -0.25, 0.4, 0.9].forEach((bx, bi) => {
+    [-0.82, -0.25, 0.38, 0.88].forEach((bx, bi) => {
       const box = new THREE.Mesh(
         new THREE.BoxGeometry(0.36, 0.24, 0.34),
-        bi % 2 === 0 ? ivoryPanelMat : fabricCharcoalMat
+        bi % 2 === 0 ? ivoryPanelMat : deepTealFabricMat
       );
       box.position.set(bx, 1.63, -0.15);
       archiveGroup.add(box);
     });
 
-    // Supplied honeycomb-wall-shelf.glb mounted right onto East Archive Hutch!
     const archiveHoneycombMount = new THREE.Group();
-    archiveHoneycombMount.position.set(-0.2, 1.02, -0.32);
+    archiveHoneycombMount.position.set(0.15, 1.02, -0.32);
     mountFurnitureModel(
       'honeycomb-wall-shelf',
       archiveHoneycombMount,
-      { scale: 0.96, anchorBackZ: true, castShadow: false, receiveShadow: true },
+      { scale: 0.94, anchorBackZ: true, castShadow: false, receiveShadow: true },
       isDisposed
     );
     archiveGroup.add(archiveHoneycombMount);
+    this.rootGroup.add(archiveGroup);
 
-    // Space display miniatures on Archive Credenza top shelf (y = 2.35)
+    // Tiered Eye-Level Walnut & Brass Display Pedestals (non-linear visual depth!)
+    const pedNorth = this.buildArchivePedestal(
+      0.98,
+      walnutMat,
+      darkSlateMat,
+      brassMat,
+      mutedAmberTrimMat
+    );
+    pedNorth.position.copy(ARCHIVE_PEDESTAL_N_POS);
+    const ringedMiniMount = new THREE.Group();
+    ringedMiniMount.position.set(-0.08, 1.0, 0.02);
+    ringedMiniMount.rotation.set(0.08, -0.28, 0);
+    mountLevel2Asset(
+      'low-poly-ringed-planet',
+      ringedMiniMount,
+      { scale: 0.068, castShadow: true, receiveShadow: true },
+      isDisposed
+    );
     const landerMiniMount = new THREE.Group();
-    landerMiniMount.position.set(-0.78, 2.35, -0.15);
+    landerMiniMount.position.set(0.14, 1.0, -0.1);
     landerMiniMount.rotation.y = 0.25;
     mountLevel2Asset(
       'low-poly-lunar-lander',
@@ -1184,20 +1434,43 @@ export class MemoryDeckInterior {
       { scale: 0.048, castShadow: true, receiveShadow: true },
       isDisposed
     );
-    const ringedMiniMount = new THREE.Group();
-    ringedMiniMount.position.set(0.76, 2.35, -0.15);
-    ringedMiniMount.rotation.set(0.08, -0.28, 0);
+    pedNorth.add(ringedMiniMount, landerMiniMount);
+    this.rootGroup.add(pedNorth);
+
+    const pedSouth = this.buildArchivePedestal(
+      1.18,
+      walnutMat,
+      darkSlateMat,
+      brassMat,
+      mutedAmberTrimMat
+    );
+    pedSouth.position.copy(ARCHIVE_PEDESTAL_S_POS);
+    const earthMiniMount = new THREE.Group();
+    earthMiniMount.position.set(0.0, 1.2, 0.0);
+    earthMiniMount.rotation.y = 0.42;
     mountLevel2Asset(
-      'low-poly-ringed-planet',
-      ringedMiniMount,
-      { scale: 0.056, castShadow: true, receiveShadow: true },
+      'low-poly-earth-planet',
+      earthMiniMount,
+      { scale: 0.082, castShadow: true, receiveShadow: true },
       isDisposed
     );
-    archiveGroup.add(landerMiniMount, ringedMiniMount);
+    pedSouth.add(earthMiniMount);
+    this.rootGroup.add(pedSouth);
 
-    this.rootGroup.add(archiveGroup);
-    this.boxColliders.push(ARCHIVE_SHELF_COLLIDER);
+    // Gallery Reflection Chair
+    const archiveChairMount = new THREE.Group();
+    archiveChairMount.position.copy(ARCHIVE_CHAIR_POS);
+    archiveChairMount.rotation.y = ARCHIVE_CHAIR_YAW;
+    mountFurnitureModel(
+      'sci-fi-command-chair',
+      archiveChairMount,
+      { scale: 0.74, castShadow: true, receiveShadow: true },
+      isDisposed,
+      this.buildFallbackChair(deepTealFabricMat, ribMat, brassMat)
+    );
+    this.rootGroup.add(archiveChairMount);
 
+    // Archive Interactive Props
     this.props.keepsakeBoxGroup.position.copy(ARCHIVE_KEEPSAKE_WORLD_POS);
     this.props.keepsakeBoxGroup.rotation.y = ARCHIVE_SHELF_YAW;
     this.props.keepsakeHomePos.copy(ARCHIVE_KEEPSAKE_WORLD_POS);
@@ -1255,171 +1528,10 @@ export class MemoryDeckInterior {
     );
 
     // =========================================================================
-    // AREA D — RESTING QUARTERS & PANORAMIC OBSERVATION LOUNGE (North Bay)
-    // =========================================================================
-    const obsGroup = new THREE.Group();
-
-    const sillLedge = new THREE.Mesh(
-      new THREE.RingGeometry(
-        OBS_BAY_RADIUS - 0.58,
-        OBS_BAY_RADIUS - 0.1,
-        36,
-        1,
-        Math.PI * 0.06,
-        Math.PI * 0.88
-      ),
-      darkSlateMat
-    );
-    sillLedge.rotation.x = -Math.PI / 2;
-    sillLedge.position.set(OBS_BAY_CENTER_X, INTERIOR_FLOOR_Y + 0.88, OBS_BAY_CENTER_Z);
-    obsGroup.add(sillLedge);
-
-    const lowerWallSkirt = new THREE.Mesh(
-      new THREE.CylinderGeometry(
-        OBS_BAY_RADIUS - 0.18,
-        OBS_BAY_RADIUS - 0.14,
-        0.92,
-        36,
-        1,
-        true,
-        Math.PI * 0.48,
-        Math.PI * 1.04
-      ),
-      darkSlateMat
-    );
-    lowerWallSkirt.material.side = THREE.BackSide;
-    lowerWallSkirt.position.set(OBS_BAY_CENTER_X, INTERIOR_FLOOR_Y + 0.46, OBS_BAY_CENTER_Z);
-    obsGroup.add(lowerWallSkirt);
-
-    const transomRing = new THREE.Mesh(
-      new THREE.TorusGeometry(OBS_BAY_RADIUS - 0.2, 0.12, 8, 36, Math.PI * 0.94),
-      ribMat
-    );
-    transomRing.rotation.x = -Math.PI / 2;
-    transomRing.rotation.z = Math.PI * 0.03;
-    transomRing.position.set(OBS_BAY_CENTER_X, INTERIOR_FLOOR_Y + 4.08, OBS_BAY_CENTER_Z);
-    obsGroup.add(transomRing);
-
-    // Sealed interior Observation Bay roof hood joining window transom to north portal
-    const obsCeilingMat = darkSlateMat.clone();
-    obsCeilingMat.side = THREE.BackSide;
-    const obsCeilingHood = new THREE.Mesh(
-      new THREE.SphereGeometry(
-        OBS_BAY_RADIUS + 0.25,
-        32,
-        14,
-        0,
-        Math.PI * 2,
-        0,
-        Math.PI * 0.39
-      ),
-      obsCeilingMat
-    );
-    obsCeilingHood.scale.set(1, 0.56, 1.08);
-    obsCeilingHood.position.set(OBS_BAY_CENTER_X, INTERIOR_FLOOR_Y + 4.1, OBS_BAY_CENTER_Z + 0.35);
-    obsGroup.add(obsCeilingHood);
-
-    const mullionAngles = [0.22, 0.72, 1.24, 1.9, 2.42, 2.92];
-    mullionAngles.forEach((ma) => {
-      const mx = OBS_BAY_CENTER_X + Math.cos(ma) * (OBS_BAY_RADIUS - 0.22);
-      const mz = OBS_BAY_CENTER_Z - Math.sin(ma) * (OBS_BAY_RADIUS - 0.22);
-      const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.18, 4.15, 0.24), ribMat);
-      mullion.position.set(mx, INTERIOR_FLOOR_Y + 2.08, mz);
-      mullion.rotation.y = Math.PI * 0.5 - ma;
-      obsGroup.add(mullion);
-    });
-
-    // West Resting Alcove: Supplied sci-fi-sleep-pod-bed.glb + EVA boots + warm sconce
-    const bunkGroup = new THREE.Group();
-    bunkGroup.position.set(RESTING_BUNK_POS.x, INTERIOR_FLOOR_Y, RESTING_BUNK_POS.z);
-    bunkGroup.rotation.y = RESTING_BUNK_YAW;
-
-    mountFurnitureModel(
-      'sci-fi-sleep-pod-bed',
-      bunkGroup,
-      { scale: 1.0, castShadow: true, receiveShadow: true },
-      isDisposed
-    );
-
-    // Lived-in personal items beside the sleep pod: folded blanket & EVA boots on hex floor
-    const foldedBlanket = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.08, 0.85), cushionOchreMat);
-    foldedBlanket.position.set(0.05, 0.58, 0.35);
-    const sconceFixture = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.22, 0.16), brassMat);
-    sconceFixture.position.set(-0.62, 1.12, -0.82);
-    const sconceGlow = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.12), amberGlowMat);
-    sconceGlow.position.set(-0.6, 1.09, -0.82);
-
-    [-0.14, 0.14].forEach((bx, bi) => {
-      const bootSole = new THREE.Mesh(
-        new THREE.BoxGeometry(0.14, 0.06, 0.3),
-        new THREE.MeshStandardMaterial({ color: 0x20242c, roughness: 0.9 })
-      );
-      bootSole.position.set(0.76 + bx, 0.03, 0.42 + bi * 0.04);
-      const bootUpper = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.065, 0.072, 0.22, 10),
-        ivoryPanelMat
-      );
-      bootUpper.position.set(0.76 + bx, 0.16, 0.36 + bi * 0.04);
-      bunkGroup.add(bootSole, bootUpper);
-    });
-
-    bunkGroup.add(foldedBlanket, sconceFixture, sconceGlow);
-    obsGroup.add(bunkGroup);
-    this.boxColliders.push(RESTING_BUNK_COLLIDER);
-
-    // East Observation Lounge: Supplied curved-sci-fi-sofa.glb + hexagon-coffee-table.glb
-    const sofaGroup = new THREE.Group();
-    sofaGroup.position.set(LOUNGE_SOFA_POS.x, INTERIOR_FLOOR_Y, LOUNGE_SOFA_POS.z);
-    sofaGroup.rotation.y = LOUNGE_SOFA_YAW;
-    mountFurnitureModel(
-      'curved-sci-fi-sofa',
-      sofaGroup,
-      { scale: 0.76, castShadow: true, receiveShadow: true },
-      isDisposed
-    );
-    obsGroup.add(sofaGroup);
-    this.boxColliders.push(LOUNGE_SOFA_COLLIDER);
-
-    const coffeeTableGroup = new THREE.Group();
-    coffeeTableGroup.position.set(
-      LOUNGE_COFFEE_TABLE_POS.x,
-      INTERIOR_FLOOR_Y,
-      LOUNGE_COFFEE_TABLE_POS.z
-    );
-    coffeeTableGroup.rotation.y = LOUNGE_SOFA_YAW;
-    mountFurnitureModel(
-      'hexagon-coffee-table',
-      coffeeTableGroup,
-      { scale: 0.84, castShadow: true, receiveShadow: true },
-      isDisposed
-    );
-    const loungeMug = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.04, 0.035, 0.085, 12),
-      ivoryPanelMat
-    );
-    loungeMug.position.set(0.14, 0.37, 0.04);
-    const loungeBook = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.025, 0.18), cushionOchreMat);
-    loungeBook.position.set(-0.14, 0.34, -0.05);
-    loungeBook.rotation.y = 0.32;
-    coffeeTableGroup.add(loungeMug, loungeBook);
-    obsGroup.add(coffeeTableGroup);
-    this.boxColliders.push(LOUNGE_TABLE_COLLIDER);
-
-    this.rootGroup.add(obsGroup);
-
-    this.interactiveTargets.push({
-      id: 'resting_window',
-      object: sillLedge,
-      worldPos: WINDOW_STAND_POS.clone().add(new THREE.Vector3(0, 1.2, -1.8)),
-      radius: 2.9,
-      label: 'Look Out the Observation Window',
-    });
-
-    // =========================================================================
-    // AREA E — ENGINEERING CORNER (South-East: Workbench + sci-fi-bar-stool.glb)
+    // ZONE 5 — ENGINEERING & MAINTENANCE CORNER (South-East Alcove)
     // =========================================================================
     const engGroup = new THREE.Group();
-    engGroup.position.set(ENGINEERING_BENCH_POS.x, INTERIOR_FLOOR_Y, ENGINEERING_BENCH_POS.z);
+    engGroup.position.copy(ENGINEERING_BENCH_POS);
     engGroup.rotation.y = ENGINEERING_BENCH_YAW;
 
     const benchTop = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.08, 0.94), ribMat);
@@ -1430,7 +1542,7 @@ export class MemoryDeckInterior {
     scopeBox.position.set(-0.58, 1.04, -0.14);
     const scopeScreen = new THREE.Mesh(
       new THREE.PlaneGeometry(0.24, 0.16),
-      new THREE.MeshBasicMaterial({ color: 0x5ca8a8 })
+      mutedTealTrimMat
     );
     scopeScreen.position.set(-0.58, 1.05, 0.032);
     const toolRack = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.38, 0.06), walnutMat);
@@ -1456,7 +1568,7 @@ export class MemoryDeckInterior {
     conduitCoil.position.set(0.82, 0.92, -0.12);
 
     const engStoolMount = new THREE.Group();
-    engStoolMount.position.set(-0.35, 0, 0.78);
+    engStoolMount.position.set(-0.35, 0, 0.8);
     mountFurnitureModel(
       'sci-fi-bar-stool',
       engStoolMount,
@@ -1475,26 +1587,32 @@ export class MemoryDeckInterior {
       engStoolMount
     );
     this.rootGroup.add(engGroup);
-    this.boxColliders.push(ENGINEERING_BENCH_COLLIDER);
 
-    // Recessed deck floor-grate.glb beneath Engineering Workbench
+    // Flush-recessed Floor Grate beneath Engineering Workbench
     const engGrateMount = new THREE.Group();
-    engGrateMount.position.set(ENGINEERING_BENCH_POS.x, INTERIOR_FLOOR_Y, ENGINEERING_BENCH_POS.z);
+    engGrateMount.position.set(ENGINEERING_BENCH_POS.x, INTERIOR_FLOOR_Y - 0.042, ENGINEERING_BENCH_POS.z);
     engGrateMount.rotation.y = ENGINEERING_BENCH_YAW;
     mountLevel2Asset(
       'floor-grate',
       engGrateMount,
-      { scale: [0.68, 0.24, 0.68], castShadow: false, receiveShadow: true },
+      { scale: [0.68, 0.22, 0.68], castShadow: false, receiveShadow: true },
       isDisposed
     );
     this.rootGroup.add(engGrateMount);
 
-    // Auxiliary Energy Core (East-Southeast Engineering Alcove)
+    // Auxiliary Energy Core on dedicated brass-trimmed service plinth
     const energyCoreMount = new THREE.Group();
     energyCoreMount.position.copy(ENERGY_CORE_POS);
+    const corePlinth = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.6, 0.08, 24), darkSlateMat);
+    corePlinth.position.y = 0.04;
+    const coreBrassRing = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.02, 8, 24), brassMat);
+    coreBrassRing.rotation.x = Math.PI / 2;
+    coreBrassRing.position.y = 0.08;
+    const coreAssetHolder = new THREE.Group();
+    coreAssetHolder.position.y = 0.08;
     mountLevel2Asset(
       'energy-core',
-      energyCoreMount,
+      coreAssetHolder,
       {
         scale: 0.68,
         castShadow: true,
@@ -1509,64 +1627,289 @@ export class MemoryDeckInterior {
       },
       isDisposed
     );
-    const coreGlowLight = new THREE.PointLight(0x7ac4e6, 0.85, 4.5, 1.8);
+    const coreGlowLight = new THREE.PointLight(HABITAT_PALETTE.mutedTealHex, 0.65, 4.2, 1.8);
     coreGlowLight.position.set(0, 1.15, 0);
-    energyCoreMount.add(coreGlowLight);
+    energyCoreMount.add(corePlinth, coreBrassRing, coreAssetHolder, coreGlowLight);
     this.rootGroup.add(energyCoreMount);
-    this.circleColliders.push({
-      id: 'energy_core',
-      x: ENERGY_CORE_POS.x,
-      z: ENERGY_CORE_POS.z,
-      radius: 0.56,
-      label: 'Auxiliary Energy Core',
-    });
 
-    // =========================================================================
-    // AREA F — SOUTH-WEST TELEMETRY STATION (lab-terminal.glb + bar stool)
-    // =========================================================================
-    const swTelemetryGroup = new THREE.Group();
-    swTelemetryGroup.position.copy(SW_TELEMETRY_POS);
-    swTelemetryGroup.rotation.y = SW_TELEMETRY_YAW;
+    // Consolidated Diagnostic Lab Terminal + Stool inside SE Engineering Alcove
+    const engLabGroup = new THREE.Group();
+    engLabGroup.position.copy(ENG_LAB_TERMINAL_POS);
+    engLabGroup.rotation.y = ENG_LAB_TERMINAL_YAW;
     mountLevel2Asset(
       'lab-terminal',
-      swTelemetryGroup,
+      engLabGroup,
       { scale: 0.95, castShadow: true, receiveShadow: true },
       isDisposed
     );
-    const swStoolMount = new THREE.Group();
-    swStoolMount.position.set(0, 0, 0.72);
+    const engLabStool = new THREE.Group();
+    engLabStool.position.set(0, 0, 0.74);
     mountFurnitureModel(
       'sci-fi-bar-stool',
-      swStoolMount,
+      engLabStool,
       { scale: 1.0, castShadow: false, receiveShadow: true },
       isDisposed
     );
-    swTelemetryGroup.add(swStoolMount);
-    this.rootGroup.add(swTelemetryGroup);
-    this.boxColliders.push(SW_TELEMETRY_COLLIDER);
+    engLabGroup.add(engLabStool);
+    this.rootGroup.add(engLabGroup);
 
     // =========================================================================
-    // CURATED INTERIOR LIGHTING (Warm Amber Study/Control vs Cool Window Starlight)
+    // 5. 3-LAYER RETRO-FUTURISTIC HABITAT LIGHTING
     // =========================================================================
-    this.ambientWarmFill = new THREE.PointLight(0xffcb8c, 2.35, 20, 1.35);
-    this.ambientWarmFill.position.set(CONTROL_CENTER_POS.x, INTERIOR_FLOOR_Y + 4.4, CONTROL_CENTER_POS.z);
+    // Layer 1: Subdued Warm Ambient (low base so zones retain shadow & intimacy)
+    this.ambientWarmFill = new THREE.PointLight(0xffe0b8, 1.25, 24, 1.35);
+    this.ambientWarmFill.position.set(CONTROL_CENTER_POS.x, INTERIOR_FLOOR_Y + 4.8, CONTROL_CENTER_POS.z);
     this.rootGroup.add(this.ambientWarmFill);
 
-    this.windowCoolLight = new THREE.PointLight(0x74a3de, 2.8, 17, 1.35);
-    this.windowCoolLight.position.set(OBS_BAY_CENTER_X, INTERIOR_FLOOR_Y + 2.8, OBS_BAY_CENTER_Z - 3.6);
-    this.rootGroup.add(this.windowCoolLight);
+    // Layer 2: Focused Warm Task Pools
+    this.cmdTaskLight = new THREE.PointLight(0xffd7a4, 1.05, 8.5, 1.5);
+    this.cmdTaskLight.position.set(CONTROL_CENTER_POS.x, INTERIOR_FLOOR_Y + 3.2, CONTROL_CENTER_POS.z - 1.2);
+    this.rootGroup.add(this.cmdTaskLight);
 
-    this.restingSconceLight = new THREE.PointLight(0xffb56b, 1.85, 8.5, 1.5);
-    this.restingSconceLight.position.set(RESTING_BUNK_POS.x - 0.5, INTERIOR_FLOOR_Y + 1.45, RESTING_BUNK_POS.z);
-    this.rootGroup.add(this.restingSconceLight);
-
-    this.archiveLight = new THREE.PointLight(0xffcf94, 1.95, 9.5, 1.5);
-    this.archiveLight.position.set(ARCHIVE_SHELF_POS.x - 1.1, INTERIOR_FLOOR_Y + 2.4, ARCHIVE_SHELF_POS.z);
+    this.archiveLight = new THREE.PointLight(0xffd39a, 1.55, 8.5, 1.5);
+    this.archiveLight.position.set(ARCHIVE_SHELF_POS.x - 1.8, INTERIOR_FLOOR_Y + 2.55, ARCHIVE_SHELF_POS.z);
     this.rootGroup.add(this.archiveLight);
 
-    this.engineeringLight = new THREE.PointLight(0xeec08c, 1.55, 7.5, 1.6);
-    this.engineeringLight.position.set(ENGINEERING_BENCH_POS.x - 0.5, INTERIOR_FLOOR_Y + 2.1, ENGINEERING_BENCH_POS.z);
+    this.loungeReadingLight = new THREE.PointLight(0xffbe76, 1.0, 5.2, 1.6);
+    this.loungeReadingLight.position.set(LOUNGE_SIDE_TABLE_POS.x + 0.15, INTERIOR_FLOOR_Y + 1.15, LOUNGE_SIDE_TABLE_POS.z);
+    this.rootGroup.add(this.loungeReadingLight);
+
+    this.engineeringLight = new THREE.PointLight(0xf0cca0, 1.3, 7.2, 1.55);
+    this.engineeringLight.position.set(ENGINEERING_BENCH_POS.x - 0.85, INTERIOR_FLOOR_Y + 2.25, ENGINEERING_BENCH_POS.z - 0.65);
     this.rootGroup.add(this.engineeringLight);
+
+    this.restingSconceLight = new THREE.PointLight(0xffb56b, 1.15, 6.8, 1.55);
+    this.restingSconceLight.position.set(RESTING_BUNK_POS.x + 0.55, INTERIOR_FLOOR_Y + 1.55, RESTING_BUNK_POS.z);
+    this.rootGroup.add(this.restingSconceLight);
+
+    // Layer 3 / Observation Bay: Gentle starlight tint so Level 1 Earth/Moon/Aurora stay vivid
+    this.windowCoolLight = new THREE.PointLight(0x6d9cd4, 1.15, 14, 1.45);
+    this.windowCoolLight.position.set(OBS_BAY_CENTER_X, INTERIOR_FLOOR_Y + 2.8, OBS_BAY_CENTER_Z - 3.6);
+    this.rootGroup.add(this.windowCoolLight);
+  }
+
+  private buildCurvedPartitionArchitecture(
+    darkSlateMat: THREE.Material,
+    ribMat: THREE.Material,
+    ivoryPanelMat: THREE.Material,
+    walnutMat: THREE.Material,
+    brassMat: THREE.Material,
+    deepTealMat: THREE.Material,
+    amberTrimMat: THREE.Material,
+    isDisposed: () => boolean
+  ) {
+    // Curved Partition Bulkhead Segments matching PARTITION_ARC_COLLIDERS
+    const arcGeoOuterMat = [ivoryPanelMat, darkSlateMat];
+    void arcGeoOuterMat;
+
+    PARTITION_ARC_COLLIDERS.forEach((arc, idx) => {
+      const lenTheta = arc.thetaEnd - arc.thetaStart;
+      const segs = Math.max(8, Math.round(lenTheta * 16));
+      const thickness = arc.outerR - arc.innerR;
+
+      // Build curved wall chord slices smoothly along the true circle R = PARTITION_RING_RADIUS
+      for (let i = 0; i < segs; i++) {
+        const t0 = arc.thetaStart + (i / segs) * lenTheta;
+        const t1 = arc.thetaStart + ((i + 1) / segs) * lenTheta;
+        const tm = 0.5 * (t0 + t1);
+        const chordLen = 2 * PARTITION_RING_RADIUS * Math.sin((t1 - t0) * 0.5) + 0.03;
+
+        const slice = new THREE.Group();
+        slice.position.copy(domePolarToWorld(PARTITION_RING_RADIUS, tm, 0));
+        slice.rotation.y = tm;
+
+        const base = new THREE.Mesh(
+          new THREE.BoxGeometry(chordLen, 1.02, thickness),
+          darkSlateMat
+        );
+        base.position.y = 0.51;
+        const brassRail = new THREE.Mesh(
+          new THREE.BoxGeometry(chordLen, 0.045, thickness + 0.04),
+          brassMat
+        );
+        brassRail.position.y = 1.03;
+
+        const upperMat =
+          idx === 1 && i % 2 === 0 ? deepTealMat : i % 2 === 0 ? ivoryPanelMat : walnutMat;
+        const upper = new THREE.Mesh(
+          new THREE.BoxGeometry(chordLen, PARTITION_WALL_HEIGHT - 1.15, thickness - 0.04),
+          upperMat
+        );
+        upper.position.y = 1.05 + (PARTITION_WALL_HEIGHT - 1.15) * 0.5;
+        upper.castShadow = true;
+        upper.receiveShadow = true;
+
+        const topCap = new THREE.Mesh(
+          new THREE.BoxGeometry(chordLen, 0.14, thickness + 0.05),
+          ribMat
+        );
+        topCap.position.y = PARTITION_WALL_HEIGHT - 0.04;
+
+        const cove = new THREE.Mesh(
+          new THREE.BoxGeometry(chordLen * 0.92, 0.035, 0.04),
+          amberTrimMat
+        );
+        cove.position.set(0, 0.05, -thickness * 0.5 - 0.01);
+
+        slice.add(base, brassRail, upper, topCap, cove);
+        this.rootGroup.add(slice);
+      }
+    });
+
+    // Single Command Wall-Console recessed cleanly on concave face of SW Partition (Arc 1)
+    const wallConMount = new THREE.Group();
+    wallConMount.position.copy(domePolarToWorld(PARTITION_RING_RADIUS - 0.14, CMD_WALL_CONSOLE_THETA, 0));
+    wallConMount.rotation.y = CMD_WALL_CONSOLE_THETA + Math.PI;
+    mountLevel2Asset(
+      'wall-console',
+      wallConMount,
+      { scale: [0.6, 0.9, 0.7], anchorBackZ: true, castShadow: false, receiveShadow: true },
+      isDisposed
+    );
+    this.rootGroup.add(wallConMount);
+
+    // Framed Structural Portal Jambs & Overhead Lintels at every Rotunda Opening
+    const portals: { tA: number; tB: number; isEng?: boolean }[] = [
+      { tA: -1.79, tB: -1.35 }, // West Quarters Portal
+      { tA: 1.48, tB: 1.98 }, // East Archive Portal
+      { tA: 0.56, tB: 0.98, isEng: true }, // SE Engineering Portal
+      { tA: -0.38, tB: 0.38 }, // South Grand Entrance Portal
+    ];
+    portals.forEach((p) => {
+      const pA = domePolarToWorld(PARTITION_RING_RADIUS, p.tA, 0);
+      const pB = domePolarToWorld(PARTITION_RING_RADIUS, p.tB, 0);
+      const midTheta = 0.5 * (p.tA + p.tB);
+      const span = Math.hypot(pB.x - pA.x, pB.z - pA.z);
+
+      [pA, pB].forEach((pos) => {
+        const jamb = new THREE.Mesh(
+          new THREE.BoxGeometry(0.32, PARTITION_WALL_HEIGHT + 0.15, 0.44),
+          ribMat
+        );
+        jamb.position.set(pos.x, INTERIOR_FLOOR_Y + (PARTITION_WALL_HEIGHT + 0.15) * 0.5, pos.z);
+        jamb.rotation.y = midTheta;
+        const jambBrass = new THREE.Mesh(
+          new THREE.BoxGeometry(0.05, PARTITION_WALL_HEIGHT - 0.35, 0.48),
+          brassMat
+        );
+        jambBrass.position.set(pos.x, INTERIOR_FLOOR_Y + (PARTITION_WALL_HEIGHT - 0.25) * 0.5, pos.z);
+        jambBrass.rotation.y = midTheta;
+        this.rootGroup.add(jamb, jambBrass);
+      });
+
+      // Overhead portal lintel beam (walkable head clearance = 3.05m!)
+      const midX = 0.5 * (pA.x + pB.x);
+      const midZ = 0.5 * (pA.z + pB.z);
+      const beamYaw = Math.atan2(-(pB.z - pA.z), pB.x - pA.x);
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(span + 0.28, 0.65, 0.44), ribMat);
+      lintel.position.set(midX, INTERIOR_FLOOR_Y + 3.4, midZ);
+      lintel.rotation.y = beamYaw;
+      const lintelLight = new THREE.Mesh(
+        new THREE.BoxGeometry(span * 0.82, 0.04, 0.18),
+        p.isEng ? amberTrimMat : amberTrimMat
+      );
+      lintelLight.position.set(midX, INTERIOR_FLOOR_Y + 3.06, midZ);
+      lintelLight.rotation.y = beamYaw;
+      const floorThreshold = new THREE.Mesh(
+        new THREE.BoxGeometry(span, 0.006, 0.24),
+        brassMat
+      );
+      floorThreshold.position.set(midX, INTERIOR_FLOOR_Y + 0.003, midZ);
+      floorThreshold.rotation.y = beamYaw;
+      this.rootGroup.add(lintel, lintelLight, floorThreshold);
+    });
+
+    // Radial Structural Walls (Symmetric Flared Entry Gallery + Eng/Archive Divider + Obs Cheeks)
+    const radialWalls: {
+      x1: number;
+      z1: number;
+      x2: number;
+      z2: number;
+      h: number;
+      t: number;
+      mat: THREE.Material;
+    }[] = [
+      { x1: -1.48, z1: -81.35, x2: -2.15, z2: -87.5, h: PARTITION_WALL_HEIGHT, t: 0.32, mat: walnutMat },
+      { x1: 1.48, z1: -81.35, x2: 2.15, z2: -87.5, h: PARTITION_WALL_HEIGHT, t: 0.32, mat: walnutMat },
+      { x1: 5.04, z1: -90.52, x2: 10.36, z2: -88.33, h: PARTITION_WALL_HEIGHT, t: 0.32, mat: ivoryPanelMat },
+      { x1: -4.95, z1: -100.4, x2: -4.55, z2: -99.0, h: 4.35, t: 0.42, mat: ribMat },
+      { x1: 4.95, z1: -100.4, x2: 4.55, z2: -99.0, h: 4.35, t: 0.42, mat: ribMat },
+      { x1: -5.42, z1: -102.9, x2: -5.05, z2: -100.3, h: 4.45, t: 0.5, mat: ribMat },
+      { x1: 5.42, z1: -102.9, x2: 5.05, z2: -100.3, h: 4.45, t: 0.5, mat: ribMat },
+    ];
+    radialWalls.forEach((rw) => {
+      const dx = rw.x2 - rw.x1;
+      const dz = rw.z2 - rw.z1;
+      const len = Math.hypot(dx, dz);
+      const yaw = Math.atan2(-dz, dx);
+      const cx = 0.5 * (rw.x1 + rw.x2);
+      const cz = 0.5 * (rw.z1 + rw.z2);
+
+      const wallGrp = new THREE.Group();
+      wallGrp.position.set(cx, INTERIOR_FLOOR_Y, cz);
+      wallGrp.rotation.y = yaw;
+
+      const dado = new THREE.Mesh(new THREE.BoxGeometry(len, 1.02, rw.t + 0.02), darkSlateMat);
+      dado.position.y = 0.51;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(len, rw.h - 1.08, rw.t), rw.mat);
+      body.position.y = 1.04 + (rw.h - 1.08) * 0.5;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(len + 0.04, 0.14, rw.t + 0.06), brassMat);
+      cap.position.y = rw.h - 0.04;
+      wallGrp.add(dado, body, cap);
+      this.rootGroup.add(wallGrp);
+    });
+
+    // Overhead Framing Archways for NW & NE Quarters/Archive -> Observation Lounge Walkways (2.63m clear!)
+    [
+      { x1: -4.55, z1: -99.0, x2: -3.84, z2: -96.47 },
+      { x1: 4.55, z1: -99.0, x2: 3.84, z2: -96.47 },
+    ].forEach((b) => {
+      const dx = b.x2 - b.x1;
+      const dz = b.z2 - b.z1;
+      const len = Math.hypot(dx, dz);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(len + 0.2, 0.65, 0.42), ribMat);
+      beam.position.set(0.5 * (b.x1 + b.x2), INTERIOR_FLOOR_Y + 3.4, 0.5 * (b.z1 + b.z2));
+      beam.rotation.y = Math.atan2(-dz, dx);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(len, 0.04, 0.46), brassMat);
+      trim.position.set(0.5 * (b.x1 + b.x2), INTERIOR_FLOOR_Y + 3.07, 0.5 * (b.z1 + b.z2));
+      trim.rotation.y = beam.rotation.y;
+      this.rootGroup.add(beam, trim);
+    });
+
+    // Grand North Observation Portal Header Beam
+    const northPortalHeader = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.55, 0.52), ribMat);
+    northPortalHeader.position.set(0, INTERIOR_FLOOR_Y + 4.32, -100.35);
+    const northPortalBrass = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.06, 0.56), brassMat);
+    northPortalBrass.position.set(0, INTERIOR_FLOOR_Y + 4.04, -100.35);
+    this.rootGroup.add(northPortalHeader, northPortalBrass);
+  }
+
+  private buildArchivePedestal(
+    height: number,
+    walnutMat: THREE.Material,
+    slateMat: THREE.Material,
+    brassMat: THREE.Material,
+    amberTrimMat: THREE.Material
+  ): THREE.Group {
+    const g = new THREE.Group();
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.44, 0.1, 8), slateMat);
+    plinth.position.y = 0.05;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.35, height - 0.16, 8), walnutMat);
+    shaft.position.y = 0.1 + (height - 0.16) * 0.5;
+    shaft.castShadow = true;
+    shaft.receiveShadow = true;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.36, 0.06, 8), slateMat);
+    cap.position.y = height - 0.03;
+    const brassRing = new THREE.Mesh(new THREE.TorusGeometry(0.37, 0.016, 8, 24), brassMat);
+    brassRing.rotation.x = Math.PI / 2;
+    brassRing.position.y = height - 0.06;
+    const accentBand = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.012, 8, 24), amberTrimMat);
+    accentBand.rotation.x = Math.PI / 2;
+    accentBand.position.y = height - 0.14;
+    g.add(plinth, shaft, cap, brassRing, accentBand);
+    return g;
   }
 
   private buildFallbackChair(
@@ -1641,17 +1984,23 @@ export class MemoryDeckInterior {
   }
 
   public getBoxColliders(): readonly OrientedBoxCollider2D[] {
-    return this.boxColliders;
+    return this.blastDoorSlide < 0.35
+      ? this.dynamicBoxCollidersWithDoor
+      : this.staticBoxColliders;
+  }
+
+  public getArcColliders(): readonly CurvedArcCollider2D[] {
+    return this.arcColliders;
   }
 
   public setLightingMood(
     memoryAlpha: number,
     mood: 'warm' | 'nostalgic' | 'gentle' | 'starlight' | null
   ) {
-    const warmBoost = mood === 'warm' || mood === 'nostalgic' ? memoryAlpha * 0.55 : 0;
-    const starBoost = mood === 'starlight' ? memoryAlpha * 0.75 : 0;
-    this.ambientWarmFill.intensity = 2.35 + warmBoost - starBoost * 0.65;
-    this.windowCoolLight.intensity = 2.8 + starBoost;
+    const warmBoost = mood === 'warm' || mood === 'nostalgic' ? memoryAlpha * 0.45 : 0;
+    const starBoost = mood === 'starlight' ? memoryAlpha * 0.65 : 0;
+    this.ambientWarmFill.intensity = 1.25 + warmBoost - starBoost * 0.45;
+    this.windowCoolLight.intensity = 1.15 + starBoost;
   }
 
   public update(
@@ -1665,9 +2014,8 @@ export class MemoryDeckInterior {
     this.galaxyView.update(elapsed, memoryAlpha);
     this.props.update(delta, elapsed, tapePlaying);
 
-    // Subtle procedural animations on integrated Level 2 assets
-    const targetSlide = airlockOpen ? 0.62 : 0;
-    this.blastDoorSlide = THREE.MathUtils.damp(this.blastDoorSlide, targetSlide, 6.5, delta);
+    const targetSlide = airlockOpen ? 0.68 : 0;
+    this.blastDoorSlide = THREE.MathUtils.damp(this.blastDoorSlide, targetSlide, 7.0, delta);
     if (this.blastDoorLeft) {
       this.blastDoorLeft.position.x = this.blastDoorLeftRestX - this.blastDoorSlide;
     }
@@ -1702,7 +2050,7 @@ export class MemoryDeckInterior {
     this.props.dispose();
     this.deckTex.dispose();
     this.walnutTex.dispose();
-    this.chartTex.dispose();
+    this.compassTex.dispose();
     this.gaugeTex.dispose();
     this.exitSignTex.dispose();
     disposeObject3DTree(this.rootGroup);
